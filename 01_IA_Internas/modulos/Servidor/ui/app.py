@@ -24,7 +24,8 @@ from modulos.Infinity.audio_voz.transcribir_a_texto import transcribir as transc
 from modulos.Infinity.audio_voz.texto_a_voz import sintetizar as sintetizar_voz
 from modulos.Memoria.vector_store.store import add_vector, list_vectors, search_vector, stats as vector_stats
 from modulos.Infinity.orchestrator import capability_status, plan_request
-from modulos.Infinity.registry import REGISTRY, service_url
+from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, service_url
+from modulos.Infinity.service_manager import start as start_registered_service, stop as stop_registered_service
 
 app = FastAPI(title="Infinity UI")
 
@@ -33,7 +34,6 @@ BASE_DIR = SRV_DIR.parent
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 LOG_DIR = SRV_DIR / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
-MCP_SCRIPT = SRV_DIR / "mcp" / "mcp_controller.sh"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 _SETTINGS = {
@@ -477,10 +477,13 @@ async def mcp_action(request: Request):
     agent = body.get("agent")
     if agent in ("mcp", "termux_mcp", "8080"):
         raise HTTPException(status_code=403, detail="termux-mcp en 8080 es externo y no puede modificarse desde Infinity")
+    aliases = {"server": "inference", "ui": "infinity"}
+    agent = aliases.get(agent, agent)
     if action not in ("start", "stop") or agent not in MCP_SERVICES:
-        raise HTTPException(status_code=400, detail="Acción o agente MCP inválido")
-    subprocess.run(["bash", str(MCP_SCRIPT), action, agent], check=False)
-    record_event("mcp", f"{action} {agent}")
+        raise HTTPException(status_code=400, detail="Acción o agente inválido")
+    operation = start_registered_service if action == "start" else stop_registered_service
+    result = await asyncio.to_thread(operation, agent)
+    record_event("mcp", f"{action} {agent}", status=result.get("status", "unknown"))
     await asyncio.sleep(1.0)
     return await mcp_status()
 
