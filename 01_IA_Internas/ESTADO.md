@@ -110,3 +110,20 @@ GitHub Actions #64 terminó en fallo incluso tras reintentar el job. GitHub no e
 - **Pendiente indispensable:** probar en Termux y verificar/instalar manualmente, si la arquitectura lo permite, `llama-cpp-python`. Sin ese backend la API propia inicia en modo parcial, pero no produce inferencia local.
 - No se han iniciado ni modificado procesos del teléfono desde esta sesión.
 - Historial actualizado: [docs/HISTORIAL_INFINITY.md](../docs/HISTORIAL_INFINITY.md).
+
+## Actualización 2026-12-04 — Interfaces, catálogo y plataformas
+
+- El chat 4445 incorpora lanzador dinámico de módulos, acceso a extensiones/cuentas y operaciones de inicio con confirmación.
+- Studio, Taller, Media, MCP y Portal comparten navegación; Media ya tiene interfaz propia para las funciones multimedia disponibles.
+- Seguridad 4448, Sistema 4449 y Archivos 4450 continúan pendientes de implementar con su servidor e interfaz reales.
+- Extensiones: catálogo de manifiestos, reasignación de capacidades y puertos reservados 4460–4499 en 127.0.0.1, bajo demanda.
+- Google y GitHub cuentan con flujos de autorización Device Code. OpenAI/Claude/Gemini permiten registrar credenciales cifradas; falta conectar los adaptadores de inferencia al chat.
+- Catálogo 3333: solo aplicaciones publicadas y marcadas listas; los builds encontrados en proyectos ya no se consideran publicaciones. Actualmente el catálogo de releases está vacío hasta registrar artefactos terminados.
+- Atención a clientes: creación y consulta de folios almacenados localmente en SQLite; aún no existe atención remota ni envío automático.
+- Perfiles y detección de plataforma: Android/Termux, Linux, Windows y macOS. iOS/iPadOS todavía no aloja Infinity local en esta versión.
+- El instalador de dependencias muestra primero el plan; requiere --install y confirmación para instalar. No compila llama-cpp-python automáticamente.
+- termux-mcp 8080 no se modifica ni administra. Todo servicio Infinity sigue limitado a 127.0.0.1.
+- GitHub Actions: validación más amplia. La ejecución 47428673675 falló antes de ejecutar pasos (sin runner/steps); 47428853168 estaba en cola al registrarse. No declarar CI aprobada.
+- No se ejecutó ni instaló nada en el Android del usuario desde esta sesión; falta sincronizar y validar en Termux. El backend nativo de inferencia permanece opcional hasta comprobar compatibilidad.
+
+Historial maestro: [docs/HISTORIAL_INFINITY.md](../docs/HISTORIAL_INFINITY.md).
