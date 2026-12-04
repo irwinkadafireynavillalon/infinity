@@ -536,6 +536,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     promptFile.addEventListener('change', async () => {
         const file = promptFile.files?.[0]; if (!file) return;
+        if (file.size > 15 * 1024 * 1024) {
+            promptFile.value = '';
+            addMessage('⚠️ El lector de documentos admite archivos de hasta 15 MiB.', 'bot');
+            return;
+        }
         attachedFile = file;
         attachedExtractedText = null;
         attachedBase64 = await readB64(file);
