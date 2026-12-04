@@ -50,3 +50,28 @@ class _SearchParser(HTMLParser):
             self._snippet_target["snippet"] = self._snippet_target.get("snippet", "").strip()
             self._snippet_target = None
             self._capture = None
+
+
+async def download_public_file(url: str) -> dict:
+    url = _validate_public_url(url)
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; InfinityAssistant/1.0)"}
+    async with httpx.AsyncClient(timeout=35, follow_redirects=True, headers=headers) as client:
+        async with client.stream("GET", url) as response:
+            response.raise_for_status()
+            final_url = str(response.url)
+            _validate_public_url(final_url)
+            content_type = response.headers.get("content-type", "application/octet-stream").split(";", 1)[0]
+            disposition = response.headers.get("content-disposition", "")
+            match = re.search(r"filename\*=UTF-8''([^;]+)|filename=\\"?([^\\";]+)", disposition, re.I)
+            filename = unquote((match.group(1) or match.group(2)).strip()) if match else unquote(urlparse(final_url).path.rsplit("/", 1)[-1])
+            filename = re.sub(r"[^A-Za-z0-9._ -]", "_", filename).strip(" .")[:160] or "download"
+            chunks, total = [], 0
+            async for chunk in response.aiter_bytes():
+                total += len(chunk)
+                if total > 50 * 1024 * 1024:
+                    raise ValueError("La descarga supera el límite de 50 MiB.")
+                chunks.append(chunk)
+    data = b"".join(chunks)
+    if not data:
+        raise ValueError("El servidor devolvió un archivo vacío.")
+    return {"filename": filename, "content_type": content_type, "data": data, "source_url": final_url}
