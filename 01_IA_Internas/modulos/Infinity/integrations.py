@@ -1,22 +1,21 @@
 """Proveedores externos y bóveda local cifrada; nunca devuelve credenciales."""
 from __future__ import annotations
-import base64,hashlib,json,os,secrets,tempfile,threading,time
+import base64,json,os,secrets,tempfile,threading,time
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlencode
 
 VAULT_DIR=Path(os.getenv("INFINITY_VAULT_DIR",Path.home()/".config"/"infinity")).expanduser()
 VAULT_FILE=VAULT_DIR/"credentials.enc";KEY_FILE=VAULT_DIR/"vault.key"
 _AAD=b"Infinity-Credential-Vault-v1";_LOCK=threading.RLock();_PENDING:dict[str,dict[str,Any]]={}
 PROVIDERS=[
- {"id":"google_account","name":"Cuenta Google","auth_method":"oauth_pkce","summary":"Autoriza servicios de Google mediante OAuth.",
-  "setup_env":["INFINITY_GOOGLE_CLIENT_ID"],"note":"Google OAuth no habilita Gemini API; requiere una clave Gemini aparte."},
+ {"id":"google_account","name":"Cuenta Google","auth_method":"device_oauth","summary":"Autoriza una cuenta Google mediante código de dispositivo.",
+  "setup_env":["INFINITY_GOOGLE_CLIENT_ID"],"note":"El permiso inicial solo cubre identidad. Drive, Gmail, Calendar y Gemini requieren conectores o permisos separados."},
  {"id":"github_account","name":"GitHub","auth_method":"device_oauth","summary":"Vincula GitHub mediante OAuth Device Flow.",
   "setup_env":["INFINITY_GITHUB_CLIENT_ID"],"note":"Empieza con read:user; permisos a repositorios se solicitarán cuando hagan falta."},
  {"id":"openai_api","name":"OpenAI API","auth_method":"api_key","summary":"Clave de proyecto para usar la API de OpenAI.",
-  "setup_env":[],"note":"ChatGPT Plus/Pro no entrega saldo API; la API se factura por separado."},
+  "setup_env":[],"note":"ChatGPT y API tienen facturación separada. Algunas suscripciones Pro/Business elegibles pueden reclamar créditos para una organización API; este conector requiere una clave de proyecto."},
  {"id":"anthropic_api","name":"Anthropic API (Claude)","auth_method":"api_key","summary":"Clave de desarrollador de Claude Console.",
-  "setup_env":[],"note":"La suscripción Claude y la API tienen facturación separada."},
+  "setup_env":[],"note":"Usa una clave de Claude Console; la API autentica y factura por su propia organización/workspace."},
  {"id":"gemini_api","name":"Google Gemini API","auth_method":"api_key","summary":"Clave de Google AI Studio.",
   "setup_env":[],"note":"Es independiente del permiso OAuth de Google."},
  {"id":"custom_openai","name":"Otro proveedor compatible","auth_method":"api_key","summary":"Clave de una API compatible con OpenAI.",
@@ -123,19 +122,6 @@ def get_pending(key:str)->dict[str,Any]|None:
 
 def clear_pending(key:str)->None:
     with _LOCK:_PENDING.pop(key,None)
-
-
-def google_authorization_url()->dict[str,str]:
-    client_id=os.getenv("INFINITY_GOOGLE_CLIENT_ID","").strip()
-    if not client_id:raise ValueError("Configura INFINITY_GOOGLE_CLIENT_ID localmente.")
-    redirect=os.getenv("INFINITY_GOOGLE_REDIRECT_URI","http://127.0.0.1:4445/integrations/google/oauth/callback")
-    state=secrets.token_urlsafe(32);verifier=secrets.token_urlsafe(64)
-    challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    put_pending("google:"+state,{"verifier":verifier,"redirect_uri":redirect,"client_id":client_id},time.time()+600)
-    query=urlencode({"client_id":client_id,"redirect_uri":redirect,"response_type":"code","scope":"openid email profile",
-        "state":state,"code_challenge":challenge,"code_challenge_method":"S256","access_type":"offline",
-        "include_granted_scopes":"true","prompt":"consent"})
-    return {"authorization_url":"https://accounts.google.com/o/oauth2/v2/auth?"+query,"state":state}
 
 
 def provider_catalog()->dict[str,Any]:
