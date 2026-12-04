@@ -243,11 +243,31 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const state = item.status === 'available' || item.status === 'degraded' ? 'En línea'
                     : item.status === 'not_implemented' || !item.implemented ? 'Sin implementar'
                     : item.status === 'port_conflict' ? 'Conflicto' : 'Apagado';
-                const icon = item.id.includes('studio') ? '📱' : item.id.includes('taller') ? '🔧'
-                    : item.id.includes('media') ? '🎨' : item.id.includes('mcp') ? '🔌'
-                    : item.id.includes('portal') ? '🛍️' : item.id.includes('security') ? '🛡️'
-                    : item.id.includes('system') ? '⚙️' : item.id.includes('files') ? '📁' : '🧩';
-                button.textContent = icon + ' ' + item.label + ' · ' + state;
+                const iconPaths = [
+                    ['studio', '<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M10 18h4"/>'],
+                    ['taller', '<path d="m14.7 6.3 3 3L8 19H5v-3z"/><path d="m13 8 3 3M4 4l4 4M4 4l3-2 4 4-2 3z"/>'],
+                    ['media', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>'],
+                    ['mcp', '<path d="M9 7V3m6 4V3M7 7h10v5a5 5 0 0 1-10 0V7zm5 10v4m-4 0h8"/>'],
+                    ['portal', '<path d="M3 8h18l-2 13H5L3 8Z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/>'],
+                    ['security', '<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>'],
+                    ['system', '<circle cx="12" cy="12" r="3"/><path d="m19 13 2 1-2 4-2-1-2 1v2h-5v-2l-2-1-2 1-2-4 2-1v-2l-2-1 2-4 2 1 2-1V4h5v2l2 1 2-1 2 4-2 1z"/>'],
+                    ['files', '<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>']
+                ];
+                const moduleType = item.id.includes('studio') ? 'studio' : item.id.includes('taller') ? 'taller'
+                    : item.id.includes('media') ? 'media' : item.id.includes('mcp') ? 'mcp'
+                    : item.id.includes('portal') ? 'portal' : item.id.includes('security') ? 'security'
+                    : item.id.includes('system') ? 'system' : item.id.includes('files') ? 'files' : 'files';
+                const iconPath = (iconPaths.find(entry => entry[0] === moduleType) || iconPaths[7])[1];
+                const icon = document.createElement('span');
+                icon.className = 'module-icon';
+                icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + iconPath + '</svg>';
+                const label = document.createElement('span');
+                label.className = 'module-label';
+                label.textContent = item.label;
+                const statusLabel = document.createElement('span');
+                statusLabel.className = 'module-state';
+                statusLabel.textContent = state;
+                button.append(icon, label, statusLabel);
                 button.disabled = !item.implemented;
                 button.title = item.implemented ? ('Puerto ' + item.port + ' · ' + state)
                     : 'Pendiente de desarrollo: todavía no tiene servidor/interfaz implementado.';
