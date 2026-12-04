@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
+# Arranque del cerebro unificado; no inicia termux-mcp ni módulos especializados.
 set -euo pipefail
-# start_all.sh - lanza MCP (8080), LLaMA (4444) y derivados (4445, 4446, 4448, etc.)
-
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SRV_DIR="$(dirname "$DIR")"
-exec "$SRV_DIR/mcp/encender.sh" "$@"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MODULES_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+export INFINITY_MODULES_ROOT="$MODULES_ROOT"
+export PYTHONPATH="$(dirname "$MODULES_ROOT")${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m modulos.Infinity.service_manager start-core
