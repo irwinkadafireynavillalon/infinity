@@ -618,6 +618,9 @@ async def save_global_theme(request: Request):
         else:
             raise HTTPException(status_code=400, detail="Usa una imagen PNG, JPG, WEBP o GIF.")
         THEME_DIR.mkdir(parents=True, exist_ok=True)
+        for previous in THEME_DIR.glob("theme-background.*"):
+            if previous.is_file():
+                previous.unlink(missing_ok=True)
         image_path = THEME_DIR / ("theme-background." + suffix)
         temp_image = THEME_DIR / ("theme-background." + suffix + ".tmp")
         temp_image.write_bytes(raw)
