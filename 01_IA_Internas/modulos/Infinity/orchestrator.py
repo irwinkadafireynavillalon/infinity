@@ -61,7 +61,11 @@ def capability_status() -> dict[str, Any]:
         kind = spec["kind"]
         if kind == "service":
             online = _tcp_open(int(spec["port"]))
-            status = "available" if online else "offline"
+            if key == "mcp":
+                bridge_online = _tcp_open(8080)
+                status = "available" if online and bridge_online else ("degraded" if online else "offline")
+            else:
+                status = "available" if online else "offline"
         elif kind == "models":
             status = "available" if models else "not_available"
         elif kind == "code":
