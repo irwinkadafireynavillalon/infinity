@@ -29,10 +29,10 @@ from modulos.Infinity.service_manager import start as start_registered_service, 
 
 app = FastAPI(title="Infinity UI")
 
-SRV_DIR = Path(__file__).resolve().parent.parent
-BASE_DIR = SRV_DIR.parent
-STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
-LOG_DIR = SRV_DIR / "logs"
+SRV_DIR = MODULES_ROOT / "Servidor"
+BASE_DIR = MODULES_ROOT
+STATIC_DIR = str(MODULES_ROOT / "Servidor" / "ui" / "static")
+LOG_DIR = Path(os.getenv("INFINITY_LOG_DIR", Path.home() / ".cache" / "infinity" / "logs"))
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -514,7 +514,7 @@ async def automation_run(request: Request):
 
 async def _proxy_media(endpoint: str, request: Request):
     t0 = time.time()
-    url = f"http://127.0.0.1:4447/{endpoint}"
+    url = f"{service_url('media')}/{endpoint}"
     try:
         body = await request.json()
         async with httpx.AsyncClient(timeout=60.0) as client:
@@ -557,7 +557,7 @@ async def edit_video(request: Request):
 @app.get("/media-files/{filename}")
 async def media_files(filename: str):
     async with httpx.AsyncClient(timeout=30.0) as client:
-        resp = await client.get(f"http://127.0.0.1:4447/files/{filename}")
+        resp = await client.get(f"{service_url('media')}/files/{filename}")
     if resp.status_code != 200:
         raise HTTPException(status_code=resp.status_code, detail="Archivo no encontrado")
     return Response(content=resp.content, media_type=resp.headers.get("content-type", "application/octet-stream"))
