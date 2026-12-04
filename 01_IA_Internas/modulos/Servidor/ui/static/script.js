@@ -439,8 +439,30 @@ document.addEventListener('DOMContentLoaded', async () => {
             bubble.appendChild(dots);
             bubble.appendChild(lbl);
         } else {
-            // File preview in user bubble
-            if (mediaData?.preview) {
+            // Multi-file preview in the user bubble
+            if (Array.isArray(mediaData?.attachments) && mediaData.attachments.length) {
+                const tray = document.createElement('div');
+                tray.className = 'message-attachment-grid';
+                mediaData.attachments.forEach(item => {
+                    const tile = document.createElement('div');
+                    tile.className = 'message-attachment-tile';
+                    if (item.preview && item.type?.startsWith('image/')) {
+                        const img = document.createElement('img');
+                        img.src = item.preview; img.alt = item.name || 'Imagen adjunta';
+                        tile.appendChild(img);
+                    } else {
+                        const icon = document.createElement('span');
+                        icon.className = 'message-attachment-icon';
+                        icon.textContent = item.type?.startsWith('video/') ? '▶' : '▤';
+                        tile.appendChild(icon);
+                    }
+                    const name = document.createElement('span');
+                    name.textContent = item.name || 'Archivo';
+                    tile.appendChild(name);
+                    tray.appendChild(tile);
+                });
+                bubble.appendChild(tray);
+            } else if (mediaData?.preview) {
                 if (mediaData.type === 'image') {
                     const img = document.createElement('img');
                     img.src = mediaData.preview; img.className = 'inline-media';
@@ -452,7 +474,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 } else {
                     const lbl = document.createElement('div');
                     lbl.className = 'file-label';
-                    lbl.innerHTML = `📁 ${escHtml(mediaData.name)}`;
+                    lbl.textContent = '📁 ' + (mediaData.name || 'Archivo adjunto');
                     bubble.appendChild(lbl);
                 }
             }
