@@ -196,3 +196,13 @@ Avances identificados en el árbol y archivos consultados (no equivalen por sí 
 - El panel se actualiza al abrir la aplicación y cada 15 segundos.
 - Commits: `5d993efbab7d706922a4e8da667c300a4c17913a` (HTML), `4d1f8dff56b14a860e120b4af30396410842d039` (JS), `b3cdfdcc8005226d219f9dc8ad2c330fc389075e` (CSS).
 - Se actualizó `01_IA_Internas/ESTADO.md` para señalar que la especificación vigente prevalece sobre las anotaciones históricas de puertos.
+
+
+### 2026-12-04 — Confirmaciones y dependencia MCP
+
+- La tarea automática `cleanup_outputs` ahora devuelve `confirmation_required` y no elimina archivos hasta recibir `confirm: true` explícito en la solicitud.
+- El estado MCP se marca como **Parcial** si el catálogo 4451 está disponible pero el puente externo 8080 no responde. Infinity solo consulta 8080; no lo inicia, detiene ni modifica.
+- La interfaz traduce ese estado parcial de forma visible.
+- Commits: `82d98fd4243e5191ae6f7652348bc7f008708e34`, `45d6abf6a51e5d1bef8d4cb4c27e7a2823e62c89`, `66d64e56824e4e42ed407002dc0462b9bfee1907`, `fb08acca13af5e2ec1b0e7be473c9fd686e56a75`, `9c4477f3e9ec96cdb80ebc462c18e0b98ae9ac26`.
+
+**Estado:** se completó la primera capa de registro, inventario de capacidades, planificación de rutas, estado visual y protección de acciones destructivas. La ejecución real de herramientas y el control de módulos por botones todavía son trabajo pendiente; no se deben marcar como terminados hasta integrar y comprobar cada uno.
