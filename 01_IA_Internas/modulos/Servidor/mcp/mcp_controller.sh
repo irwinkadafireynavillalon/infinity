@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# mcp_controller.sh - controla servicios locales Infinity; 8080 termux-mcp es externo y no se modifica
-# Uso: ./mcp_controller.sh start|stop <agente|all>
+# Controlador de servicios locales Infinity.
+# termux-mcp (8080) es externo: nunca se inicia, detiene ni modifica aquí.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,44 +15,41 @@ case "$ACTION" in
   start)
     case "$AGENT" in
       server|llama)
-        echo "Starting LLaMA server on port 4444..."
         nohup "$SRV_DIR/llama/run_server.sh" > "$LOG_DIR/server.log" 2>&1 &
         ;;
       ui)
-        echo "Starting UI (orquestador web) on port 4445..."
         nohup "$SRV_DIR/ui/run_ui.sh" > "$LOG_DIR/ui.log" 2>&1 &
         ;;
       studio)
-        echo "Starting Studio on port 4443..."
         nohup "$SRV_DIR/lanzadores/run_studio.sh" > "$LOG_DIR/studio.log" 2>&1 &
         ;;
       taller)
-        echo "Starting Taller on port 4442..."
         nohup "$SRV_DIR/lanzadores/run_taller.sh" > "$LOG_DIR/taller.log" 2>&1 &
         ;;
       media)
-        echo "Starting Media server on port 4447..."
         nohup "$SRV_DIR/lanzadores/run_media.sh" > "$LOG_DIR/media.log" 2>&1 &
         ;;
       portal)
-        echo "Starting Server Portal on port 3333..."
         nohup "$SRV_DIR/lanzadores/run_portal.sh" > "$LOG_DIR/portal.log" 2>&1 &
         ;;
       mcp_catalog)
-        echo "Starting MCP Catalog on port 4451..."
         PROJECT_DIR="$(dirname "$(dirname "$SRV_DIR")")"
         (
           cd "$PROJECT_DIR"
           export PYTHONPATH="$PROJECT_DIR${PYTHONPATH:+:$PYTHONPATH}"
-          nohup python3 -m uvicorn modulos.MCP.server:app --host 127.0.0.1 --port 4451
+          exec python3 -m uvicorn modulos.MCP.server:app --host 127.0.0.1 --port 4451
         ) > "$LOG_DIR/mcp_catalog.log" 2>&1 &
         ;;
-      mcp)
-        echo "termux-mcp (8080) es un servicio externo existente: Infinity no lo inicia ni modifica."
+      mcp|termux-mcp|8080)
+        echo "Protegido: termux-mcp en 8080 es externo y no se modifica."
+        exit 2
+        ;;
+      api|memory)
+        echo "Servicio legado retirado: API 4446 y Memoria 4448 no forman parte de la asignación vigente."
         exit 2
         ;;
       *)
-        echo "Unknown agent: $AGENT"
+        echo "Agente desconocido: $AGENT"
         exit 1
         ;;
     esac
@@ -60,35 +57,38 @@ case "$ACTION" in
   stop)
     case "$AGENT" in
       server|llama)
-        pkill -f "llama-server.*4444" || pkill -f "llama_cpp\.server.*4444" || pkill -f "placeholder_llama_server\.py" || echo "Server not running"
+        pkill -f "llama-server.*4444" || pkill -f "llama_cpp\.server.*4444" || pkill -f "placeholder_llama_server\.py" || true
         ;;
-      ui)     pkill -f "modulos\.Servidor\.ui\.app" || echo "UI not running" ;;
-      api)    pkill -f "modulos\.Servidor\.api\.app" || echo "API not running" ;;
-      studio) pkill -f "modulos\.Studio\.server" || echo "Studio not running" ;;
-      taller) pkill -f "modulos\.Taller\.server" || echo "Taller not running" ;;
-      media)  pkill -f "modulos\.Media\.server" || echo "Media not running" ;;
-      memory) pkill -f "modulos\.Memoria\.api" || echo "Memory not running" ;;
-      portal) pkill -f "modulos\.Servidor\.portal\.app" || echo "Server Portal not running" ;;
-      mcp_catalog) pkill -f "modulos\.MCP\.server" || echo "MCP Catalog not running" ;;
-      mcp)    pkill -f "termux-mcp" || pkill -f "mcp_server_fallback\.py" || echo "MCP not running" ;;
+      ui) pkill -f "modulos\.Servidor\.ui\.app" || true ;;
+      studio) pkill -f "modulos\.Studio\.server" || true ;;
+      taller) pkill -f "modulos\.Taller\.server" || true ;;
+      media) pkill -f "modulos\.Media\.server" || true ;;
+      portal) pkill -f "modulos\.Servidor\.portal\.app" || true ;;
+      mcp_catalog) pkill -f "modulos\.MCP\.server" || true ;;
+      mcp|termux-mcp|8080)
+        echo "Protegido: termux-mcp en 8080 no se detiene ni modifica."
+        exit 2
+        ;;
+      api|memory)
+        echo "No existe servicio asignado a los puertos legados 4446/4448."
+        exit 2
+        ;;
       all)
         pkill -f "llama-server.*4444" || true
         pkill -f "llama_cpp\.server.*4444" || true
         pkill -f "placeholder_llama_server\.py" || true
-        pkill -f "modulos\.(Servidor\.(ui|api|portal)|Studio|Taller|Media|Memoria)" || true
+        pkill -f "modulos\.(Servidor\.(ui|portal)|Studio|Taller|Media)" || true
         pkill -f "modulos\.MCP\.server" || true
-        pkill -f "termux-mcp" || true
-        pkill -f "mcp_server_fallback\.py" || true
-        echo "Todos los servicios detenidos."
+        echo "Servicios locales Infinity detenidos. termux-mcp (8080) permanece intacto."
         ;;
       *)
-        echo "Unknown agent: $AGENT"
+        echo "Agente desconocido: $AGENT"
         exit 1
         ;;
     esac
     ;;
   *)
-    echo "Usage: $0 start|stop <server|ui|studio|taller|media|portal|mcp_catalog|mcp|all>"
+    echo "Uso: $0 start|stop <server|ui|studio|taller|media|portal|mcp_catalog|all>"
     exit 1
     ;;
 esac
