@@ -202,11 +202,12 @@ def _safe_target(raw_path: str) -> Path:
         raise ValueError(f"Ruta protegida: {raw_path}")
     if rel.suffix.casefold() not in ALLOWED_SUFFIXES:
         raise ValueError(f"Tipo de archivo no permitido: {rel.suffix or '(sin extensión)'}")
-    target = (REPO_ROOT / rel).resolve()
+    unresolved = REPO_ROOT / rel
+    if unresolved.is_symlink():
+        raise ValueError("No se permiten enlaces simbólicos.")
+    target = unresolved.resolve()
     if target != REPO_ROOT and REPO_ROOT not in target.parents:
         raise ValueError("La ruta sale del repositorio.")
-    if target.exists() and target.is_symlink():
-        raise ValueError("No se permiten enlaces simbólicos.")
     return target
 
 
