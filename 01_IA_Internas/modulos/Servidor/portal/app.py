@@ -2,13 +2,18 @@
 from __future__ import annotations
 
 import os
+import re
+import json
+import sqlite3
+import uuid
+import hashlib
 import subprocess
 from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Query
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Query, HTTPException, Request
+from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 
 PORTAL_DIR = Path(__file__).resolve().parent
@@ -17,6 +22,9 @@ MODULES_DIR = SERVER_DIR.parent
 IA_DIR = MODULES_DIR.parent
 WORKSPACE = IA_DIR.parent
 STATIC_DIR = PORTAL_DIR / "static"
+APP_CATALOG_FILE = PORTAL_DIR / "catalog" / "apps.json"
+SUPPORT_DB = Path(os.getenv("INFINITY_SUPPORT_DB", Path.home() / ".cache" / "infinity" / "portal" / "support.sqlite3"))
+SUPPORT_CATEGORIES = ["soporte_tecnico", "ventas", "cuenta", "facturacion", "reporte_error", "sugerencia", "otro"]
 
 app = FastAPI(title="Infinity Server Portal", version="1.0.0")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -139,12 +147,12 @@ def _scan() -> dict[str, Any]:
         "workspace": str(WORKSPACE),
         "repositories": repositories,
         "projects": projects,
-        "applications": applications,
+        "workspace_artifacts": applications,
         "services": PORTS,
         "counts": {
             "repositories": len(repositories),
             "projects": len(projects),
-            "applications": len(applications),
+            "workspace_artifacts": len(applications),
         },
     }
 
@@ -183,12 +191,149 @@ def health():
     return {"status": "ok", "service": "infinity_server_portal", "port": 3333}
 
 
+
+
+def _published_apps() -> list[dict[str, Any]]:
+    """Solo devuelve paquetes registrados y publicados expresamente como listos."""
+    try:
+        payload = json.loads(APP_CATALOG_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, json.JSONDecodeError):
+        return []
+    entries = payload.get("apps", []) if isinstance(payload, dict) else []
+    result = []
+    for item in entries:
+        if not isinstance(item, dict) or item.get("published") is not True or item.get("status") != "ready":
+            continue
+        app_id = str(item.get("id", ""))
+        artifact = str(item.get("artifact", ""))
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{1,63}", app_id) or not artifact:
+            continue
+        path = (WORKSPACE / artifact).resolve()
+        if WORKSPACE.resolve() not in path.parents or not path.is_file():
+            continue
+        lower = path.name.lower()
+        if not any(lower.endswith(ext) for ext in (".apk", ".aab", ".zip", ".exe", ".msi", ".dmg", ".pkg", ".appimage", ".deb", ".rpm", ".tar.gz")):
+            continue
+        expected = str(item.get("sha256", "")).lower()
+        if expected:
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if digest != expected:
+                continue
+        size = path.stat().st_size
+        result.append({
+            "id": app_id,
+            "name": str(item.get("name") or app_id),
+            "version": str(item.get("version") or "1.0.0"),
+            "description": str(item.get("description") or ""),
+            "platforms": item.get("platforms", []),
+            "format": str(item.get("format") or path.suffix.lstrip(".").upper()),
+            "size_bytes": size,
+            "size": _format_size(size),
+            "sha256": expected or None,
+            "download_url": f"/api/apps/{app_id}/download",
+        })
+    return sorted(result, key=lambda item: item["name"].lower())
+
+
+def _support_init() -> None:
+    SUPPORT_DB.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        SUPPORT_DB.parent.chmod(0o700)
+    except OSError:
+        pass
+    with sqlite3.connect(SUPPORT_DB) as conn:
+        conn.execute("""CREATE TABLE IF NOT EXISTS support_tickets (
+            ticket_id TEXT PRIMARY KEY,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            category TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            message TEXT NOT NULL,
+            customer_name TEXT NOT NULL DEFAULT '',
+            contact TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'open'
+        )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_support_status ON support_tickets(status, created_at)")
+
+
+@app.get("/api/apps")
+def apps_catalog():
+    apps = _published_apps()
+    return {"apps": apps, "total": len(apps), "source": "published_catalog_only"}
+
+
+@app.get("/api/apps/{app_id}/download")
+def download_app(app_id: str):
+    match = next((item for item in _published_apps() if item["id"] == app_id), None)
+    if not match:
+        raise HTTPException(status_code=404, detail="La aplicación no está publicada como lista para descargar.")
+    try:
+        payload = json.loads(APP_CATALOG_FILE.read_text(encoding="utf-8"))
+        entry = next(item for item in payload.get("apps", []) if item.get("id") == app_id and item.get("published") is True and item.get("status") == "ready")
+        artifact = (WORKSPACE / str(entry["artifact"])).resolve()
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail="No se encontró el paquete publicado.") from exc
+    if WORKSPACE.resolve() not in artifact.parents or not artifact.is_file():
+        raise HTTPException(status_code=404, detail="El paquete publicado ya no está disponible.")
+    expected = str(entry.get("sha256", "")).lower()
+    if expected and hashlib.sha256(artifact.read_bytes()).hexdigest() != expected:
+        raise HTTPException(status_code=409, detail="El checksum no coincide; se bloqueó la descarga.")
+    return FileResponse(artifact, filename=artifact.name)
+
+
+@app.get("/api/support/categories")
+def support_categories():
+    return {"categories": SUPPORT_CATEGORIES}
+
+
+@app.post("/api/support/tickets")
+async def create_support_ticket(request: Request):
+    try:
+        data = await request.json()
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="JSON inválido.") from exc
+    category = str(data.get("category", "otro"))
+    subject = str(data.get("subject", "")).strip()[:140]
+    message = str(data.get("message", "")).strip()[:5000]
+    customer_name = str(data.get("name", "")).strip()[:100]
+    contact = str(data.get("contact", "")).strip()[:180]
+    if category not in SUPPORT_CATEGORIES:
+        raise HTTPException(status_code=400, detail="Categoría de atención no válida.")
+    if len(subject) < 3 or len(message) < 10:
+        raise HTTPException(status_code=400, detail="Escribe un asunto y un mensaje de al menos 10 caracteres.")
+    if any(marker in (subject + message + contact).lower() for marker in ("password=", "api_key=", "token=")):
+        raise HTTPException(status_code=400, detail="No envíes contraseñas, claves API ni tokens en una solicitud de soporte.")
+    ticket_id = "INF-" + uuid.uuid4().hex[:10].upper()
+    _support_init()
+    with sqlite3.connect(SUPPORT_DB) as conn:
+        conn.execute(
+            "INSERT INTO support_tickets(ticket_id,category,subject,message,customer_name,contact) VALUES(?,?,?,?,?,?)",
+            (ticket_id, category, subject, message, customer_name, contact),
+        )
+    return {"status": "created", "ticket_id": ticket_id, "ticket_status": "open",
+            "message": "Solicitud guardada localmente. Este portal todavía no envía el ticket a un equipo remoto."}
+
+
+@app.get("/api/support/tickets/{ticket_id}")
+def get_support_ticket(ticket_id: str):
+    _support_init()
+    with sqlite3.connect(SUPPORT_DB) as conn:
+        row = conn.execute(
+            "SELECT ticket_id,created_at,category,subject,status FROM support_tickets WHERE ticket_id=?",
+            (ticket_id.upper(),),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Solicitud no encontrada.")
+    return {"ticket_id": row[0], "created_at": row[1], "category": row[2], "subject": row[3], "status": row[4]}
+
+
 @app.get("/api/catalog")
 def catalog(q: str = Query(default="", max_length=120)):
     data = _scan()
     needle = q.strip().lower()
     if needle:
-        for key in ("repositories", "projects", "applications"):
+        for key in ("repositories", "projects", "workspace_artifacts"):
             data[key] = [
                 item for item in data[key]
                 if needle in item["name"].lower() or needle in item["path"].lower()
