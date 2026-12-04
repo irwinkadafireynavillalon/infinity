@@ -1,0 +1,3 @@
+# Bóveda de credenciales cifrada AES-256-GCM (opcional).
+# Instalar solo al vincular cuentas; no bloquea el arranque de Infinity.
+cryptography>=44,<47
