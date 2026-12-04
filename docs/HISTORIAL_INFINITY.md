@@ -399,4 +399,11 @@ Se eliminaron los lanzadores/controladores cuyas funciones pasaron al registro y
 - Commits: Studio scaffold `c50562286d5477138cef5cf9d454185901886db1`; Taller diagnostics `00f2b2ee913678d6a18aeadd801824e1ae5300a4`; selector Java `e40a85f26e793b7f6035fb15c008dff7a3d120fc`; CI utility syntax checks `0dada447b300ba7db86faba6a827195a7cf7b2c6`; roadmap `5ff3b45dcbc7479fe9849bcbabbe483bffe1ebfe`.
 - Estado: código integrado en main; compilación Python/CI, arranque del servicio, generación de proyecto y diagnóstico físico aún no confirmados. No presentar estos módulos como terminados hasta ejecutar esas verificaciones.
 
+### 2026-12-04 — Contrato de voz del chatbot 4445
+
+- Se confirmó que el chat ya contiene Web Speech/SpeechRecognition, grabación de respaldo con MediaRecorder, transcripción por /voice/transcribe y botón de reproducción vía SpeechSynthesis.
+- Se corrigió `audio_voz/texto_a_voz.py` para validar WAV RIFF/WAVE y separar la síntesis a archivo de la reproducción directa por Termux:API. Commit: `d5a41fb50dbfdc855067cb929d2aaf227dbb8256`.
+- Se corrigió `Servidor/ui/app.py`: /voice/speak solo entrega WAV real generado para el navegador, usa archivo temporal único y elimina el archivo tras la respuesta; se limita /voice/transcribe a 25 MB y /voice/speak a 30.000 caracteres. Commit: `12a1a21cf49a18601cf1fa3584f165fc3aec0dc0`.
+- El navegador sigue usando su propio motor de voz como primera opción; Piper es el respaldo del servidor. Termux:API puede hablar en el dispositivo servidor, pero no genera un archivo de audio descargable para el cliente web.
+- Pendiente: pruebas reales con Piper, Whisper y reproducción multiplataforma. No declarar validado hasta tener audio reproducido y transcripción verificada en el dispositivo.
 
