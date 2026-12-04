@@ -193,6 +193,14 @@ def health():
 
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _published_apps() -> list[dict[str, Any]]:
     """Solo devuelve paquetes registrados y publicados expresamente como listos."""
     try:
@@ -218,7 +226,7 @@ def _published_apps() -> list[dict[str, Any]]:
             continue
         expected = str(item.get("sha256", "")).lower()
         if expected:
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            digest = _sha256_file(path)
             if digest != expected:
                 continue
         size = path.stat().st_size
@@ -277,7 +285,7 @@ def download_app(app_id: str):
     if WORKSPACE.resolve() not in artifact.parents or not artifact.is_file():
         raise HTTPException(status_code=404, detail="El paquete publicado ya no está disponible.")
     expected = str(entry.get("sha256", "")).lower()
-    if expected and hashlib.sha256(artifact.read_bytes()).hexdigest() != expected:
+    if expected and _sha256_file(artifact) != expected:
         raise HTTPException(status_code=409, detail="El checksum no coincide; se bloqueó la descarga.")
     return FileResponse(artifact, filename=artifact.name)
 
