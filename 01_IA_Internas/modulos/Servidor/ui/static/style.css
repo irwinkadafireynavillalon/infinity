@@ -556,6 +556,85 @@ video.inline-media { max-height: 280px; }
     text-align: center;
 }
 
+/* Mobile composer: keep the prompt on its own full-width row. */
+@media (max-width: 560px) {
+    .composer-wrap {
+        padding: 8px 10px max(12px, env(safe-area-inset-bottom));
+        position: relative;
+        z-index: 20;
+    }
+    .composer {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+            "actions provider model"
+            "input input send";
+        align-items: center;
+        gap: 7px;
+        width: 100%;
+        padding: 9px 10px;
+        border-radius: 18px;
+    }
+    .composer-actions-left { grid-area: actions; }
+    .chat-provider-wrap {
+        grid-area: provider;
+        min-width: 0;
+        width: 100%;
+        margin: 0;
+    }
+    .chat-model-wrap {
+        grid-area: model;
+        min-width: 0;
+        width: 100%;
+        margin: 0;
+    }
+    .chat-provider-select,
+    .chat-model-select {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        padding: 8px 5px;
+        font-size: .68rem;
+    }
+    #user-input {
+        grid-area: input;
+        display: block;
+        width: 100%;
+        min-width: 0;
+        min-height: 42px;
+        max-height: 120px;
+        padding: 9px 8px;
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.4;
+        color: var(--text-main);
+        background: rgba(255,255,255,.035);
+        border: 1px solid var(--border-silver);
+        border-radius: 12px;
+        resize: none;
+        pointer-events: auto;
+        user-select: text;
+        -webkit-user-select: text;
+        touch-action: manipulation;
+    }
+    #user-input:focus {
+        border-color: var(--gold);
+        outline: 2px solid rgba(255,215,0,.16);
+    }
+    #user-input::placeholder {
+        color: var(--text-dim);
+        opacity: 1;
+    }
+    .send-btn {
+        grid-area: send;
+        justify-self: end;
+        width: 42px;
+        height: 42px;
+    }
+    .composer-hint { padding: 0 8px; }
+}
+
 /* ══════════ RESPONSIVE ══════════ */
 @media (max-width: 768px) {
     .sidebar {
