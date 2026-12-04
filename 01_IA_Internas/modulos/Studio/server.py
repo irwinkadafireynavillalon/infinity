@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -23,6 +24,11 @@ class AndroidAppRequest(BaseModel):
     package: str = "com.infinity.app"
     kotlin_code: str | None = None
     java_code: str | None = None
+
+
+class ProjectBuildRequest(BaseModel):
+    project: str
+    timeout_seconds: int = 300
 
 
 def _project_slug(value: str) -> str:
@@ -233,7 +239,7 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <label for="source">Código de MainActivity (opcional)</label><textarea id="source" placeholder="Deja vacío para generar una pantalla inicial básica."></textarea>
 <button id="submit" type="submit">Crear estructura del proyecto</button></form></div>
 <div class="card"><h2>Resultado</h2><div id="result" class="status">Todavía no se ha creado ningún proyecto desde esta sesión.</div></div>
-<div class="card wide"><h2>Proyectos de Studio</h2><div id="projects" class="status">Cargando proyectos…</div><button id="reloadProjects" type="button">Actualizar proyectos</button></div>
+<div class="card wide"><h2>Proyectos de Studio</h2><div id="projects" class="status">Cargando proyectos…</div><div class="small" style="margin-top:12px">Compilación local (offline): requiere JDK, Gradle, Android SDK y dependencias Gradle ya disponibles.</div><label for="buildProject">Proyecto a compilar</label><select id="buildProject"><option value="">Selecciona un proyecto</option></select><button id="buildProjectBtn" type="button">Compilar APK Debug</button><button id="reloadProjects" type="button">Actualizar proyectos</button></div>
 </section></main>
 <script>
 const $=id=>document.getElementById(id);
@@ -250,11 +256,26 @@ async function loadTools(){
 }
 async function loadProjects(){
  const r=await fetch("/projects");const d=await r.json();$("projects").replaceChildren();
+ const select=$("buildProject");select.replaceChildren(new Option("Selecciona un proyecto",""));
  if(!d.projects||!d.projects.length){$("projects").textContent="Aún no hay proyectos.";return;}
- for(const p of d.projects){const el=document.createElement("div");el.className="project";const name=document.createElement("strong");name.textContent=p.name;const meta=document.createElement("div");meta.className="small";meta.textContent=(p.package||"Sin paquete")+" · "+(p.language||"Fuente")+" · "+p.path;el.append(name,meta);$("projects").appendChild(el);}
+ for(const p of d.projects){
+  const el=document.createElement("div");el.className="project";const name=document.createElement("strong");name.textContent=p.name;const meta=document.createElement("div");meta.className="small";meta.textContent=(p.package||"Sin paquete")+" · "+(p.language||"Fuente")+" · "+p.path;el.append(name,meta);$("projects").appendChild(el);
+  select.appendChild(new Option(p.name,p.slug));
+ }
 }
 $("refresh").onclick=()=>loadTools().catch(e=>$("summary").textContent=e.message);
 $("reloadProjects").onclick=()=>loadProjects().catch(e=>$("projects").textContent=e.message);
+$("buildProjectBtn").onclick=async()=>{
+ const project=$("buildProject").value;
+ if(!project){$("result").textContent="Selecciona primero un proyecto.";return;}
+ $("buildProjectBtn").disabled=true;$("result").textContent="Ejecutando Gradle en modo offline…";
+ try{
+  const r=await fetch("/build",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({project,timeout_seconds:300})});
+  const d=await r.json();$("result").textContent=JSON.stringify(d,null,2);
+  if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
+ }catch(e){$("result").textContent="La compilación no se completó: "+e.message;}
+ finally{$("buildProjectBtn").disabled=false;}
+};
 $("create").onsubmit=async e=>{
  e.preventDefault();$("submit").disabled=true;$("result").textContent="Creando archivos…";
  try{
@@ -294,11 +315,63 @@ def list_projects():
                 metadata = {}
         projects.append({
             "name": metadata.get("name", folder.name),
+            "slug": folder.name,
             "package": metadata.get("package"),
             "language": metadata.get("language"),
             "path": str(folder),
         })
     return {"workspace": str(WORKSPACE), "projects": projects}
+
+
+@app.post("/build")
+def build_project(req: ProjectBuildRequest):
+    slug = _project_slug(req.project)
+    WORKSPACE.mkdir(parents=True, exist_ok=True)
+    project_dir = (WORKSPACE / slug).resolve()
+    if project_dir.parent != WORKSPACE.resolve() or not project_dir.is_dir():
+        raise HTTPException(status_code=404, detail="No existe ese proyecto de Studio.")
+    if not (project_dir / "settings.gradle.kts").is_file() or not (project_dir / "app" / "build.gradle.kts").is_file():
+        raise HTTPException(status_code=400, detail="El proyecto no tiene la estructura Gradle generada por Studio.")
+    gradle = shutil.which("gradle")
+    if not gradle:
+        raise HTTPException(status_code=503, detail="Gradle no está instalado en este dispositivo.")
+    if not shutil.which("java"):
+        raise HTTPException(status_code=503, detail="JDK/Java no está instalado en este dispositivo.")
+    if not inspect_environment()["android_sdk"]["exists"]:
+        raise HTTPException(status_code=503, detail="Configura ANDROID_SDK_ROOT o ANDROID_HOME con un Android SDK válido.")
+    timeout = max(60, min(int(req.timeout_seconds), 600))
+    try:
+        proc = subprocess.run(
+            [gradle, "--no-daemon", "--offline", "assembleDebug"],
+            cwd=project_dir,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise HTTPException(status_code=504, detail=f"Gradle superó el límite de {timeout} segundos.") from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"No se pudo ejecutar Gradle: {exc}") from exc
+
+    apk = project_dir / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+    log = ((proc.stdout or "") + "\n" + (proc.stderr or ""))[-12000:]
+    if proc.returncode != 0 or not apk.is_file() or apk.stat().st_size == 0:
+        return {
+            "status": "build_failed",
+            "exit_code": proc.returncode,
+            "apk_created": False,
+            "log": log,
+            "hint": "El modo offline requiere plugins y dependencias Gradle ya almacenados en caché.",
+        }
+    return {
+        "status": "built",
+        "exit_code": proc.returncode,
+        "apk_created": True,
+        "apk_path": str(apk),
+        "apk_size_bytes": apk.stat().st_size,
+        "log": log,
+    }
 
 
 @app.post("/create-android-app")
