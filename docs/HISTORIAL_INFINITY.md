@@ -377,3 +377,15 @@ Se eliminaron los lanzadores/controladores cuyas funciones pasaron al registro y
 - El workflow CI incluye comprobaciones de propiedad canónica, soporte de capacidades por módulo y estado pendiente tras reasignación.
 - Las ejecuciones 47429202948 y 47429360051 terminaron con fallo sin ejecutar pasos (`steps: []`, `runner_id: 0`). La ejecución 47429364229, sobre el commit 2a466428b6dee3a7a31482ede2c8453e30c3e30e, estaba en cola al consultar GitHub. No se marca CI como aprobada ni se atribuye el fallo al código sin logs.
 - No se inició ninguna instalación ni servicio en el dispositivo Android del usuario desde esta sesión.
+
+### 2026-12-04 — Inventario e integración de repositorios externos
+
+- Se creó `docs/INTEGRACION_REPOSITORIOS_INFINITY.md` como mapa vivo de repositorios, fusiones, bloqueos, prioridades y estados de revisión.
+- Se confirmó la arquitectura vigente de 4442/4443/4444/4445/4447/4448/4449/4450/4451 y la protección del servicio externo 8080; el catálogo sigue limitado a aplicaciones listas con artefactos reales.
+- Se identificaron las fuentes a conservar: Lux, KDF-STUDIO-TOOLS y KDF-Tools (Herramientas KDF). Se documentaron las fusiones Launcher-KDF + Laucher-LuX, studio-ao-imagen + LinguaFlow, Camara + infinity-cam y Guardia + Optimizacion.
+- Se identificó demo-repository como ejemplo genérico y Kdf-Cloud como la aplicación Android Hyper-LuX A&O, no como un backend cloud.
+- La revisión del código de Tel-fono-LuX y Mensajes-LuX encontró operaciones simuladas/locales que impiden aprobarlas como aplicaciones terminadas. Los bloqueos y rutas revisadas quedan detallados en el mapa vivo.
+- Se corrigió Playbook-LuX en su rama main: TextFileExtractor ya no inventa texto de relleno cuando no puede extraer el documento y TtsConverterEngine ya no acepta segmentos de audio inválidos ni permite que un capítulo sin segmentos se guarde como audiolibro silencioso. Commits de Playbook: b3eb11514d19e409b6a96297d0f927b2dbc86aad y 7d2a726da888097b4479dedf6dfda988f60d17e8.
+- La opción Loquendo de Playbook depende de un endpoint HTTP externo configurable; no se encontró un motor Loquendo autónomo incluido en la aplicación. Las pruebas de compilación y dispositivo siguen pendientes.
+- No se borraron repositorios completos: la conexión GitHub disponible no expone una operación de borrado de repositorios. Los repositorios origen se conservan hasta extraer sus funciones y disponer de esa operación.
+
