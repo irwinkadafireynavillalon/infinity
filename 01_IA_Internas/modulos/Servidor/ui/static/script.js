@@ -1081,7 +1081,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!userText && attachedFiles.length === 0) return;
 
         const promptText     = userText || 'Procesar archivo adjunto';
-        const constructorVerbs = /\b(construye|construir|modifica|modificar|edita|editar|implementa|implementar|corrige|corregir|actualiza|actualizar|programa|programar|agrega|agregar|añade|añadir|quita|quitar|cambia|cambiar|mejora|mejorar|optimiza|optimizar|conecta|conectar|diseña|diseñar|haz)\b/i;
+        const constructorVerbs = /\b(construye|construir|modifica|modificar|edita|editar|implementa|implementar|corrige|corregir|actualiza|actualizar|programa|programar|crea|crear|agrega|agregar|añade|añadir|quita|quitar|cambia|cambiar|mejora|mejorar|optimiza|optimizar|conecta|conectar|diseña|diseñar|haz)\b/i;
         const constructorTargets = /\b(interfaz|interface|c[oó]digo|archivo|m[oó]dulo|bot[oó]n|botones|html|css|javascript|python|kotlin|servidor|puerto|repositorio|github|termux|script|funci[oó]n|api|aplicaci[oó]n)\b/i;
         const promptIsConstructor = constructorMode || /\b(modo constructor|constructor)\b/i.test(promptText) || (constructorVerbs.test(promptText) && constructorTargets.test(promptText));
         const selectedAttachments = attachedFiles.slice();
@@ -1216,7 +1216,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     });
                     const contextData = await contextResponse.json();
                     if (!contextResponse.ok) throw new Error(contextData.detail || 'No se pudo preparar el contexto');
-                    constructorSystemPrompt += `\n\nMODO CONSTRUCTOR DE INFINITY: Actúa como arquitecto y agente de programación. Usa automáticamente las Skills y herramientas MCP del contexto cuando sean pertinentes. No inventes que ejecutaste herramientas. Devuelve ÚNICAMENTE un JSON válido con este esquema: {"kind":"infinity_patch","summary":"resumen corto","changes":[{"path":"ruta/relativa/al/repositorio","old":"fragmento exacto existente","new":"fragmento de reemplazo"} o {"path":"ruta/nueva","content":"contenido completo del archivo nuevo"}]}. Máximo 12 archivos, rutas relativas al repositorio y solo texto. Para modificar archivos grandes usa un único par old/new con fragmentos literales exactos copiados del contexto; cada fragmento old debe aparecer exactamente una vez. Usa content solo para archivos nuevos o pequeños. No inventes fragmentos ni rutas. No cambies secretos, claves, .env, modelos ni archivos fuera del repositorio. Si no tienes contexto suficiente, devuelve JSON {"kind":"infinity_patch","summary":"No se aplicó ningún cambio","changes":[]} y explica la limitación fuera del JSON solo si no es posible construir. Las pruebas/validaciones no deben ser inventadas. Contexto real descubierto:\n` + JSON.stringify(contextData).slice(0, 18000);
+                    constructorSystemPrompt += `\n\nMODO CONSTRUCTOR DE INFINITY: Actúa como arquitecto y agente de programación. Usa automáticamente las Skills y herramientas MCP del contexto cuando sean pertinentes. No inventes que ejecutaste herramientas. Devuelve ÚNICAMENTE un JSON válido con este esquema: {"kind":"infinity_patch","summary":"resumen corto","changes":[{"path":"ruta/relativa/al/repositorio","old":"fragmento exacto existente","new":"fragmento de reemplazo"} o {"path":"ruta/nueva","content":"contenido completo del archivo nuevo"}]}. Máximo 12 archivos, rutas relativas al repositorio y solo texto. Para modificar archivos grandes usa un único par old/new con fragmentos literales exactos copiados del contexto; cada fragmento old debe aparecer exactamente una vez. Usa content solo para archivos nuevos o pequeños. No inventes fragmentos ni rutas. No cambies secretos, claves, .env, modelos ni archivos fuera del repositorio. Si no tienes contexto suficiente, devuelve JSON {"kind":"infinity_patch","summary":"No se aplicó ningún cambio","changes":[]} y explica la limitación fuera del JSON solo si no es posible construir. Las pruebas/validaciones no deben ser inventadas. Contexto real descubierto:\n` + JSON.stringify(contextData).slice(0, 6000);
                 } catch (contextError) {
                     constructorSystemPrompt += '\n\nMODO CONSTRUCTOR: prepara un parche JSON estructurado con kind=infinity_patch y changes. Contexto MCP/Skills no disponible en este momento; no afirmes haberlo usado.';
                     addMessage('⚠️ El descubrimiento de Skills/MCP no respondió: ' + String(contextError.message || contextError), 'bot');
@@ -1227,9 +1227,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     model: chatModelSelect?.value || 'auto',
-                    messages: chatHistory.map(m => ({ role: m.role, content: m.content })),
-                    temperature: parseFloat(tempInput.value) || 0.7,
-                    max_tokens:  promptIsConstructor ? Math.max(1024, Math.min(parseInt(tokensInput.value, 10) || 1024, 2048)) : (parseInt(tokensInput.value, 10) || 512),
+                    messages: (promptIsConstructor ? chatHistory.slice(-2) : chatHistory).map(m => ({ role: m.role, content: m.content })),
+                    temperature: promptIsConstructor ? Math.min(parseFloat(tempInput.value) || 0.2, 0.3) : (parseFloat(tempInput.value) || 0.7),
+                    max_tokens:  promptIsConstructor ? (chatProviderSelect?.value === 'chatgpt_account' ? Math.min(parseInt(tokensInput.value, 10) || 2048, 4096) : Math.min(parseInt(tokensInput.value, 10) || 768, 1024)) : (parseInt(tokensInput.value, 10) || 512),
                     system_prompt: constructorSystemPrompt,
                     constructor_mode: promptIsConstructor,
                     stream: true,
@@ -1298,7 +1298,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         const statusText = applyData.github_pushed
                             ? '✅ Cambios guardados en Termux y publicados en GitHub/main.'
                             : '⚠️ Cambios guardados en Termux; falta publicar en GitHub/main.';
-                        botReply = statusText + '\nCommit: ' + applyData.commit + '\nArchivos: ' + (applyData.files || []).join(', ') + (applyData.detail ? '\\n' + applyData.detail : '');
+                        botReply = statusText + '\nCommit: ' + applyData.commit + '\nArchivos: ' + (applyData.files || []).join(', ') + (applyData.detail ? '\n' + applyData.detail : '');
                         if (contentEl) contentEl.textContent = botReply;
                     } catch (applyError) {
                         botReply += '\n\n⚠️ No se guardó el parche: ' + String(applyError.message || applyError);
