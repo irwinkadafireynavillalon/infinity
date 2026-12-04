@@ -7,7 +7,7 @@
   const api=()=>location.protocol+"//"+location.hostname+":4445/ui/theme";
   let state={...defaults},channel=null;
   try{channel=new BroadcastChannel("infinity-kdf-theme");}catch{}
-  function safeUrl(value){if(!value)return "";try{const u=new URL(value,location.href);return (u.protocol==="https:"||u.pathname==="/ui/theme/background")?u.href:"";}catch{return "";}}
+  function safeUrl(value){if(!value)return "";try{const u=new URL(value,location.href);if(u.pathname==="/ui/theme/background")return api()+"/background";return u.protocol==="https:"?u.href:"";}catch{return "";}}
   function apply(next){
     state={...defaults,...next};
     if(!THEMES.some(t=>t[0]===state.theme))state.theme=defaults.theme;
