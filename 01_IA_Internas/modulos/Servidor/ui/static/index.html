@@ -34,6 +34,7 @@
             <div class="sidebar-section">
                 <div class="section-label">Módulos de Infinity</div>
                 <div id="module-shortcuts" class="module-shortcuts"><p class="muted">Consultando módulos disponibles…</p></div>
+                <div class="section-label tools-section-label">Herramientas y conexiones</div>
                 <button class="nav-link-btn" onclick="window.open('/static/extensions.html','_blank')">
                     <span class="nav-icon">🧩</span> Extensiones y cuentas IA
                 </button>
@@ -45,6 +46,9 @@
                 </button>
                 <button id="hub-toggle" class="nav-link-btn">
                     <span class="nav-icon">🧠</span> Centro IA · RAG · Memoria
+                </button>
+                <button id="settings-toggle" class="nav-link-btn" type="button" title="Ajustes de IA y conversación">
+                    <span class="nav-icon">⚙️</span> Ajustes de Infinity
                 </button>
             </div>
 
@@ -69,8 +73,7 @@
                     </div>
                 </div>
                 <div class="topbar-right">
-                    <button id="settings-toggle" class="icon-btn" type="button" title="Ajustes de IA y conversación" aria-label="Ajustes de IA">⚙️</button>
-                <div id="status-dot" class="status-dot" title="Estado del servidor"></div>
+                    <div id="status-dot" class="status-dot" title="Estado del servidor"></div>
                 </div>
             </header>
 
