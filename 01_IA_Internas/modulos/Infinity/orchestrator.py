@@ -11,6 +11,7 @@ import urllib.request
 from typing import Any
 
 from modulos.Infinity.registry import REGISTRY, module_path
+from modulos.Infinity.extension_manager import all_routes, capability_definitions, capability_owner, extension_catalog
 
 MODELS_DIR = module_path(*REGISTRY["runtime"]["model_dir"].split("/"))
 
@@ -36,7 +37,8 @@ def capability_status() -> dict[str, Any]:
     if MODELS_DIR.is_dir():
         models = [p.name for p in MODELS_DIR.glob("*.gguf") if p.is_file() and p.stat().st_size > 1024 * 1024]
     items = []
-    for key, spec in CAPABILITIES.items():
+    definitions = capability_definitions()
+    for key, spec in definitions.items():
         kind = spec["kind"]
         if kind == "service":
             service_spec = REGISTRY["services"][spec["service"]]
@@ -72,6 +74,7 @@ def capability_status() -> dict[str, Any]:
         "identity": "Infinity + Definity unificados",
         "role": "cerebro_orquestador",
         "capabilities": items,
+        "extensions": extension_catalog(),
         "models": models,
         "model_count": len(models),
         "policy": {
@@ -87,16 +90,20 @@ def plan_request(prompt: str) -> dict[str, Any]:
     text = (prompt or "").strip().lower()
     selected = "inference"
     reason = "Conversación general; usar inferencia y contexto del cerebro."
-    for route in ROUTES:
+    definitions = capability_definitions()
+    for route in all_routes():
         capability, keywords = route["capability"], route["keywords"]
+        if capability not in definitions:
+            continue
         if any(word in text for word in keywords):
             selected = capability
-            reason = f"Coincidencia con la capacidad {CAPABILITIES[capability]['label']}."
+            reason = f"Coincidencia con la capacidad {definitions[capability]['label']}."
             break
     return {
         "product": "Infinity",
         "capability": selected,
-        "label": CAPABILITIES[selected]["label"],
+        "label": definitions[selected]["label"],
+        "module": capability_owner(selected),
         "reason": reason,
         "execution": "not_started",
         "requires_confirmation": selected in {"automation", "mcp"},
