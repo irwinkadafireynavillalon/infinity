@@ -677,3 +677,26 @@ video.inline-media { max-height: 280px; }
     .chat-provider-wrap { margin: 0 2px; }
     .chat-provider-select { max-width: 116px; min-width: 96px; font-size: .7rem; }
 }
+
+
+.chat-model-wrap {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    margin: 0 4px;
+}
+.chat-model-select {
+    width: auto;
+    max-width: 170px;
+    min-width: 118px;
+    border: 1px solid var(--border-subtle, #494151);
+    border-radius: var(--radius-sm);
+    background: var(--bg-panel, #16121d);
+    color: var(--text-main);
+    padding: 8px 7px;
+    font-size: .76rem;
+}
+@media(max-width:560px) {
+    .chat-model-wrap { margin: 0 2px; }
+    .chat-model-select { max-width: 126px; min-width: 100px; font-size: .7rem; }
+}
