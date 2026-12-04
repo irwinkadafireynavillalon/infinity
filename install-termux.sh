@@ -41,6 +41,10 @@ curl -fsS http://127.0.0.1:8080/health || {
 }
 
 echo
+echo "== Reiniciar chatbot para cargar las nuevas funciones =="
+python -m modulos.Infinity.service_manager stop infinity || true
+
+echo
 echo "== Iniciar servicios principales de Infinity =="
 python -m modulos.Infinity.service_manager start-core
 
