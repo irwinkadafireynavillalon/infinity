@@ -1032,7 +1032,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (isCreate && !isEdit) {
                 return { endpoint: '/generate-image', label: 'Esperando resultado de imagen creada con tu imagen...' };
             }
-            return { endpoint: '/edit-image', label: 'Esperando resultado de imagen ya editada...' };
+            if (isEdit) return { endpoint: '/edit-image', label: 'Esperando resultado de imagen ya editada...' };
+            return { endpoint: '/analyze-image', label: 'Analizando imagen adjunta con visión IA...' };
         }
         if (hasThreadImage && (isEdit || isVideo || isVision)) {
             if (isVideo) return { endpoint: '/edit-video', label: 'Esperando resultado de video con la imagen del hilo...', useThreadImage: true };
@@ -1061,9 +1062,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const fileType       = selectedAttachments[0]?.file.type || '';
         const fileName       = selectedAttachments[0]?.file.name || '';
         const currentB64     = selectedAttachments[0]?.base64 || null;
-        if (hasFile && fileType.startsWith('image/') && currentB64) {
-            threadImageB64 = currentB64;
-        }
+        const firstImageAttachment = selectedAttachments.find(item => item.file.type.startsWith('image/'));
+        if (firstImageAttachment?.base64) threadImageB64 = firstImageAttachment.base64;
         const filePreviewType = fileType.startsWith('image/') ? 'image'
                               : fileType.startsWith('video/') ? 'video' : 'file';
 
@@ -1083,7 +1083,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const firstMediaFile = selectedAttachments.find(item => item.file.type.startsWith('image/') || item.file.type.startsWith('video/'));
         const hasMediaFile = Boolean(firstMediaFile);
-        const mediaIntent = detectMedia(promptText, hasMediaFile, Boolean(threadImageB64));
+        const mediaIntent = detectMedia(promptText + (firstMediaFile?.file.type.startsWith('video/') ? ' video' : ''), hasMediaFile, Boolean(threadImageB64));
         const activeImageB64 = firstMediaFile?.base64 || (mediaIntent?.useThreadImage ? threadImageB64 : null);
 
         if (mediaIntent) {
