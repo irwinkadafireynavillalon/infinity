@@ -1088,6 +1088,18 @@ document.addEventListener('DOMContentLoaded', async () => {
             const loader = addLoading(mediaIntent.label);
             try {
                 const mediaBase = location.protocol + '//' + location.hostname + ':4447';
+                const startupResponse = await fetch('/media/ensure', { method: 'POST' });
+                const startupData = await startupResponse.json().catch(() => ({}));
+                if (!startupResponse.ok) throw new Error(startupData.detail || 'No se pudo iniciar Infinity Media');
+                let mediaReady = false;
+                for (let attempt = 0; attempt < 24; attempt++) {
+                    try {
+                        const health = await fetch(mediaBase + '/health', { cache: 'no-store' });
+                        if (health.ok) { mediaReady = true; break; }
+                    } catch {}
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                }
+                if (!mediaReady) throw new Error('Infinity Media no respondió en el puerto 4447.');
                 const imageAttachments = selectedAttachments.filter(item => item.file.type.startsWith('image/') && item.base64);
                 if (mediaIntent.endpoint === '/analyze-image' && imageAttachments.length > 1) {
                     const reports = [];
