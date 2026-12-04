@@ -190,7 +190,7 @@ def _local_source_context(prompt: str, limit_chars: int = 7000) -> list[dict]:
                 excerpt_lines.append("…")
             excerpt_lines.append(f"{index + 1}: {lines[index]}")
             last = index
-        excerpt = "\\n".join(excerpt_lines)
+        excerpt = "\n".join(excerpt_lines)
         excerpt = excerpt[:min(1800, remaining)]
         if excerpt:
             output.append({"path": rel, "excerpt": excerpt})
