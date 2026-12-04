@@ -81,4 +81,4 @@ La especificación definitiva y el historial maestro están en [docs/HISTORIAL_I
 - MCP se reporta como parcial cuando 4451 está activo pero 8080 no responde.
 - La automatización de limpieza de Media requiere `confirm: true`; sin confirmación no elimina archivos.
 - Último historial maestro: [docs/HISTORIAL_INFINITY.md](../docs/HISTORIAL_INFINITY.md).
-- Último SHA de código/documentación a esta anotación: pendiente de refrescar tras este commit.
+- La referencia vigente es la rama `main`; el historial maestro registra los SHA de cada avance.
