@@ -34,6 +34,7 @@ from modulos.Infinity.integrations import (provider_catalog, save_credential, re
 from modulos.Infinity.runtime.platform import detect_runtime
 from modulos.Infinity.service_manager import start as start_registered_service, stop as stop_registered_service, status as service_status
 from modulos.Servidor.ui.web_tools import search_web, fetch_webpage, read_document, download_public_file
+from modulos.Infinity.constructor_engine import build_constructor_context, apply_constructor_changes
 
 app = FastAPI(title="Infinity UI")
 app.add_middleware(
@@ -965,6 +966,83 @@ async def media_files(filename: str):
     if resp.status_code != 200:
         raise HTTPException(status_code=resp.status_code, detail="Archivo no encontrado")
     return Response(content=resp.content, media_type=resp.headers.get("content-type", "application/octet-stream"))
+
+
+@app.post("/constructor/context")
+async def constructor_context(request: Request):
+    """Descubre contexto del workspace, Skills relevantes y herramientas MCP de solo lectura."""
+    body = await request.json()
+    prompt = str(body.get("prompt") or "").strip()
+    if not prompt:
+        raise HTTPException(status_code=400, detail="Escribe qué quieres construir o modificar.")
+    if len(prompt) > 12000:
+        raise HTTPException(status_code=413, detail="La indicación del Constructor supera 12.000 caracteres.")
+    try:
+        context = await asyncio.to_thread(build_constructor_context, prompt)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"No se pudo preparar el contexto del Constructor: {exc}") from exc
+    record_event("constructor", "contexto preparado", status="ready")
+    return context
+
+
+@app.post("/constructor/apply")
+async def constructor_apply(request: Request):
+    """Guarda parches validados en el workspace Termux y los publica en GitHub/main por SSH."""
+    body = await request.json()
+    changes = body.get("changes")
+    summary = str(body.get("summary") or "Infinity Constructor: actualización")
+    try:
+        result = await asyncio.to_thread(apply_constructor_changes, changes, summary)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"El Constructor no pudo guardar los cambios: {exc}") from exc
+    record_event(
+        "constructor",
+        summary[:160],
+        status=result.get("status", "unknown"),
+        detail=", ".join(result.get("files", [])),
+    )
+    return result
+
+
+@app.get("/constructor/status")
+async def constructor_status():
+    """Estado del repositorio y disponibilidad del Constructor."""
+    from modulos.Infinity.constructor_engine import REPO_ROOT, discover_mcp_tools
+    try:
+        branch = await asyncio.to_thread(
+            lambda: __import__("subprocess").run(
+                ["git", "-C", str(REPO_ROOT), "branch", "--show-current"],
+                capture_output=True, text=True, timeout=5, check=False
+            ).stdout.strip()
+        )
+        dirty = await asyncio.to_thread(
+            lambda: __import__("subprocess").run(
+                ["git", "-C", str(REPO_ROOT), "status", "--porcelain"],
+                capture_output=True, text=True, timeout=5, check=False
+            ).stdout.strip()
+        )
+        remote = await asyncio.to_thread(
+            lambda: __import__("subprocess").run(
+                ["git", "-C", str(REPO_ROOT), "remote", "get-url", "origin"],
+                capture_output=True, text=True, timeout=5, check=False
+            ).stdout.strip()
+        )
+    except Exception:
+        branch, dirty, remote = "", "", ""
+    mcp = await asyncio.to_thread(discover_mcp_tools)
+    return {
+        "ready": bool(branch == "main" and "github.com/irwinkadafireynavillalon/infinity" in remote.casefold() and not dirty),
+        "branch": branch,
+        "working_tree_clean": not bool(dirty),
+        "remote_configured": "github.com/irwinkadafireynavillalon/infinity" in remote.casefold(),
+        "mcp_tools": mcp,
+        "workspace": "Termux/local clone",
+        "publish_target": "origin/main",
+    }
 
 
 @app.get("/orchestrator/status")
