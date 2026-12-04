@@ -303,3 +303,6 @@ Se eliminaron los lanzadores/controladores cuyas funciones pasaron al registro y
 - GitHub Actions ejecución #129, commit `1a390bd97b1c45af41cbc33c3d83bece89bbff0d`: terminó en fallo; se reintentó (intento 2) y volvió a fallar. El job no devolvió pasos ni logs (BlobNotFound). No hay evidencia para atribuirlo a un error de sintaxis o a un archivo concreto. No se declara CI aprobada.
 - Los commits posteriores `fd0d1acbfb3914a95b5a17f45140449448e539a1`, `5b94f9c8bb5dc1a6c885d3fe7c6d4b1e94f80be7` y `72d4c340ed419284cb886c1cc4f7211064f28df7` incorporan el ajuste final del servidor propio y limpieza de referencias.
 - **Límite de ejecución:** el repositorio remoto ya contiene el código, pero esta sesión no tiene terminal conectada al Android del usuario. El comando `Infinity` y el backend nativo aún deben probarse en Termux; la dependencia `llama-cpp-python` no se ha instalado ni compilado.
+
+
+- Validación adicional tras la actualización de estado: GitHub Actions ejecución #134, commit `f0b5c341101dbaa2c29519794ecdae72491f904f`, también terminó en fallo a los 2–3 segundos; el job no devolvió pasos, resumen ni logs (`BlobNotFound`). La anotación de check existe, pero su contenido no fue accesible. Esto mantiene la validación automática **sin resolver**, sin evidencia para atribuir el fallo a los cambios del código.
