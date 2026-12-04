@@ -101,5 +101,172 @@
     "model_dir": "models/Modelos_GGUF",
     "default_context": 2048,
     "default_threads": 4
-  }
+  },
+  "entrypoints": {
+    "terminal": "Terminal/terminal.py",
+    "mode_switch": "Servidor/lanzadores/mode_switch.sh",
+    "config": "Servidor/config/config.yaml",
+    "radar": "Taller/herramientas/radar.py",
+    "skills": "Infinity/skills",
+    "studio_tools": "Studio/tools",
+    "taller_tools": "Taller/tools",
+    "taller_herramientas": "Taller/herramientas"
+  },
+  "capabilities": {
+    "foundation_models": {
+      "label": "Modelos fundacionales",
+      "kind": "models"
+    },
+    "inference": {
+      "label": "Inferencia",
+      "kind": "service",
+      "service": "inference"
+    },
+    "agents": {
+      "label": "Agentes",
+      "kind": "code",
+      "path": "Infinity/chatbot/agents"
+    },
+    "rag": {
+      "label": "RAG",
+      "kind": "code",
+      "path": "Memoria"
+    },
+    "embeddings": {
+      "label": "Embeddings",
+      "kind": "code",
+      "path": "Infinity/chatbot/agents/agent_embeddings.py"
+    },
+    "mcp": {
+      "label": "MCP / Skills / Tools",
+      "kind": "service",
+      "service": "mcp_catalog"
+    },
+    "observability": {
+      "label": "Observabilidad",
+      "kind": "code",
+      "path": "Seguridad/observability"
+    },
+    "memory": {
+      "label": "Memoria",
+      "kind": "code",
+      "path": "Memoria"
+    },
+    "automation": {
+      "label": "Automatización",
+      "kind": "code",
+      "path": "Sistema/automation"
+    },
+    "vector_database": {
+      "label": "Base vectorial",
+      "kind": "code",
+      "path": "Memoria/vector_store"
+    },
+    "programming": {
+      "label": "Programación",
+      "kind": "agent",
+      "path": "Infinity/chatbot/agents"
+    },
+    "research": {
+      "label": "Búsqueda e investigación",
+      "kind": "code",
+      "path": "Servidor/ui/app.py"
+    },
+    "media": {
+      "label": "Diseño, edición y creación de imagen/vídeo",
+      "kind": "service",
+      "service": "media"
+    },
+    "productivity": {
+      "label": "Productividad y contenido",
+      "kind": "agent",
+      "path": "Infinity/chatbot/agents"
+    }
+  },
+  "routes": [
+    {
+      "capability": "media",
+      "keywords": [
+        "imagen",
+        "foto",
+        "video",
+        "vídeo",
+        "editar",
+        "diseño",
+        "diseñar",
+        "render"
+      ]
+    },
+    {
+      "capability": "programming",
+      "keywords": [
+        "código",
+        "codigo",
+        "programar",
+        "python",
+        "kotlin",
+        "java",
+        "bug",
+        "apk",
+        "gradle",
+        "script"
+      ]
+    },
+    {
+      "capability": "research",
+      "keywords": [
+        "investiga",
+        "investigación",
+        "investigacion",
+        "buscar",
+        "busca",
+        "fuentes",
+        "noticias",
+        "compara"
+      ]
+    },
+    {
+      "capability": "automation",
+      "keywords": [
+        "automatiza",
+        "automatización",
+        "automatizacion",
+        "workflow",
+        "programa tarea",
+        "agenda"
+      ]
+    },
+    {
+      "capability": "rag",
+      "keywords": [
+        "rag",
+        "documentos",
+        "mis archivos",
+        "base de conocimiento",
+        "memoria",
+        "recuerda"
+      ]
+    },
+    {
+      "capability": "mcp",
+      "keywords": [
+        "herramienta",
+        "tool",
+        "skill",
+        "mcp",
+        "conector"
+      ]
+    },
+    {
+      "capability": "productivity",
+      "keywords": [
+        "redacta",
+        "documento",
+        "resumen",
+        "correo",
+        "plan",
+        "organiza"
+      ]
+    }
+  ]
 }
