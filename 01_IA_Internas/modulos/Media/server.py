@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import tempfile
+import shutil
 import time
 from pathlib import Path
 
@@ -659,17 +660,95 @@ async def analyze_image(req: MediaRequest):
         tmp_img.unlink(missing_ok=True)
 
 
+
+async def _veo_generate(prompt: str, image: Image.Image | None = None):
+    """Genera video con Veo en Vertex AI si proyecto, bucket y gcloud están configurados."""
+    project = os.getenv("GOOGLE_CLOUD_PROJECT", "").strip()
+    bucket = os.getenv("GOOGLE_CLOUD_STORAGE_BUCKET", "").strip()
+    model = os.getenv("VEO_MODEL", "veo-3.1-fast-generate-001").strip()
+    gcloud = shutil.which("gcloud")
+    if not project or not bucket or not gcloud:
+        return None, "Veo requiere GOOGLE_CLOUD_PROJECT, GOOGLE_CLOUD_STORAGE_BUCKET y gcloud autenticado."
+    try:
+        token_proc = await asyncio.to_thread(
+            subprocess.run, [gcloud, "auth", "print-access-token"],
+            capture_output=True, text=True, timeout=20, check=False
+        )
+        token = (token_proc.stdout or "").strip()
+        if token_proc.returncode != 0 or not token:
+            return None, "No hay sesión de Google Cloud activa; ejecuta gcloud auth login en el entorno."
+        instance = {"prompt": prompt}
+        if image is not None:
+            buf = io.BytesIO()
+            image.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+            image.save(buf, format="PNG")
+            instance["image"] = {
+                "bytesBase64Encoded": base64.b64encode(buf.getvalue()).decode("ascii"),
+                "mimeType": "image/png",
+            }
+        base_url = f"https://us-central1-aiplatform.googleapis.com/v1/projects/{project}/locations/us-central1/publishers/google/models/{model}"
+        headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        payload = {
+            "instances": [instance],
+            "parameters": {"storageUri": f"gs://{bucket.rstrip('/')}/infinity-generated/", "sampleCount": 1, "aspectRatio": "16:9"},
+        }
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.post(base_url + ":predictLongRunning", headers=headers, json=payload)
+            if response.status_code >= 400:
+                return None, f"Veo HTTP {response.status_code}: {response.text[:500]}"
+            operation = response.json().get("name")
+            if not operation:
+                return None, "Veo no devolvió el nombre de operación."
+            deadline = time.monotonic() + 900
+            while time.monotonic() < deadline:
+                await asyncio.sleep(10)
+                poll = await client.post(base_url + ":fetchPredictOperation", headers=headers, json={"operationName": operation})
+                if poll.status_code >= 400:
+                    return None, f"Error consultando Veo HTTP {poll.status_code}: {poll.text[:400]}"
+                status = poll.json()
+                if not status.get("done"):
+                    continue
+                if status.get("error"):
+                    return None, f"Veo terminó con error: {status['error']}"
+                response_data = status.get("response") or {}
+                videos = response_data.get("videos") or response_data.get("generatedVideos") or []
+                uri = ""
+                if videos:
+                    first = videos[0]
+                    uri = first.get("gcsUri") or (first.get("video") or {}).get("uri") or ""
+                if not uri.startswith("gs://"):
+                    return None, "Veo terminó, pero no devolvió una URI de video en Cloud Storage."
+                filename = f"veo_{int(time.time() * 1000)}.mp4"
+                target = OUTPUT_DIR / filename
+                cp = await asyncio.to_thread(
+                    subprocess.run, [gcloud, "storage", "cp", uri, str(target)],
+                    capture_output=True, text=True, timeout=180, check=False
+                )
+                if cp.returncode != 0 or not target.is_file():
+                    return None, "Veo generó el video, pero no se pudo descargar: " + (cp.stderr or "")[-400:]
+                return filename, None
+        return None, "Veo superó el tiempo máximo de espera de 15 minutos."
+    except Exception as exc:
+        return None, f"Fallo de integración Veo: {exc}"
+
+
+
 @app.post("/generate-video")
 async def generate_video(req: MediaRequest):
-    if req.image_base64:
-        src = _decode_base64_image(req.image_base64)
-        extra = await _plan_ops_with_llm(req.prompt)
-        base_img, ops = _apply_prompt_edits(src, req.prompt, mode="create", width=req.width, height=req.height, extra_tags=extra)
+    source = _decode_base64_image(req.image_base64) if req.image_base64 else None
+    filename, veo_error = await _veo_generate(req.prompt, source)
+    if filename:
+        ops = ["generación de video IA con Google Veo (Vertex AI)"]
     else:
-        base_img = _generate_from_scratch(req.prompt, req.width, req.height)
-        ops = ["generación de video procedural"]
-
-    filename = _render_mp4_from_image(base_img, "gen_vid", duration=req.duration)
+        if source is not None:
+            extra = await _plan_ops_with_llm(req.prompt)
+            base_img, ops = _apply_prompt_edits(source, req.prompt, mode="create", width=req.width, height=req.height, extra_tags=extra)
+        else:
+            base_img = _generate_from_scratch(req.prompt, req.width, req.height)
+            ops = ["generación de video procedural; Veo no disponible"]
+        if veo_error:
+            ops.append(veo_error)
+        filename = _render_mp4_from_image(base_img, "gen_vid", duration=req.duration)
     return {
         "status": "ok",
         "type": "video",
@@ -684,15 +763,20 @@ async def generate_video(req: MediaRequest):
 
 @app.post("/edit-video")
 async def edit_video(req: MediaRequest):
-    if req.image_base64:
-        src = _decode_base64_image(req.image_base64)
-        extra = await _plan_ops_with_llm(req.prompt)
-        base_img, ops = _apply_prompt_edits(src, req.prompt, mode="edit", width=req.width, height=req.height, extra_tags=extra)
+    source = _decode_base64_image(req.image_base64) if req.image_base64 else None
+    filename, veo_error = await _veo_generate(req.prompt, source)
+    if filename:
+        ops = ["generación de video IA con imagen de referencia mediante Google Veo (Vertex AI)"]
     else:
-        base_img = _generate_from_scratch(req.prompt, req.width, req.height)
-        ops = ["edición de video procedural"]
-
-    filename = _render_mp4_from_image(base_img, "edit_vid", duration=req.duration)
+        if source is not None:
+            extra = await _plan_ops_with_llm(req.prompt)
+            base_img, ops = _apply_prompt_edits(source, req.prompt, mode="edit", width=req.width, height=req.height, extra_tags=extra)
+        else:
+            base_img = _generate_from_scratch(req.prompt, req.width, req.height)
+            ops = ["edición procedural; Veo no disponible"]
+        if veo_error:
+            ops.append(veo_error)
+        filename = _render_mp4_from_image(base_img, "edit_vid", duration=req.duration)
     return {
         "status": "ok",
         "type": "video",
