@@ -43,6 +43,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let attachedExtractedText = null;
     let threadImageB64   = null;
     let isRecording      = false;
+    let activeSpeechCancel = null;
 
     // ── Markdown config ───────────────────────────────────
     if (window.marked) {
@@ -519,7 +520,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             setSpeakButton(false);
             let serverAudio = null;
             let speechWatchdog = null;
+            let speechCancelled = false;
+            let fallbackStarted = false;
             const resetSpeechButton = () => {
+                speechCancelled = true;
                 clearTimeout(speechWatchdog);
                 if (serverAudio) {
                     serverAudio.pause();
@@ -527,6 +531,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                 setSpeakButton(false);
+                if (activeSpeechCancel === resetSpeechButton) activeSpeechCancel = null;
             };
             const playWithServer = async () => {
                 const response = await fetch('/voice/speak', {
@@ -558,7 +563,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                     resetSpeechButton();
                     return;
                 }
+                if (activeSpeechCancel) activeSpeechCancel();
                 resetSpeechButton();
+                speechCancelled = false;
+                fallbackStarted = false;
+                activeSpeechCancel = resetSpeechButton;
                 if ('speechSynthesis' in window && window.SpeechSynthesisUtterance) {
                     try {
                         const voices = window.speechSynthesis.getVoices();
@@ -583,12 +592,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                         utterance.onerror = () => {
                             finished = true;
                             clearTimeout(speechWatchdog);
+                            if (speechCancelled || fallbackStarted) return;
+                            fallbackStarted = true;
                             window.speechSynthesis.cancel();
                             playWithServer().catch(error => { resetSpeechButton(); addMessage('⚠️ No se pudo reproducir la voz: ' + error.message, 'bot'); });
                         };
                         window.speechSynthesis.speak(utterance);
                         speechWatchdog = setTimeout(() => {
-                            if (!started && !finished) {
+                            if (!started && !finished && !fallbackStarted && !speechCancelled) {
+                                fallbackStarted = true;
                                 window.speechSynthesis.cancel();
                                 playWithServer().catch(error => { resetSpeechButton(); addMessage('⚠️ No se pudo reproducir la voz: ' + error.message, 'bot'); });
                             }
