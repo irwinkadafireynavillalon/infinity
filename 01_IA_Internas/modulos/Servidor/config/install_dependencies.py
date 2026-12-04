@@ -21,8 +21,8 @@ def detect()->str:
 
 def commands(profile:str)->list[list[str]]:
     if profile=="android":
-        native=["pkg","install","-y","python","python-pip","python-numpy","python-pillow","ffmpeg","git"]
-        return [native,[sys.executable,"-m","pip","install","-r",str(HERE/"requirements-android.txt")]]
+        native=["pkg","install","-y","python","python-pip","python-numpy","python-pillow","ffmpeg","git","openssl","curl"]
+        return [native,[sys.executable,"-m","pip","install","--upgrade","fastapi","uvicorn","httpx","pydantic"]]
     filename={"linux":"requirements-linux.txt","windows":"requirements-windows.txt","macos":"requirements-macos.txt"}.get(profile)
     if not filename:
         raise RuntimeError("Este sistema no tiene perfil de servidor nativo.")
