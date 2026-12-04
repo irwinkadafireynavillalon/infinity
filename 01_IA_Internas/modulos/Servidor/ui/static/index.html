@@ -49,9 +49,6 @@
             </div>
 
             <div class="sidebar-footer" style="display:none;">
-                <button id="settings-toggle" class="nav-link-btn settings-btn" style="display:none;">
-                    <span class="nav-icon">⚙</span> Ajustes
-                </button>
                 <div id="mode-badge" class="mode-badge" style="display:none;">● Modo: Offline</div>
             </div>
         </aside>
@@ -72,7 +69,8 @@
                     </div>
                 </div>
                 <div class="topbar-right">
-                    <div id="status-dot" class="status-dot" title="Estado del servidor"></div>
+                    <button id="settings-toggle" class="icon-btn" type="button" title="Ajustes de IA y conversación" aria-label="Ajustes de IA">⚙️</button>
+                <div id="status-dot" class="status-dot" title="Estado del servidor"></div>
                 </div>
             </header>
 
@@ -81,6 +79,17 @@
                 <div class="drawer-inner">
                     <h3>⚙ Ajustes de Infinity</h3>
                     <div class="settings-grid">
+                        <label>Proveedor de IA:
+                            <select id="chat-provider" class="chat-provider-select" aria-label="Proveedor de IA">
+                                <option value="local">Local Infinity</option>
+                                <option value="chatgpt_account" disabled>Plan ChatGPT · vincula primero</option>
+                            </select>
+                        </label>
+                        <label>Modelo:
+                            <select id="chat-model" class="chat-model-select" aria-label="Modelo de IA">
+                                <option value="auto">Modelo automático</option>
+                            </select>
+                        </label>
                         <label>Modo:
                             <select id="mode-select">
                                 <option value="offline">🔌 Offline (Local)</option>
@@ -173,19 +182,6 @@
                         </button>
                     </div>
 
-                    <label class="chat-provider-wrap" title="Elige dónde se procesa este mensaje">
-                        <span class="sr-only">Proveedor de IA</span>
-                        <select id="chat-provider" class="chat-provider-select" aria-label="Proveedor de IA">
-                            <option value="local">Local Infinity</option>
-                            <option value="chatgpt_account" disabled>Plan ChatGPT · vincula primero</option>
-                        </select>
-                    </label>
-                    <label class="chat-model-wrap" title="Modelo disponible del proveedor elegido">
-                        <span class="sr-only">Modelo de IA</span>
-                        <select id="chat-model" class="chat-model-select" aria-label="Modelo de IA">
-                            <option value="auto">Modelo automático</option>
-                        </select>
-                    </label>
                     <textarea id="user-input" rows="1" placeholder="Escribe aquí... IA elige el modelo automáticamente 🤖"></textarea>
 
                     <button id="send-btn" class="send-btn" title="Enviar">
