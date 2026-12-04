@@ -76,13 +76,14 @@ case "$ACTION" in
       taller) pkill -f "modulos\.Taller\.server" || echo "Taller not running" ;;
       media)  pkill -f "modulos\.Media\.server" || echo "Media not running" ;;
       memory) pkill -f "modulos\.Memoria\.api" || echo "Memory not running" ;;
+      portal) pkill -f "modulos\.Servidor\.portal\.app" || echo "Server Portal not running" ;;
       mcp_catalog) pkill -f "modulos\.MCP\.server" || echo "MCP Catalog not running" ;;
       mcp)    pkill -f "termux-mcp" || pkill -f "mcp_server_fallback\.py" || echo "MCP not running" ;;
       all)
         pkill -f "llama-server.*4444" || true
         pkill -f "llama_cpp\.server.*4444" || true
         pkill -f "placeholder_llama_server\.py" || true
-        pkill -f "modulos\.(Servidor\.(ui|api)|Studio|Taller|Media|Memoria)" || true
+        pkill -f "modulos\.(Servidor\.(ui|api|portal)|Studio|Taller|Media|Memoria)" || true
         pkill -f "modulos\.MCP\.server" || true
         pkill -f "termux-mcp" || true
         pkill -f "mcp_server_fallback\.py" || true
