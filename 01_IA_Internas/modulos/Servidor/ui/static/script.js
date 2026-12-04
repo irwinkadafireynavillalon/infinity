@@ -117,7 +117,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const label = document.createElement('span');
                 label.textContent = item.name;
                 const status = document.createElement('span');
-                const names = { available: 'Disponible', degraded: 'Parcial', offline: 'Desconectado', not_available: 'No disponible' };
+                const names = { available: 'Disponible', degraded: 'Parcial', offline: 'Desconectado', not_available: 'No disponible', not_implemented: 'Pendiente en este módulo' };
                 status.textContent = names[item.status] || item.status;
                 status.className = 'capability-state ' + item.status;
                 row.append(label, status);
