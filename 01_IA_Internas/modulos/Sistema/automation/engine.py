@@ -57,11 +57,20 @@ def list_tasks() -> list[dict]:
     return _load_tasks()
 
 
-async def run_task(task_id: str) -> dict:
+async def run_task(task_id: str, confirm: bool = False) -> dict:
     tasks = _load_tasks()
     target = next((t for t in tasks if t["id"] == task_id), None)
     if not target:
         return {"status": "error", "detail": f"Tarea desconocida: {task_id}"}
+
+    # La limpieza elimina archivos: nunca ejecutar sin confirmación explícita.
+    if task_id == "cleanup_outputs" and not confirm:
+        return {
+            "status": "confirmation_required",
+            "requires_confirmation": True,
+            "detail": "La tarea eliminaría archivos de Media con más de 24 horas. Confirma antes de continuar.",
+            "task": target,
+        }
 
     t0 = time.time()
     result: dict = {}
