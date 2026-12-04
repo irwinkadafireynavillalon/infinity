@@ -144,6 +144,60 @@ def discover_skills(prompt: str, limit: int = 4) -> list[dict]:
     return [item for _, item in found[:limit]]
 
 
+def _local_source_context(prompt: str, limit_chars: int = 7000) -> list[dict]:
+    """Lee fragmentos pequeños de archivos del clon local para construir parches exactos."""
+    lower = prompt.casefold()
+    ui_request = any(word in lower for word in ("interfaz", "interface", "botón", "botones", "sidebar", "css", "html", "frontend", "front-end", "tema"))
+    if ui_request:
+        candidates = [
+            "01_IA_Internas/modulos/Servidor/ui/static/index.html",
+            "01_IA_Internas/modulos/Servidor/ui/static/script.js",
+            "01_IA_Internas/modulos/Servidor/ui/static/style.css",
+            "01_IA_Internas/modulos/Servidor/ui/static/kdf-theme.css",
+            "01_IA_Internas/modulos/Servidor/ui/app.py",
+        ]
+        anchors = ("sidebar", "module-shortcuts", "nav-link-btn", "topbar", "theme", "composer", "settings-toggle", "hub-toggle", "constructor")
+    else:
+        candidates = [
+            "01_IA_Internas/modulos/Infinity/orchestrator.py",
+            "01_IA_Internas/modulos/Infinity/libs/orchestrator_router.py",
+            "01_IA_Internas/modulos/Servidor/ui/app.py",
+            "01_IA_Internas/modulos/Infinity/constructor_engine.py",
+        ]
+        anchors = tuple(w for w in re.findall(r"[a-zA-Z_]{4,}", prompt.casefold())[:8])
+    output: list[dict] = []
+    remaining = limit_chars
+    for rel in candidates:
+        file_path = REPO_ROOT / rel
+        if not file_path.is_file() or remaining <= 0:
+            continue
+        try:
+            lines = file_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        selected: list[int] = []
+        for index, line in enumerate(lines):
+            low = line.casefold()
+            if any(anchor and anchor in low for anchor in anchors):
+                selected.extend(range(max(0, index - 1), min(len(lines), index + 2)))
+        if not selected:
+            selected = list(range(min(8, len(lines))))
+        unique = sorted(set(selected))
+        excerpt_lines: list[str] = []
+        last = -2
+        for index in unique:
+            if index > last + 1:
+                excerpt_lines.append("…")
+            excerpt_lines.append(f"{index + 1}: {lines[index]}")
+            last = index
+        excerpt = "\\n".join(excerpt_lines)
+        excerpt = excerpt[:min(1800, remaining)]
+        if excerpt:
+            output.append({"path": rel, "excerpt": excerpt})
+            remaining -= len(excerpt)
+    return output
+
+
 def build_constructor_context(prompt: str) -> dict[str, Any]:
     skills = discover_skills(prompt)
     all_tools = discover_mcp_tools()
@@ -183,6 +237,7 @@ def build_constructor_context(prompt: str) -> dict[str, Any]:
         "skills": skills,
         "mcp_tools": mcp_tools,
         "mcp_results": mcp_results,
+        "local_source_context": _local_source_context(prompt),
         "antigravity_hub": antigravity_hub,
         "antigravity": {
             "adapter": "KDF AntigravityCLI",
