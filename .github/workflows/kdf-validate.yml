@@ -32,6 +32,7 @@ jobs:
             01_IA_Internas/modulos/Infinity/integrations.py \
             01_IA_Internas/modulos/Infinity/runtime/platform.py \
             01_IA_Internas/modulos/Infinity/orchestrator.py \
+            01_IA_Internas/modulos/Infinity/constructor_engine.py \
             01_IA_Internas/modulos/Infinity/service_manager.py \
             01_IA_Internas/modulos/Infinity/inference/server.py \
             01_IA_Internas/modulos/Infinity/libs/orchestrator_router.py \
@@ -69,6 +70,7 @@ jobs:
           assert all(item.get("port") != 8080 for item in SERVICES.values())
           assert plan_request("crea una imagen")["capability"] == "media"
           assert plan_request("escribe código Python")["capability"] == "programming"
+          assert plan_request("modifica la interfaz del chatbot")["capability"] == "programming"
           assert capability_owner("media") == "media"
           assert module_supports_capability("media", "media")
           assert not module_supports_capability("memory", "media")
