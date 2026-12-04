@@ -1,0 +1,4 @@
+# Backend opcional para el servidor de inferencia propio de Infinity.
+# En Android/Termux puede requerir toolchain C/C++ y compilación compatible.
+# No instalar automáticamente: primero verificar compatibilidad del dispositivo.
+llama-cpp-python>=0.3.0
