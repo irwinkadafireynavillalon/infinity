@@ -11,7 +11,7 @@ import urllib.request
 from typing import Any
 
 from modulos.Infinity.registry import REGISTRY, module_path
-from modulos.Infinity.extension_manager import all_routes, capability_definitions, capability_owner, extension_catalog
+from modulos.Infinity.extension_manager import all_routes, capability_definitions, capability_owner, extension_catalog, service_definitions
 
 MODELS_DIR = module_path(*REGISTRY["runtime"]["model_dir"].split("/"))
 
@@ -36,42 +36,51 @@ def capability_status() -> dict[str, Any]:
     models = []
     if MODELS_DIR.is_dir():
         models = [p.name for p in MODELS_DIR.glob("*.gguf") if p.is_file() and p.stat().st_size > 1024 * 1024]
+
+    services = dict(REGISTRY.get("services", {}))
+    services.update(service_definitions())
     items = []
     definitions = capability_definitions()
     for key, spec in definitions.items():
-        kind = spec["kind"]
+        kind = spec.get("kind", "code")
+        port: int | None = None
         if kind == "service":
-            service_spec = REGISTRY["services"][spec["service"]]
-            port = int(service_spec["port"])
-            online = _tcp_open(port)
-            if key == "mcp":
-                bridge_online = _tcp_open(int(REGISTRY["services"]["mcp_catalog"]["external_dependency"]["port"]))
-                status = "available" if online and bridge_online else ("degraded" if online else "offline")
-            elif key == "inference" and online:
-                try:
-                    url = f"http://127.0.0.1:{port}/health"
-                    with urllib.request.urlopen(url, timeout=1.0) as response:
-                        health = json.load(response)
-                    status = "available" if health.get("backend_available") else "degraded"
-                except Exception:
-                    status = "degraded"
+            service_spec = services.get(str(spec.get("service", "")))
+            if not service_spec:
+                status = "not_available"
             else:
-                status = "available" if online else "offline"
+                port = int(service_spec["port"])
+                online = _tcp_open(port)
+                if key == "mcp":
+                    bridge_port = int(REGISTRY["services"]["mcp_catalog"]["external_dependency"]["port"])
+                    bridge_online = _tcp_open(bridge_port)
+                    status = "available" if online and bridge_online else ("degraded" if online else "offline")
+                elif key == "inference" and online:
+                    try:
+                        url = f"http://127.0.0.1:{port}/health"
+                        with urllib.request.urlopen(url, timeout=1.0) as response:
+                            health = json.load(response)
+                        status = "available" if health.get("backend_available") else "degraded"
+                    except Exception:
+                        status = "degraded"
+                else:
+                    status = "available" if online else "offline"
         elif kind == "models":
             status = "available" if models else "not_available"
         elif kind in ("code", "agent"):
-            status = "available" if _path_exists(str(spec["path"])) else "not_available"
+            status = "available" if spec.get("path") and _path_exists(str(spec["path"])) else "not_available"
         else:
             status = "not_available"
         items.append({
             "id": key,
-            "name": spec["label"],
+            "name": spec.get("label", key),
             "status": status,
-            "port": (int(REGISTRY["services"][spec["service"]]["port"]) if kind == "service" else None),
+            "module": capability_owner(key),
+            "port": port,
         })
     return {
         "product": "Infinity",
-        "identity": "Infinity + Definity unificados",
+        "identity": "Infinity unificado",
         "role": "cerebro_orquestador",
         "capabilities": items,
         "extensions": extension_catalog(),
