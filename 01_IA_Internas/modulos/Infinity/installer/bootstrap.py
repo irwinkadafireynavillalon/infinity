@@ -67,9 +67,31 @@ def run(command: list[str]) -> tuple[int, str]:
     return result.returncode, result.stdout.strip()
 
 
+def install_termux_system() -> dict:
+    """Instala herramientas nativas con pkg; nunca compila motores por sorpresa."""
+    if not (os.getenv("TERMUX_VERSION") or shutil.which("pkg")):
+        return {"ok": True, "state": "not-termux"}
+    if not shutil.which("pkg"):
+        return {"ok": False, "state": "pkg-not-found",
+                "detail": "Instala Termux desde una fuente compatible y ejecuta pkg update."}
+    packages = ["python", "python-pip", "python-numpy", "python-pillow",
+                "ffmpeg", "git", "openssl", "curl"]
+    steps = []
+    code, output = run(["pkg", "update", "-y"])
+    steps.append({"command": "pkg update -y", "exit_code": code, "output": output[-2500:]})
+    if code != 0:
+        return {"ok": False, "state": "pkg-update-failed", "steps": steps}
+    code, output = run(["pkg", "install", "-y", *packages])
+    steps.append({"command": "pkg install -y " + " ".join(packages),
+                  "exit_code": code, "output": output[-5000:]})
+    return {"ok": code == 0, "state": "installed" if code == 0 else "package-install-failed",
+            "packages": packages, "steps": steps,
+            "llama_server": shutil.which("llama-server")}
+
+
 def install_core() -> dict:
-    # Mantener la capa base pequeña y compatible; no instalar paquetes nativos
-    # de aceleración ni forzar compilaciones desde código fuente.
+    # NumPy/Pillow se instalan como paquetes nativos en Termux para evitar
+    # reemplazar sus wheels optimizadas por builds pip incompatibles.
     packages = ["fastapi", "uvicorn", "httpx", "pydantic"]
     code, output = run([sys.executable, "-m", "pip", "install", "--upgrade", *packages])
     return {"ok": code == 0, "packages": packages, "output": output[-5000:]}
@@ -161,12 +183,20 @@ def main() -> int:
     parser.add_argument("--repair", action="store_true", help="reinstala/actualiza dependencias base")
     parser.add_argument("--install-backend", action="store_true", help="intenta instalar backend local solo con wheel compatible")
     parser.add_argument("--no-model-download", action="store_true", help="no descargar modelos GGUF automáticamente")
+    parser.add_argument("--skip-system-packages", action="store_true", help="no instalar paquetes nativos con pkg")
     args = parser.parse_args()
     report = detect()
     if not report["python_supported"]:
         report["error"] = "Infinity requiere Python 3.10 o posterior."
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 2
+
+    # Termux necesita primero bibliotecas nativas; no se alteran modelos ni datos.
+    if report["family"] == "android-termux" and not args.skip_system_packages:
+        report["system_install"] = install_termux_system()
+        if not report["system_install"].get("ok"):
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 1
 
     # Primera ejecución instala el núcleo; --repair permite repetirlo sin tocar datos.
     if args.repair or not STATE_FILE.exists():
@@ -182,6 +212,12 @@ def main() -> int:
     report["chat_model"] = prepare_chat_model(models, allow_download=not args.no_model_download)
     report["models"] = sorted(p.name for p in models.glob("*.gguf") if p.is_file() and p.stat().st_size > 1024 * 1024) if models.is_dir() else []
     report["backend_ready"] = importlib.util.find_spec("llama_cpp") is not None
+    report["llama_server_ready"] = shutil.which("llama-server") is not None
+    report["recommended_next"] = (
+        "Ejecuta install-termux.sh desde la raíz del repositorio para preparar dependencias y servicios."
+        if report["family"] == "android-termux" else
+        "Consulta el perfil de instalación de esta plataforma."
+    )
     report["state_file"] = str(STATE_FILE)
 
     STATE_DIR.mkdir(parents=True, exist_ok=True)
