@@ -78,6 +78,7 @@ jobs:
       - name: Validate JavaScript syntax
         run: |
           node --check 01_IA_Internas/modulos/Servidor/ui/static/script.js
+          node --check 01_IA_Internas/modulos/Servidor/ui/static/kdf-theme.js
           node --check 01_IA_Internas/modulos/Servidor/portal/static/app.js
       - name: Validate shell syntax
         run: |
