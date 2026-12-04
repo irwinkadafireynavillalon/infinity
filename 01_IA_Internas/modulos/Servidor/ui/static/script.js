@@ -500,11 +500,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (role === 'bot') {
             const actions = document.createElement('div'); actions.className = 'msg-actions';
             const copyBtn = document.createElement('button');
-            copyBtn.textContent = '📋 Copiar';
-            copyBtn.onclick = () => {
-                navigator.clipboard.writeText(text);
-                copyBtn.textContent = '✔ Copiado';
-                setTimeout(() => copyBtn.textContent = '📋 Copiar', 1800);
+            copyBtn.type = 'button';
+            copyBtn.className = 'msg-copy-btn';
+            const copyIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>';
+            copyBtn.innerHTML = copyIcon + '<span>Copiar</span>';
+            copyBtn.onclick = async () => {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    copyBtn.innerHTML = copyIcon + '<span>Copiado</span>';
+                } catch {
+                    copyBtn.innerHTML = copyIcon + '<span>Sin permiso</span>';
+                }
+                setTimeout(() => copyBtn.innerHTML = copyIcon + '<span>Copiar</span>', 1800);
             };
             const speakBtn = document.createElement('button');
             speakBtn.type = 'button';
@@ -696,6 +703,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const setMicState = (state) => {
         recordingState = state;
+        const micIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg>';
+        const stopIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
+        const waitIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48 2.83-2.83"/></svg>';
+        micBtn.innerHTML = (state === 'recording' || state === 'listening' || state === 'stopping') ? stopIcon
+            : (state === 'requesting' || state === 'transcribing') ? waitIcon : micIcon;
         micBtn.classList.toggle('recording', state === 'recording' || state === 'listening');
         micBtn.classList.toggle('processing', state === 'requesting' || state === 'transcribing' || state === 'stopping');
         const labels = {
