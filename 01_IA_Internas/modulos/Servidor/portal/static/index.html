@@ -11,7 +11,7 @@
   <div class="top-status"><span id="status">● Conectando</span><span>✦</span><button id="refresh" title="Actualizar">↻</button></div>
 </header>
 <nav class="tabs">
-  <a class="active" href="#inicio">⌂ Inicio</a><a href="#proyectos">▣ Proyectos</a><a href="#repositorios">▣ Repositorios</a><a href="#apps">▣ Aplicaciones</a><a href="#servicios">⚙ Servicios</a>
+  <a class="active" href="#inicio">⌂ Inicio</a><a href="#proyectos">▣ Proyectos</a><a href="#repositorios">▣ Repositorios</a><a href="#apps">▣ Aplicaciones</a><a href="#servicios">⚙ Servicios</a><a href="#soporte">☏ Atención a clientes</a>
 </nav>
 <main>
 <section class="actions">
@@ -25,12 +25,35 @@
 </section>
 <section id="inicio">
   <h2>REPOSITORIOS Y PROYECTOS ACTIVOS <span class="sub">Detectados en los archivos locales</span></h2>
-  <div class="stats"><div><b id="repo-count">0</b><span>Repositorios</span></div><div><b id="project-count">0</b><span>Proyectos</span></div><div><b id="apk-count">0</b><span>APK</span></div></div>
+  <div class="stats"><div><b id="repo-count">0</b><span>Repositorios</span></div><div><b id="project-count">0</b><span>Proyectos</span></div><div><b id="apk-count">0</b><span>Apps listas</span></div></div>
 </section>
 <section id="repositorios"><h2>REPOSITORIOS <span class="sub">Carpetas Git y remotos configurados</span></h2><div id="repos" class="grid"></div></section>
 <section id="proyectos"><h2>PROYECTOS <span class="sub">Detectados por sus archivos de configuración</span></h2><div id="projects" class="grid"></div></section>
-<section id="apps"><div class="section-head"><h2>APLICACIONES Y APKs PARA INSTALAR</h2><input id="search" type="search" placeholder="Buscar proyectos, repositorios o APK..."></div><div id="apps-grid" class="grid"></div></section>
+<section id="apps"><div class="section-head"><h2>CATÁLOGO DE APLICACIONES LISTAS PARA DESCARGAR</h2><input id="search" type="search" placeholder="Buscar una aplicación publicada..."></div><div id="apps-grid" class="grid"></div></section>
 <section id="servicios"><h2>SERVICIOS DE INFINITY <span class="sub">Puertos y disponibilidad en este dispositivo</span></h2><div id="services" class="service-grid"></div></section>
+<section id="soporte">
+  <h2>ATENCIÓN A CLIENTES <span class="sub">Soporte, ventas, cuenta, facturación y sugerencias</span></h2>
+  <div class="support-layout">
+    <form id="support-form" class="support-card">
+      <label>Categoría<select id="support-category" required>
+        <option value="soporte_tecnico">Soporte técnico</option><option value="ventas">Ventas e información</option>
+        <option value="cuenta">Cuenta y acceso</option><option value="facturacion">Facturación</option>
+        <option value="reporte_error">Reportar un problema</option><option value="sugerencia">Sugerencia o mejora</option><option value="otro">Otro</option>
+      </select></label>
+      <label>Nombre (opcional)<input id="support-name" maxlength="100" autocomplete="name"></label>
+      <label>Correo o medio de contacto (opcional)<input id="support-contact" maxlength="180" autocomplete="email"></label>
+      <label>Asunto<input id="support-subject" maxlength="140" required></label>
+      <label>Describe tu solicitud<textarea id="support-message" maxlength="5000" minlength="10" required></textarea></label>
+      <p class="sub">No envíes contraseñas, claves API ni tokens. Por ahora los tickets se guardan en el servidor local y no se envían a un equipo remoto.</p>
+      <button type="submit" class="pill">Enviar solicitud</button><div id="support-result" aria-live="polite"></div>
+    </form>
+    <div class="support-card">
+      <strong>Consultar solicitud</strong><input id="ticket-id" placeholder="Ej. INF-XXXXXXXXXX">
+      <button id="ticket-check" class="pill">Consultar estado</button><div id="ticket-status"></div>
+      <p class="sub">La atención remota, el correo automático y el panel de agentes se conectarán en una fase posterior.</p>
+    </div>
+  </div>
+</section>
 <footer>INFINITY · Panel del módulo Servidor · Puerto 3333 · Catálogo leído del espacio de trabajo local.</footer>
 </main>
 <script src="/static/app.js"></script>
