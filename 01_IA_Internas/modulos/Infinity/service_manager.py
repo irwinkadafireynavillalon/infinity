@@ -80,7 +80,12 @@ def status(service_id: str) -> dict:
     if not spec.get("app"):
         current_status = "port_conflict" if listening else "not_implemented"
     elif health_ok:
-        current_status = "degraded" if service_id == "inference" and not health_data.get("backend_available") else "available"
+        if service_id == "inference" and health_data.get("service") != "infinity_inference":
+            current_status = "port_conflict"
+        elif service_id == "inference" and not health_data.get("backend_available"):
+            current_status = "degraded"
+        else:
+            current_status = "available"
     elif listening:
         current_status = "port_conflict"
     else:
