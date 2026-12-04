@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
@@ -35,6 +36,13 @@ from modulos.Infinity.service_manager import start as start_registered_service, 
 from modulos.Servidor.ui.web_tools import search_web, fetch_webpage, read_document, download_public_file
 
 app = FastAPI(title="Infinity UI")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^https?://(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|172\\.(1[6-9]|2[0-9]|3[01])\\.\\d{1,3}\\.\\d{1,3})(:\\d+)?$",
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
 
 SRV_DIR = MODULES_ROOT / "Servidor"
 BASE_DIR = MODULES_ROOT
@@ -547,6 +555,87 @@ async def chat(request: Request):
         raise HTTPException(status_code=503, detail=f"No se pudo conectar con el servidor de inferencia Infinity: {e}")
 
 
+@app.get("/ui/theme")
+async def get_global_theme():
+    try:
+        saved = json.loads(THEME_FILE.read_text(encoding="utf-8")) if THEME_FILE.is_file() else {}
+    except (OSError, ValueError):
+        saved = {}
+    return {**THEME_DEFAULTS, **saved}
+
+
+@app.post("/ui/theme")
+async def save_global_theme(request: Request):
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Configuración de tema inválida.")
+    theme = str(body.get("theme", THEME_DEFAULTS["theme"]))
+    background = str(body.get("background", THEME_DEFAULTS["background"]))
+    if theme not in THEME_IDS:
+        raise HTTPException(status_code=400, detail="Tema no reconocido.")
+    if background not in {"aurora", "nebula", "grid", "plain", "custom"}:
+        raise HTTPException(status_code=400, detail="Fondo no reconocido.")
+    try:
+        opacity = max(0.12, min(0.92, float(body.get("background_opacity", 0.78))))
+    except (TypeError, ValueError):
+        opacity = 0.78
+    background_url = str(body.get("background_url") or "").strip()
+    if background_url and not background_url.startswith("https://"):
+        raise HTTPException(status_code=400, detail="El fondo externo debe usar HTTPS.")
+    image_data = body.get("background_image_base64")
+    if image_data:
+        encoded = str(image_data)
+        if "," in encoded and encoded.startswith("data:"):
+            encoded = encoded.split(",", 1)[1]
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Imagen de fondo inválida.") from exc
+        if not raw or len(raw) > 3 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="El fondo debe pesar como máximo 3 MiB.")
+        if raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+            suffix = "png"
+        elif raw.startswith(b"\\xff\\xd8\\xff"):
+            suffix = "jpg"
+        elif raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+            suffix = "webp"
+        elif raw[:6] in (b"GIF87a", b"GIF89a"):
+            suffix = "gif"
+        else:
+            raise HTTPException(status_code=400, detail="Usa una imagen PNG, JPG, WEBP o GIF.")
+        THEME_DIR.mkdir(parents=True, exist_ok=True)
+        image_path = THEME_DIR / ("theme-background." + suffix)
+        temp_image = THEME_DIR / ("theme-background." + suffix + ".tmp")
+        temp_image.write_bytes(raw)
+        temp_image.replace(image_path)
+        background_url = "/ui/theme/background"
+        background = "custom"
+    saved = {
+        "theme": theme,
+        "background": background,
+        "background_url": background_url,
+        "background_opacity": opacity,
+        "updated_at": int(time.time()),
+    }
+    THEME_DIR.mkdir(parents=True, exist_ok=True)
+    temp_config = THEME_FILE.with_suffix(".tmp")
+    temp_config.write_text(json.dumps(saved, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp_config.replace(THEME_FILE)
+    return saved
+
+
+@app.get("/ui/theme/background")
+async def get_global_theme_background():
+    if not THEME_DIR.is_dir():
+        raise HTTPException(status_code=404, detail="No hay fondo personalizado.")
+    candidates = [THEME_DIR / ("theme-background." + ext) for ext in ("png", "jpg", "webp", "gif")]
+    target = next((item for item in candidates if item.is_file()), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="No hay fondo personalizado.")
+    media = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}[target.suffix]
+    return FileResponse(target, media_type=media, headers={"Cache-Control": "no-cache"})
+
+
 @app.post("/voice/transcribe")
 async def voice_transcribe(request: Request):
     """Recibe audio base64 y lo transcribe con el motor local configurado."""
@@ -598,7 +687,18 @@ async def voice_speak(request: Request):
     try:
         result = await asyncio.to_thread(sintetizar_voz, texto, audio_path, True)
         if not result.get("ok"):
-            raise HTTPException(status_code=503, detail=result.get("error", "Motor de voz no disponible"))
+            device_result = await asyncio.to_thread(sintetizar_voz, texto, None, False)
+            if device_result.get("ok") and device_result.get("motor") == "termux-tts-speak":
+                return {
+                    "ok": True,
+                    "played_on_device": True,
+                    "engine": "termux-tts-speak",
+                    "message": "La respuesta se está reproduciendo en el dispositivo.",
+                }
+            raise HTTPException(
+                status_code=503,
+                detail=device_result.get("error") or result.get("error", "Motor de voz no disponible"),
+            )
         ruta = result.get("ruta_audio")
         audio_file = Path(ruta) if ruta else None
         if not audio_file or not audio_file.is_file() or audio_file.stat().st_size <= 44:
