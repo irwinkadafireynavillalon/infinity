@@ -569,6 +569,20 @@ async def chat(request: Request):
         raise HTTPException(status_code=503, detail=f"No se pudo conectar con el servidor de inferencia Infinity: {e}")
 
 
+@app.post("/media/ensure")
+async def ensure_media_service():
+    """Arranca Infinity Media solo cuando el usuario solicita crear o editar multimedia."""
+    try:
+        result = await asyncio.to_thread(start_registered_service, "media")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="El servicio Infinity Media no está registrado.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"No se pudo iniciar Infinity Media: {exc}") from exc
+    if result.get("status") in {"failed", "port_conflict", "not_implemented"}:
+        raise HTTPException(status_code=503, detail=result.get("detail") or "Infinity Media no pudo iniciarse.")
+    return result
+
+
 @app.get("/ui/theme")
 async def get_global_theme():
     try:
