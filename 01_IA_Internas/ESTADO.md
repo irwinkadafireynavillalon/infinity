@@ -82,3 +82,7 @@ La especificación definitiva y el historial maestro están en [docs/HISTORIAL_I
 - La automatización de limpieza de Media requiere `confirm: true`; sin confirmación no elimina archivos.
 - Último historial maestro: [docs/HISTORIAL_INFINITY.md](../docs/HISTORIAL_INFINITY.md).
 - La referencia vigente es la rama `main`; el historial maestro registra los SHA de cada avance.
+
+
+## Validación CI
+GitHub Actions #64 terminó en fallo incluso tras reintentar el job. GitHub no entregó logs ni pasos (BlobNotFound); la causa exacta sigue sin confirmarse. **No se marca la integración como validada.** Consultar el apartado de validación del historial maestro antes de dar por terminado el cerebro.
