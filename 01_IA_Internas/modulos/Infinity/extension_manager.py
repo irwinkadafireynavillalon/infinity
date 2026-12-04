@@ -66,7 +66,9 @@ def _builtins()->dict[str,dict[str,Any]]:
 
 
 def _discover()->tuple[dict[str,dict[str,Any]],list[dict[str,str]]]:
-    out={};warnings=[]
+    out={};warnings=[];declared_ports=set()
+    base_ports={int(item["port"]) for item in REGISTRY.get("services",{}).values() if item.get("port")}
+    assigned_ports=_overlay().get("ports",{})
     if not MANIFESTS_DIR.is_dir():return out,warnings
     for file in sorted(MANIFESTS_DIR.glob("*/module.json")):
         try:
@@ -79,8 +81,15 @@ def _discover()->tuple[dict[str,dict[str,Any]],list[dict[str,str]]]:
             if app and not APP_RE.fullmatch(str(app)):raise ValueError("service.app debe tener formato paquete.modulo:app.")
             port=service.get("port")
             pool=_base().get("port_pool",{})
-            if port is not None and not int(pool.get("start",4460))<=int(port)<=int(pool.get("end",4499)):
-                raise ValueError("Los módulos nuevos solo pueden usar el bloque de puertos reservado.")
+            if port is not None:
+                port=int(port)
+                if not int(pool.get("start",4460))<=port<=int(pool.get("end",4499)):
+                    raise ValueError("Los módulos nuevos solo pueden usar el bloque de puertos reservado.")
+                if port in base_ports or port in declared_ports:
+                    raise ValueError(f"El puerto {port} ya está ocupado o reservado por otro servicio.")
+                if any(other_id!=mid and int(other_port)==port for other_id,other_port in assigned_ports.items()):
+                    raise ValueError(f"El puerto {port} ya fue asignado a otra extensión.")
+                declared_ports.add(port)
             caps=raw.get("capabilities",[])
             if not isinstance(caps,list):raise ValueError("capabilities debe ser una lista.")
             for cap in caps:
