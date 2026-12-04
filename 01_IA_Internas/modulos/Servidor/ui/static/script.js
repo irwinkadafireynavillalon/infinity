@@ -293,11 +293,26 @@ document.addEventListener('DOMContentLoaded', async () => {
             };
             const speakBtn = document.createElement('button');
             speakBtn.textContent = '🔊 Escuchar';
-            speakBtn.onclick = () => {
+            speakBtn.onclick = async () => {
                 if ('speechSynthesis' in window) {
                     window.speechSynthesis.cancel();
                     const u = new SpeechSynthesisUtterance(text);
                     u.lang = 'es-MX'; window.speechSynthesis.speak(u);
+                    return;
+                }
+                try {
+                    const response = await fetch('/voice/speak', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text })
+                    });
+                    if (!response.ok) {
+                        const error = await response.json().catch(() => ({}));
+                        throw new Error(error.detail || 'Motor de voz no disponible');
+                    }
+                    const audio = new Audio(URL.createObjectURL(await response.blob()));
+                    audio.play();
+                } catch (error) {
+                    addMessage('⚠️ No se pudo reproducir la voz: ' + (error.message || error), 'bot');
                 }
             };
             actions.appendChild(copyBtn); actions.appendChild(speakBtn);
@@ -378,12 +393,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                         reader.onerror = reject;
                         reader.readAsDataURL(blob);
                     });
-                    addMessage('🎙️ Transcribiendo audio localmente…', 'loading');
+                    const voiceLoading = addMessage('🎙️ Transcribiendo audio localmente…', 'loading');
                     const response = await fetch('/voice/transcribe', {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ audio_base64: dataUrl, extension: 'webm', language: 'es' })
                     });
                     const result = await response.json();
+                    removeEl(voiceLoading);
                     if (!response.ok) throw new Error(result.detail || 'No se pudo transcribir');
                     userInput.value = (userInput.value ? userInput.value + ' ' : '') + (result.texto || '');
                     autoResize();
