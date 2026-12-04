@@ -208,7 +208,7 @@ async def chat(request: Request):
 
     web_results: list[dict] = []
     web_requested = bool(re.search(
-        r"\\b(busca|buscar|búscame|investiga|consulta|consulta en internet|en la web|en internet|fuentes actuales|noticias actuales|últimas noticias)\\b",
+        r"\b(busca|buscar|búscame|investiga|consulta|consulta en internet|en la web|en internet|fuentes actuales|noticias actuales|últimas noticias)\b",
         last_user_text, re.I
     ))
     if web_requested and last_user_text:
