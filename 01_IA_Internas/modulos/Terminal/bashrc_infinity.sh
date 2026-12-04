@@ -7,12 +7,8 @@ _inf_port_for() {
     studio) echo 4443 ;;
     server|llama) echo 4444 ;;
     ui) echo 4445 ;;
-    api) echo 4446 ;;
     media) echo 4447 ;;
-    memory) echo 4448 ;;
     mcp_catalog) echo 4451 ;;
-    portal) echo 3333 ;;
-    mcp) echo 8080 ;;
     *) return 1 ;;
   esac
 }
@@ -20,11 +16,6 @@ _inf_port_for() {
 _inf_check_health() {
   local port code
   port="$(_inf_port_for "$1")" || return 1
-  if [[ "$1" == "mcp" ]]; then
-    code="$(curl -s -o /dev/null -w "%{http_code}" --max-time 2 "http://127.0.0.1:${port}/health" 2>/dev/null)"
-    [[ "$code" == "200" || "$code" == "401" ]]
-    return $?
-  fi
   curl -sf --max-time 2 "http://127.0.0.1:${port}/health" >/dev/null 2>&1
 }
 
@@ -44,11 +35,7 @@ Infinity() {
     if _inf_check_health "$svc"; then
       echo "✅ $svc ($port) ya encendido"
     else
-      if [[ "$svc" == "mcp" ]]; then
-        TERMUX_MCP_AUTH=on bash "$CTRL" start "$svc" >/dev/null 2>&1
-      else
-        bash "$CTRL" start "$svc" >/dev/null 2>&1
-      fi
+      bash "$CTRL" start "$svc" >/dev/null 2>&1
       ok=0
       max_wait="${INFINITY_WAIT_DEFAULT:-45}"
       if [[ "$svc" == "server" ]]; then
