@@ -152,6 +152,8 @@ class MediaRequest(BaseModel):
     height: int = 512
     duration: int = 5
     image_base64: str | None = None
+    video_base64: str | None = None
+    video_filename: str | None = None
     model: str | None = None
 
 
@@ -929,8 +931,64 @@ async def generate_video(req: MediaRequest):
     }
 
 
+def _edit_uploaded_video(video_base64: str, original_name: str, prompt: str, duration: int) -> tuple[str, list[str]]:
+    """Aplica una edición de vídeo real al clip recibido, conservando su pista de audio cuando existe."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise HTTPException(status_code=503, detail="Para editar un vídeo cargado se necesita FFmpeg instalado en el dispositivo.")
+    raw = video_base64.strip()
+    if raw.startswith("data:") and "," in raw:
+        raw = raw.split(",", 1)[1]
+    try:
+        video_bytes = base64.b64decode(raw, validate=True)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="El vídeo enviado no tiene un formato Base64 válido.") from exc
+    if not video_bytes:
+        raise HTTPException(status_code=400, detail="El archivo de vídeo está vacío.")
+    if len(video_bytes) > 80 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="El vídeo supera el límite de 80 MB.")
+    ext = Path(original_name or "clip.mp4").suffix.lower()
+    if ext not in {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"}:
+        ext = ".mp4"
+    filename = f"edited_video_{int(time.time() * 1000)}.mp4"
+    output = OUTPUT_DIR / filename
+    dur = max(1, min(int(duration or 20), 120))
+    prompt_lower = (prompt or "").lower()
+    filters = []
+    operations = ["edición real del archivo de vídeo cargado con FFmpeg", f"duración máxima aplicada: {dur} s", "pista de audio conservada si existe"]
+    if any(term in prompt_lower for term in ("blanco y negro", "blanco y negro", "escala de grises", "monocromo")):
+        filters.append("hue=s=0")
+        operations.append("filtro de blanco y negro")
+    if any(term in prompt_lower for term in ("más brillo", "aumenta el brillo", "ilumina")):
+        filters.append("eq=brightness=0.08")
+        operations.append("ajuste de brillo")
+    if any(term in prompt_lower for term in ("más contraste", "aumenta el contraste")):
+        filters.append("eq=contrast=1.15")
+        operations.append("ajuste de contraste")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        source = Path(tmpdir) / ("input" + ext)
+        source.write_bytes(video_bytes)
+        cmd = [ffmpeg, "-y", "-i", str(source), "-t", str(dur)]
+        if filters:
+            cmd += ["-vf", ",".join(filters)]
+        cmd += ["-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(output)]
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=False)
+        if proc.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
+            detail = (proc.stderr or "FFmpeg no produjo un archivo válido.")[-1200:]
+            raise HTTPException(status_code=422, detail=f"No se pudo procesar el vídeo: {detail}")
+    return filename, operations
+
+
 @app.post("/edit-video")
 async def edit_video(req: MediaRequest):
+    if req.video_base64:
+        filename, ops = _edit_uploaded_video(req.video_base64, req.video_filename or "clip.mp4", req.prompt, req.duration)
+        _learn_result(filename, req.prompt, "edit_video", ops)
+        return {
+            "status": "ok", "ai_generated": False, "type": "video", "filename": filename,
+            "url": f"/media-files/{filename}", "duration": req.duration, "operations": ops,
+            "prompt": req.prompt, "mode": "local-video-processing",
+        }
     effective_prompt = _learning_context(req.prompt, "edición de vídeo")
     source = _decode_base64_image(req.image_base64) if req.image_base64 else None
     filename, veo_error = await _veo_generate(effective_prompt, source)
