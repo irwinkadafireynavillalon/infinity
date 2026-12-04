@@ -914,9 +914,11 @@ async def generate_video(req: MediaRequest):
         if veo_error:
             ops.append(veo_error)
         filename = _render_mp4_from_image(base_img, "gen_vid", duration=req.duration)
+    ai_generated = any("Google Veo" in operation for operation in ops)
     _learn_result(filename, req.prompt, "generate_video", ops)
     return {
-        "status": "ok",
+        "status": "ok" if ai_generated else "fallback",
+        "ai_generated": ai_generated,
         "type": "video",
         "filename": filename,
         "url": f"/media-files/{filename}",
@@ -944,9 +946,11 @@ async def edit_video(req: MediaRequest):
         if veo_error:
             ops.append(veo_error)
         filename = _render_mp4_from_image(base_img, "edit_vid", duration=req.duration)
+    ai_generated = any("Google Veo" in operation for operation in ops)
     _learn_result(filename, req.prompt, "edit_video", ops)
     return {
-        "status": "ok",
+        "status": "ok" if ai_generated else "fallback",
+        "ai_generated": ai_generated,
         "type": "video",
         "filename": filename,
         "url": f"/media-files/{filename}",
