@@ -187,3 +187,12 @@ Avances identificados en el árbol y archivos consultados (no equivalen por sí 
 2. Completar el contrato de capacidades: disponibilidad, permisos, ejecución, errores, resultados y trazabilidad.
 3. Terminar la interfaz del cerebro 4445 para mostrar capacidades y abrir módulos bajo demanda.
 4. Solo después, construir/terminar cada módulo y su interfaz por separado, respetando los puertos definitivos.
+
+
+### 2026-12-04 — Panel de capacidades del cerebro
+
+- Se añadió al panel central de 4445 un resumen vivo de capacidades que consulta `GET /orchestrator/status`.
+- La interfaz presenta modelos detectados, modelo cargado, cantidad de documentos de memoria y el estado de las 14 capacidades. Los datos se crean con APIs del DOM y texto, sin insertar contenido remoto como HTML.
+- El panel se actualiza al abrir la aplicación y cada 15 segundos.
+- Commits: `5d993efbab7d706922a4e8da667c300a4c17913a` (HTML), `4d1f8dff56b14a860e120b4af30396410842d039` (JS), `b3cdfdcc8005226d219f9dc8ad2c330fc389075e` (CSS).
+- Se actualizó `01_IA_Internas/ESTADO.md` para señalar que la especificación vigente prevalece sobre las anotaciones históricas de puertos.
