@@ -116,8 +116,9 @@ async def _load_async(name: str | None) -> str:
 
 
 def _completion(messages: list[dict[str, Any]], body: dict[str, Any]):
-    if _MODEL is None:
-        load_model(body.get("model"))
+    requested = body.get("model")
+    if _MODEL is None or (requested not in (None, "", "auto", "default") and (_MODEL_PATH is None or Path(requested).name != _MODEL_PATH.name)):
+        load_model(requested)
     with _MODEL_LOCK:
         return _MODEL.create_chat_completion(
             messages=messages,
@@ -137,8 +138,9 @@ async def chat_completions(request: Request):
     streaming = bool(body.get("stream", False))
     try:
         if streaming:
-            if _MODEL is None:
-                await _load_async(body.get("model"))
+            requested = body.get("model")
+            if _MODEL is None or (requested not in (None, "", "auto", "default") and (_MODEL_PATH is None or Path(requested).name != _MODEL_PATH.name)):
+                await _load_async(requested)
             with _MODEL_LOCK:
                 iterator = _MODEL.create_chat_completion(
                     messages=messages,
@@ -147,12 +149,15 @@ async def chat_completions(request: Request):
                     top_p=float(body.get("top_p", 0.95)),
                     stream=True,
                 )
+            response_id = "chatcmpl-" + uuid.uuid4().hex
+            response_model = _MODEL_PATH.name if _MODEL_PATH else "default"
             def events() -> Iterator[str]:
                 try:
                     with _MODEL_LOCK:
                         for item in iterator:
-                            item.setdefault("id", "chatcmpl-" + uuid.uuid4().hex)
+                            item.setdefault("id", response_id)
                             item.setdefault("object", "chat.completion.chunk")
+                            item.setdefault("model", response_model)
                             yield "data: " + json.dumps(item, ensure_ascii=False) + "\n\n"
                     yield "data: [DONE]\n\n"
                 except Exception as exc:
