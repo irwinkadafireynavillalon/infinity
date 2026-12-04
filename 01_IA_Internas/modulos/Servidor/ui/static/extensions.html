@@ -20,6 +20,7 @@ input[type=password]{min-width:190px;flex:1}
 .nav a{display:inline-block;margin:4px;padding:8px 10px;border:1px solid #66527c;border-radius:8px;text-decoration:none}
 @media(max-width:560px){body{padding:12px}.row>*{flex:1}.nav a{font-size:.82rem}}
 </style>
+<script>document.write('<link rel="stylesheet" href="'+location.protocol+'//'+location.hostname+':4445/static/kdf-theme.css">')</script>
 </head>
 <body>
 <header><div><h1>✦ Infinity · Módulos y conexiones</h1><div class="muted">El cerebro principal permanece en 4445. Las extensiones se incorporan bajo demanda.</div><div id="device" class="muted">Detectando dispositivo…</div></div><div class="nav"><a href="/">← Chat Infinity</a><a href="http://127.0.0.1:3333/">Catálogo del servidor</a></div></header>
@@ -113,4 +114,5 @@ document.addEventListener("click",async event=>{
 load().catch(error=>say("No se pudo cargar el catálogo: "+error.message));
 })();
 </script>
+<script>(function(){var s=document.createElement('script');s.src=location.protocol+'//'+location.hostname+':4445/static/kdf-theme.js';document.body.appendChild(s);})();</script>
 </body></html>
