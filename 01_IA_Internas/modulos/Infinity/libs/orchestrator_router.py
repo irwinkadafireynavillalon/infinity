@@ -9,6 +9,8 @@ EXCLUDED_CHAT_MODELS = {
     "paraphrase-multilingual-MiniLM-L12-118M-v2-Q8_0.gguf",
     "paraphrase-multilingual-minilm-l12-v2-q8_0.gguf",
     "mmproj-SmolVLM-256M-Instruct-Q8_0.gguf",
+    "Flux-Prompt-Enhance.Q4_K_M.gguf",
+    "SmolVLM-256M-Instruct-Q8_0.gguf",
 }
 
 VISION_MODEL = "SmolVLM-256M-Instruct-Q8_0.gguf"
