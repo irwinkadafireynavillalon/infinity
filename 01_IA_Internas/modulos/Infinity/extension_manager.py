@@ -111,7 +111,9 @@ def capability_definitions()->dict[str,dict[str,Any]]:
     modules,_=_modules()
     for module in modules.values():
         for item in module.get("capabilities",[]):
-            if item["id"] not in out:out[item["id"]]=dict(item)
+            if item["id"] not in out:
+                out[item["id"]]=dict(item)
+                out[item["id"]].setdefault("owner", module["id"])
     return out
 
 
@@ -127,6 +129,18 @@ def _default_owner(spec:dict[str,Any])->str:
 def capability_owner(capability_id:str)->str:
     spec=capability_definitions().get(capability_id,{})
     return str(_overlay().get("capability_bindings",{}).get(capability_id,_default_owner(spec)))
+
+
+def module_supports_capability(module_id:str,capability_id:str)->bool:
+    """True solo cuando el módulo es dueño canónico o declara la capacidad en su manifiesto."""
+    modules,_=_modules()
+    module=modules.get(module_id)
+    if not module:
+        return False
+    spec=capability_definitions().get(capability_id,{})
+    if module_id==_default_owner(spec):
+        return True
+    return any(str(item.get("id",""))==capability_id for item in module.get("capabilities",[]))
 
 
 def all_routes()->list[dict[str,Any]]:
@@ -155,7 +169,9 @@ def port_pool_status()->dict[str,Any]:
 
 def extension_catalog()->dict[str,Any]:
     modules,warnings=_modules();definitions=capability_definitions()
-    caps=[{"id":k,"label":v.get("label",k),"kind":v.get("kind","code"),"module":capability_owner(k)} for k,v in definitions.items()]
+    caps=[{"id":k,"label":v.get("label",k),"kind":v.get("kind","code"),
+        "module":capability_owner(k),"implemented":module_supports_capability(capability_owner(k),k)}
+        for k,v in definitions.items()]
     pool=_base().get("port_pool",{"host":"127.0.0.1","start":4460,"end":4499})
     rows=[{"id":k,"label":v.get("label",k),"version":v.get("version","core"),"status":v.get("status","core"),
         "core":v.get("core",False),"port":v.get("port"),"has_service":bool(v.get("service",{}).get("app")),
@@ -178,7 +194,8 @@ def reassign_capability(capability_id:str,module_id:str,confirm:bool,expected_re
     if expected_revision is not None and int(expected_revision)!=_revision(overlay):raise ValueError("El catálogo cambió; sincroniza y vuelve a revisar.")
     overlay.setdefault("capability_bindings",{})[capability_id]=module_id;overlay["revision"]=_revision(overlay)+1
     _write_json(OVERLAY_FILE,overlay)
-    return {"status":"reassigned","capability":capability_id,"module":module_id,"revision":overlay["revision"]}
+    return {"status":"reassigned","capability":capability_id,"module":module_id,
+            "implemented":module_supports_capability(module_id,capability_id),"revision":overlay["revision"]}
 
 
 def allocate_port(module_id:str,confirm:bool)->dict[str,Any]:
