@@ -1,0 +1,12 @@
+{
+  "name": "kdf_antigravity_hub",
+  "category": "Google AI Studio / Orchestrator",
+  "platform": "Android CLI (Termux)",
+  "port": 8090,
+  "features": [
+    "REST status",
+    "Micro-daemon",
+    "Local ecosystem hub"
+  ],
+  "version": "1.0.0"
+}

@@ -1,0 +1,69 @@
+# KDF-LuX / KDF-Tools Configuration: config/categories.yaml
+version: "4.2-LuX-Gold"
+engine: "KDF-Studio-IA"
+
+categories:
+  - id: smartphones
+    name: "Smartphones"
+    scripts:
+      - "scripts/flash_aosp_gsi.sh"
+      - "scripts/unbrick_recovery.sh"
+      - "scripts/low_level_diagnostic.sh"
+  - id: tablets
+    name: "Tablets"
+    scripts:
+      - "scripts/flash_aosp_gsi.sh"
+      - "scripts/unbrick_recovery.sh"
+  - id: laptops
+    name: "Laptops & Computadoras"
+    scripts:
+      - "scripts/wsa_adb_bridge.sh"
+      - "scripts/flash_aosp_gsi.sh"
+  - id: smart_tv
+    name: "Smart TVs"
+    scripts:
+      - "scripts/tv_debloat_optimize.sh"
+  - id: wearables
+    name: "Smartwatch (Wearables)"
+    scripts:
+      - "scripts/wear_wireless_pair.sh"
+  - id: automotriz
+    name: "Automotriz (Infotainment & Android Auto)"
+    scripts:
+      - "scripts/aaos_cockpit_diag.sh"
+
+operations:
+  - id: mode_safe
+    name: "Entrar en modo seguro"
+    description: "Inicia Android en modo seguro para desactivar apps de terceros."
+    category: "Mantenimiento"
+    command: "scripts/enter_safe_mode.sh"
+    permissions: "adb"
+
+  - id: app_blocker
+    name: "Desactivar / eliminar aplicación bloqueadora"
+    description: "Desactiva o desinstala la app que impide el arranque y limpia la memoria."
+    category: "Mantenimiento"
+    command: "scripts/disable_blocker.sh"
+    permissions: "adb + fastboot (-w opcional)"
+
+  - id: mem_cleaner
+    name: "Limpiar cachés y memoria"
+    description: "Borra cachés del dispositivo y, opcionalmente, hace wipe userdata."
+    category: "Mantenimiento"
+    command: "scripts/clean_memory.sh"
+    permissions: "adb + fastboot (-w opcional)"
+
+  - id: bootloader_unlock
+    name: "Desbloquear bootloader"
+    description: "Intenta unlock del bootloader mediante fastboot."
+    category: "Bootloader"
+    command: "scripts/unlock_bootloader.sh"
+    permissions: "fastboot"
+
+  - id: edl_flasher
+    name: "Flashear bootloader vía EDL"
+    description: "Flashea bootloader y radio desde modo EDL (test-point)."
+    category: "Bootloader"
+    command: "scripts/edl_flasher.sh"
+    permissions: "edl"

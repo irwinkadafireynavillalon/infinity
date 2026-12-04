@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+[ -f ~/.infinity_keys ] && source ~/.infinity_keys
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+"$DIR/encender.sh" "$@"

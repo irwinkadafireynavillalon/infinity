@@ -1,0 +1,365 @@
+#!/usr/bin/env python3
+# ==============================================================================
+# ENCARGATE · SUITE DE PRUEBAS, EMULACIÓN Y ESTRÉS EXTREMO ANDROID CLI
+# Diseñado para Termux, Android 14 y el ecosistema KDF-STUDIO
+# ==============================================================================
+
+import os
+import sys
+import argparse
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+# Agregar módulo interno al sys.path
+BASE_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(BASE_DIR))
+
+from encargate_core.syntax_analyzer import SyntaxAnalyzer
+from encargate_core.manifest_parser import ManifestParser
+from encargate_core.intent_fuzzer import IntentFuzzer
+from encargate_core.chaos_engine import ChaosEngine
+from encargate_core.telemetry_hunter import TelemetryHunter
+from encargate_core.reporter import ReportGenerator
+
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from rich.progress import Progress, SpinnerColumn, BarColumn, TextColumn
+
+console = Console()
+
+def print_banner():
+    banner = """[bold magenta]
+  ╔═══════════════════════════════════════════════════════════════════╗
+  ║[/bold magenta] [bold yellow]⚡ ENCARGATE · EMULADOR Y SUITE DE PRUEBAS ANDROID CLI ⚡[/bold yellow] [bold magenta]║
+  ║[/bold magenta] [cyan]     Banco de Validación Sintáctica, Fatiga y Estrés Extremo   [/cyan] [bold magenta]║
+  ╚═══════════════════════════════════════════════════════════════════╝[/bold magenta]
+"""
+    console.print(banner)
+
+def cmd_doctor():
+    console.print(Panel("[bold cyan]🩺 DIAGNÓSTICO DEL ENTORNO ANDROID CLI[/bold cyan]"))
+    tools = [
+        ("python3", "Python 3 Runtime", shutil.which("python3")),
+        ("aapt2", "Android Asset Packaging Tool v2", shutil.which("aapt2") or shutil.which("aapt")),
+        ("monkey", "Android Native UI Exerciser", "/system/bin/monkey" if os.path.exists("/system/bin/monkey") else None),
+        ("logcat", "Android Logcat Logging", shutil.which("logcat") or "/system/bin/logcat"),
+        ("am", "Activity Manager Wrapper", shutil.which("am") or "/system/bin/am"),
+        ("pm", "Package Manager", shutil.which("pm") or "/system/bin/pm"),
+        ("java", "OpenJDK 21 / JVM", shutil.which("java")),
+    ]
+
+    table = Table(title="Estado de Binarios y Capacidades")
+    table.add_column("Herramienta", style="bold yellow")
+    table.add_column("Propósito", style="cyan")
+    table.add_column("Ubicación", style="dim")
+    table.add_column("Estado", justify="center")
+
+    for name, desc, path in tools:
+        is_ok = path is not None and (os.path.exists(path) if "/" in path else True)
+        table.add_row(
+            name,
+            desc,
+            path if is_ok else "No encontrado",
+            "[green]DISPONIBLE[/green]" if is_ok else "[red]FALTANTE[/red]"
+        )
+
+    console.print(table)
+
+def cmd_list():
+    console.print(Panel("[bold cyan]📋 CATÁLOGO COMPLETO DE PRUEBAS DE LA SUITE[/bold cyan]"))
+    
+    table = Table(title="Matriz de Pruebas: Del Sintáctico al Límite Absoluto")
+    table.add_column("Nivel", style="bold magenta", justify="center")
+    table.add_column("Nombre de la Prueba", style="bold yellow")
+    table.add_column("Tipo", style="cyan")
+    table.add_column("Objetivo y Fallos que Detecta")
+
+    pruebas = [
+        ("N1", "DEX Header & Magic Verifier", "Estático", "Verifica números mágicos (035/038/039), checksum y tamaño del bytecode."),
+        ("N1", "Manifest & XML Auditor", "Estático", "Audita etiquetas, sintaxis de permisos y esquema de AndroidManifest.xml."),
+        ("N1", "Source & AST Syntax Checker", "Estático", "Detecta errores de sintaxis en scripts Python y archivos Shell en el proyecto."),
+        ("N2", "Activity Launcher Check", "Dinámico", "Comprueba que la pantalla inicial arranque sin ClassNotFoundException."),
+        ("N2", "Intent Boundary Fuzzer", "Dinámico", "Envía argumentos nulos, cadenas gigantes y tipos cruzados a componentes."),
+        ("N2", "Broadcast Receiver Test", "Dinámico", "Envía broadcasts simulados para probar receptores sin bloquear hilo UI."),
+        ("N3", "Monkey UI Storm (1500+ ev)", "Estrés", "Dispara miles de pulsaciones, desplazamientos y teclas a 50ms de throttle."),
+        ("N3", "Low-Memory Killer (LMK) Trim", "Estrés", "Envía señales de memoria crítica RUNNING_CRITICAL repetidamente."),
+        ("N3", "CPU Saturation Flood", "Estrés", "Genera hilos de carga pesada en segundo plano para forzar demoras y ANR."),
+        ("N4", "Fatal Crash Interceptor", "Telemetría", "Captura caídas fatales de Java y señales nativas (SIGSEGV/SIGABRT)."),
+        ("N4", "Ignored Catch Hunter", "Telemetría", "Detecta excepciones atrapadas silenciosamente en System.err o Coroutines."),
+        ("N4", "ANR Freeze Detector", "Telemetría", "Identifica bloqueos del hilo principal de más de 5 segundos."),
+        ("N5", "Telemetry & Resilience Score", "Métricas", "Calcula nota de resiliencia de 0 a 100 y exporta reportes JSON y Markdown.")
+    ]
+
+    for lvl, name, ptype, desc in pruebas:
+        table.add_row(lvl, name, ptype, desc)
+
+    console.print(table)
+
+def run_pipeline(target: str, mode: str = "full", events: int = 1500, duration: int = 35):
+    target_path = os.path.abspath(target)
+    if not os.path.exists(target_path):
+        console.print(f"[bold red][-] Error: Ruta no encontrada: {target_path}[/bold red]")
+        sys.exit(1)
+
+    is_apk = target_path.endswith(".apk")
+    summary = {
+        "target": target_path,
+        "mode": mode,
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
+    }
+
+    # FASE 1: Análisis Sintáctico
+    console.print(f"\n[bold cyan][1/5] 🔍 Ejecutando Verificación de Sintaxis e Integridad...[/bold cyan]")
+    syn = SyntaxAnalyzer(target_path)
+    syntax_result = syn.analyze()
+    summary["syntax"] = syntax_result
+
+    if not syntax_result["valid"]:
+        console.print("[bold red][!] Se encontraron errores de sintaxis críticos:[/bold red]")
+        for err in syntax_result["errors"]:
+            console.print(f"  • [red]{err}[/red]")
+        if mode == "syntax":
+            sys.exit(1)
+    else:
+        console.print("[bold green][+] Integridad de sintaxis y DEX verificada con éxito.[/bold green]")
+
+    # FASE 2: Extracción de Metadatos y Componentes (si es APK)
+    if is_apk:
+        mp = ManifestParser(target_path)
+        manifest_info = mp.parse()
+        summary["manifest"] = manifest_info
+        pkg = manifest_info["package_name"]
+    else:
+        pkg = os.path.basename(target_path)
+        summary["manifest"] = {
+            "package_name": pkg,
+            "version_name": "src",
+            "target_sdk": "N/A"
+        }
+
+    if mode == "syntax" or not is_apk:
+        rep = ReportGenerator(console)
+        rep.print_terminal_report(summary)
+        saved_file = rep.export_reports(summary)
+        console.print(f"[bold green][✓] Reporte sintáctico exportado a:[/bold green] [cyan]{saved_file}[/cyan]\n")
+        return
+
+    console.print(f"\n[bold cyan][2/5] 📦 Metadatos y Componentes del APK...[/bold cyan]")
+    console.print(f"  • Paquete: [bold green]{pkg}[/bold green] (v{manifest_info['version_name']})")
+    console.print(f"  • Target SDK: [bold yellow]{manifest_info['target_sdk']}[/bold yellow]")
+    console.print(f"  • Activities: {len(manifest_info['activities'])}, Services: {len(manifest_info['services'])}, Receivers: {len(manifest_info['receivers'])}")
+
+    # Comprobación de integridad: Manifest vs Bytecode DEX
+    all_components = manifest_info["activities"] + manifest_info["services"] + manifest_info["receivers"]
+    missing_classes = syn.verify_components_exist(all_components)
+    if missing_classes:
+        console.print("[bold red][!] Alerta Crítica: Componentes declarados en Manifiesto no existen en DEX:[/bold red]")
+        for mc in missing_classes:
+            console.print(f"    • [red]{mc}[/red]")
+            summary["syntax"]["errors"].append(f"Componente ausente en DEX: {mc}")
+    else:
+        dex_count = syntax_result["details"].get("compiled_classes_count", 0)
+        console.print(f"  • [bold green]✓ Todos los componentes validados contra el pool DEX ({dex_count} clases compiladas).[/bold green]")
+
+    # FASE 3: Instalación y Lanzamiento Inicial
+    console.print(f"\n[bold cyan][3/5] 📲 Instalando aplicación e iniciando monitor de telemetría...[/bold cyan]")
+    install_cmd = f"pm install -r '{target_path}' 2>&1"
+    install_res = subprocess.run(install_cmd, shell=True, capture_output=True, text=True).stdout.strip()
+    console.print(f"  • Resultado instalación: [dim]{install_res}[/dim]")
+
+    # Iniciar cazador de telemetría
+    telemetry = TelemetryHunter(pkg)
+    telemetry.start_monitoring()
+
+    # Lanzar la aplicación
+    main_act = manifest_info.get("main_activity")
+    am_bin = "/data/data/com.termux/files/usr/bin/am" if os.path.exists("/data/data/com.termux/files/usr/bin/am") else "am"
+    if main_act:
+        act_clean = main_act if "/" in main_act else f"{pkg}/{main_act}"
+        subprocess.run(f"{am_bin} start -n '{act_clean}' 2>&1", shell=True, capture_output=True)
+        time.sleep(2.0)
+
+    # FASE 4: Fuzzing de Funciones y Componentes
+    console.print(f"\n[bold cyan][4/5] 🧪 Ejecutando Pruebas de Funciones y Fuzzing de Componentes...[/bold cyan]")
+    fuzzer = IntentFuzzer(pkg, manifest_info["activities"], manifest_info["services"], manifest_info["receivers"])
+    fuzz_res = fuzzer.run_tests()
+    summary["fuzzing"] = fuzz_res
+    console.print(f"  • Componentes verificados: {fuzz_res['tested_activities']} actividades, {fuzz_res['tested_receivers']} receptores.")
+
+    # FASE 5: Estrés al Límite (Caos, Monkey y LMK)
+    console.print(f"\n[bold cyan][5/5] 🌪️ LLEVANDO LA APLICACIÓN AL LÍMITE ABSOLUTO ({events} eventos, LMK y CPU)...[/bold cyan]")
+    chaos = ChaosEngine(
+        pkg,
+        activities=manifest_info.get("activities", []),
+        receivers=manifest_info.get("receivers", []),
+        total_events=events,
+        throttle_ms=50,
+        duration_sec=duration
+    )
+
+    with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), BarColumn(), console=console) as prog:
+        task = prog.add_task("[magenta]Inyectando Caos...", total=100)
+        
+        def on_progress(pct, sec, msg):
+            prog.update(task, completed=pct, description=f"[magenta]{msg} ({sec}s)")
+
+        chaos_res = chaos.execute_chaos(progress_callback=on_progress)
+        prog.update(task, completed=100, description="[green]Caos y fatiga completados.")
+
+    summary["chaos"] = chaos_res
+
+    # Detener monitoreo de telemetría y consolidar
+    tele_res = telemetry.stop_monitoring()
+    summary["telemetry"] = tele_res
+
+    # GENERAR REPORTES
+    console.print("\n")
+    reporter = ReportGenerator(console)
+    reporter.print_terminal_report(summary)
+    saved_file = reporter.export_reports(summary)
+    console.print(f"[bold green][✓] Reporte completo exportado a:[/bold green] [cyan]{saved_file}[/cyan]\n")
+    return summary
+
+def cmd_batch(target_dir: str, events: int = 500, duration: int = 15):
+    console.print(Panel(f"[bold cyan]🚀 AUDITORÍA POR LOTES (BATCH ECOSYSTEM TEST)[/bold cyan]\nDirectorio: {target_dir}"))
+    apk_paths = list(Path(target_dir).glob("**/*.apk"))
+    if not apk_paths:
+        # Fallback a carpetas conocidas
+        alt_paths = list(Path("/data/data/com.termux/files/home/downloads").glob("*.apk")) + \
+                    list(Path("/data/data/com.termux/files/home/KDF-LuX/downloads").glob("*.apk"))
+        apk_paths = list(set(alt_paths))
+
+    if not apk_paths:
+        console.print("[bold red][-] No se encontraron archivos .apk para auditar en lote.[/bold red]")
+        return
+
+    console.print(f"[bold yellow][*] Se encontraron {len(apk_paths)} aplicaciones APK para evaluar:[/bold yellow]")
+    for a in apk_paths:
+        console.print(f"    • {a.name}")
+
+    batch_summaries = []
+    reporter = ReportGenerator(console)
+
+    for idx, apk_path in enumerate(apk_paths, 1):
+        console.print(f"\n[bold magenta]═══════════════════════════════════════════════════════════════════[/bold magenta]")
+        console.print(f"[bold yellow]  Lote [{idx}/{len(apk_paths)}] Evaluando: {apk_path.name}[/bold yellow]")
+        console.print(f"[bold magenta]═══════════════════════════════════════════════════════════════════[/bold magenta]")
+        try:
+            res = run_pipeline(str(apk_path), mode="full", events=events, duration=duration)
+            if res:
+                batch_summaries.append(res)
+        except Exception as e:
+            console.print(f"[bold red][!] Error auditando {apk_path.name}: {e}[/bold red]")
+
+    # Generar Tabla Consolidada
+    table = Table(title="🏆 MATRIZ CONSOLIDADA DE RESILIENCIA Y SINTAXIS", border_style="green")
+    table.add_column("Archivo", style="bold yellow")
+    table.add_column("Paquete", style="cyan")
+    table.add_column("Target SDK", justify="center")
+    table.add_column("Clases DEX", justify="right")
+    table.add_column("Crashes", justify="center")
+    table.add_column("Ignoradas", justify="center")
+    table.add_column("Puntuación", style="bold green", justify="center")
+    table.add_column("Veredicto", justify="left")
+
+    for s in batch_summaries:
+        calc = reporter.calculate_score(s)
+        table.add_row(
+            Path(s["target"]).name,
+            s.get("manifest", {}).get("package_name", "N/A"),
+            s.get("manifest", {}).get("target_sdk", "N/A"),
+            str(s.get("syntax", {}).get("details", {}).get("compiled_classes_count", 0)),
+            str(s.get("telemetry", {}).get("total_crashes", 0)),
+            str(s.get("telemetry", {}).get("ignored_warnings_count", 0)),
+            f"{calc['score']} / 100",
+            calc["verdict"].split(" ")[0] + " " + calc["verdict"].split(" ")[1]
+        )
+
+    console.print("\n")
+    console.print(table)
+
+    # Exportar Reporte Consolidado
+    rep_dir = ReportGenerator.PRIMARY_REPORT_DIR
+    os.makedirs(rep_dir, exist_ok=True)
+    cons_md = os.path.join(rep_dir, f"Consolidated_Audit_Report_{int(time.time())}.md")
+    with open(cons_md, "w", encoding="utf-8") as f:
+        f.write("# Reporte Consolidado de Auditoría y Resiliencia KDF\n\n")
+        f.write(f"- **Total Aplicaciones:** {len(batch_summaries)}\n")
+        f.write(f"- **Fecha:** {time.strftime('%Y-%m-%d %H:%M:%S')}\n\n")
+        f.write("| Archivo | Paquete | Target SDK | Clases DEX | Crashes | Puntuación | Veredicto |\n")
+        f.write("| :--- | :--- | :---: | :---: | :---: | :---: | :--- |\n")
+        for s in batch_summaries:
+            calc = reporter.calculate_score(s)
+            f.write(f"| {Path(s['target']).name} | {s.get('manifest', {}).get('package_name')} | {s.get('manifest', {}).get('target_sdk')} | {s.get('syntax', {}).get('details', {}).get('compiled_classes_count', 0)} | {s.get('telemetry', {}).get('total_crashes', 0)} | {calc['score']} | {calc['verdict']} |\n")
+
+    console.print(f"\n[bold green][✓] Reporte Consolidado exportado a:[/bold green] [cyan]{cons_md}[/cyan]")
+    reporter.send_native_notification(
+        title="⚡ ENCARGATE BATCH: Auditoría Finalizada",
+        content=f"Evaluadas {len(batch_summaries)} aplicaciones. Reporte Consolidado generado con éxito."
+    )
+
+def main():
+    print_banner()
+
+    parser = argparse.ArgumentParser(
+        description="Suite CLI de Pruebas, Emulación y Estrés Extremo para Android",
+        add_help=True
+    )
+    subparsers = parser.add_subparsers(dest="subcommand", help="Comandos disponibles")
+
+    # Comando 'doctor'
+    subparsers.add_parser("doctor", help="Diagnóstico de herramientas del sistema")
+
+    # Comando 'list'
+    subparsers.add_parser("list", help="Lista todas las pruebas disponibles")
+
+    # Comando 'syntax'
+    syntax_p = subparsers.add_parser("syntax", help="Valida sintaxis y estructura DEX/XML de una app o carpeta")
+    syntax_p.add_argument("target", help="Ruta al archivo .apk o carpeta")
+
+    # Comando 'test'
+    test_p = subparsers.add_parser("test", help="Ejecuta la suite de pruebas completa en un APK")
+    test_p.add_argument("target", help="Ruta al archivo .apk")
+    test_p.add_argument("--events", type=int, default=1500, help="Número de eventos de estrés")
+    test_p.add_argument("--duration", type=int, default=30, help="Duración máxima de estrés en segundos")
+
+    # Comando 'stress'
+    stress_p = subparsers.add_parser("stress", help="Modo Caos y Fatiga Extrema directa")
+    stress_p.add_argument("target", help="Ruta al archivo .apk")
+    stress_p.add_argument("--events", type=int, default=3000, help="Número de eventos de estrés masivo")
+    stress_p.add_argument("--duration", type=int, default=60, help="Duración del estrés")
+
+    # Comando 'batch'
+    batch_p = subparsers.add_parser("batch", help="Ejecuta auditoría completa en lote para todos los APKs")
+    batch_p.add_argument("directory", nargs="?", default="/data/data/com.termux/files/home/downloads", help="Directorio con archivos .apk (default: ~/downloads)")
+    batch_p.add_argument("--events", type=int, default=300, help="Eventos de estrés por APK")
+    batch_p.add_argument("--duration", type=int, default=10, help="Duración por APK en segundos")
+
+    # Si se pasan argumentos sin subcomando directo (ej: encargate mi_app.apk)
+    if len(sys.argv) > 1 and not sys.argv[1].startswith("-") and sys.argv[1] not in ["doctor", "list", "syntax", "test", "stress", "batch"]:
+        target = sys.argv[1]
+        run_pipeline(target, mode="full", events=1500, duration=30)
+        return
+
+    args = parser.parse_args()
+
+    if args.subcommand == "doctor":
+        cmd_doctor()
+    elif args.subcommand == "list":
+        cmd_list()
+    elif args.subcommand == "batch":
+        cmd_batch(args.directory, events=args.events, duration=args.duration)
+    elif args.subcommand == "syntax":
+        run_pipeline(args.target, mode="syntax")
+    elif args.subcommand == "test":
+        run_pipeline(args.target, mode="full", events=args.events, duration=args.duration)
+    elif args.subcommand == "stress":
+        run_pipeline(args.target, mode="stress", events=args.events, duration=args.duration)
+    else:
+        parser.print_help()
+
+if __name__ == "__main__":
+    main()

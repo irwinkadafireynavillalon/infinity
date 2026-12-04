@@ -1,0 +1,10 @@
+flowchart TD
+    UI[UI (Compose Screens)] --> VM[ViewModel]
+    VM --> Repo[Repository]
+    Repo -->|Network| Net[Network Layer (Ktor Client)]
+    Repo -->|DB| DB[Room + SQLCipher]
+    Repo -->|AI| AI[MediaPipe GenAI Engine]
+    Net -->|WebSocket| WS[WebSocket Service]
+    AI -->|Genera Imagen/Video| Media[MediaPipe Tasks]
+    UI -->|Eventos UI| VM
+    VM -->|Actualiza UI| UI

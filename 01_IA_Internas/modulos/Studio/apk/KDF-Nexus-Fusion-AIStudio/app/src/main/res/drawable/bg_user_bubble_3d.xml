@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 3D Bottom Shadow / Bevel -->
+    <item
+        android:top="3dp"
+        android:left="1dp"
+        android:right="1dp">
+        <shape android:shape="rectangle">
+            <corners
+                android:topLeftRadius="18dp"
+                android:topRightRadius="18dp"
+                android:bottomLeftRadius="18dp"
+                android:bottomRightRadius="4dp" />
+            <solid android:color="#FF28064A" />
+            <stroke
+                android:width="1.5dp"
+                android:color="#88FFD700" />
+        </shape>
+    </item>
+    <!-- Main 3D Purple Gradient Surface -->
+    <item android:bottom="3dp">
+        <shape android:shape="rectangle">
+            <corners
+                android:topLeftRadius="18dp"
+                android:topRightRadius="18dp"
+                android:bottomLeftRadius="18dp"
+                android:bottomRightRadius="4dp" />
+            <gradient
+                android:angle="135"
+                android:startColor="#FF4A127A"
+                android:centerColor="#FF681CB0"
+                android:endColor="#FF8A2BE2"
+                android:type="linear" />
+            <stroke
+                android:width="1.5dp"
+                android:color="#FFFFD700" />
+        </shape>
+    </item>
+</layer-list>

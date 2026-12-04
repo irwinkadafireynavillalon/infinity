@@ -1,0 +1,2222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>⚡ Super LuX AO — Chatbot & Orquestador Maestro (KDF-Nexus + MediaStudio)</title>
+    <script src="/static/three.min.js"></script>
+    <style>
+        :root {
+            --bg: #05070c;
+            --surface: #0a0d18;
+            --surface-elevated: #111628;
+            --border: #1e2640;
+            --border-glow: rgba(0, 240, 255, 0.4);
+            --cyan: #00f0ff;
+            --purple: #a855f7;
+            --green: #10b981;
+            --gold: #f59e0b;
+            --red: #ef4444;
+            --text: #f8fafc;
+            --text-dim: #94a3b8;
+            --user-bubble: #172554;
+            --bot-bubble: #0f172a;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+
+        /* FIJADO Y RESPONSIVO TOTAL EN ANDROID / TERMUX / DESKTOP */
+        html, body {
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            height: 100dvh;
+            width: 100%;
+            overflow: hidden;
+            position: fixed;
+            top: 0;
+            left: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* HEADER HUD */
+        header {
+            background: linear-gradient(180deg, rgba(10,13,24,0.95), rgba(5,7,12,0.95));
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 20;
+            flex-shrink: 0;
+        }
+
+        .brand-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-badge {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--cyan), var(--purple));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            box-shadow: 0 0 15px rgba(0,240,255,0.4);
+        }
+
+        .brand-titles h1 {
+            font-size: 1rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            background: linear-gradient(90deg, #fff, var(--cyan), #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-titles p {
+            font-size: 0.68rem;
+            color: var(--text-dim);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .pulse-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 8px var(--green);
+            animation: pulse 1.8s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.85); }
+        }
+
+        .hud-status-strip {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .hud-tag {
+            font-size: 0.68rem;
+            padding: 4px 7px;
+            border-radius: 6px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            color: var(--text-dim);
+        }
+
+        .hud-tag.active {
+            border-color: rgba(0,240,255,0.3);
+            color: var(--cyan);
+        }
+
+        .hud-tag.chingon {
+            border-color: rgba(245,158,11,0.4);
+            color: var(--gold);
+        }
+
+        /* NOTIFICACIONES Y STATUS OCULTAS DE LA PANTALLA PRINCIPAL */
+        .notif-ticker {
+            display: none !important;
+        }
+
+        /* 3D WEB CORE CONTAINER (COLAPSADO POR DEFECTO PARA PANTALLA LIMPIA) */
+        #canvas3d-wrapper {
+            position: relative;
+            width: 100%;
+            height: 0px;
+            background: radial-gradient(circle at center, #0b1126 0%, #05070c 80%);
+            border-bottom: none;
+            overflow: hidden;
+            flex-shrink: 0;
+            transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #canvas3d-wrapper.open {
+            height: 140px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        #canvas3d-wrapper.minimized {
+            height: 0px;
+            border-bottom: none;
+        }
+
+        #canvas3d {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .core-controls {
+            position: absolute;
+            bottom: 6px;
+            right: 8px;
+            display: flex;
+            gap: 5px;
+            z-index: 5;
+        }
+
+        .core-btn {
+            background: rgba(10,13,24,0.75);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: var(--text-dim);
+            padding: 3px 7px;
+            border-radius: 6px;
+            font-size: 0.65rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .core-btn:hover, .core-btn.active {
+            border-color: var(--cyan);
+            color: var(--cyan);
+            background: rgba(0,240,255,0.1);
+        }
+
+        .core-badge {
+            position: absolute;
+            top: 8px;
+            left: 10px;
+            pointer-events: none;
+            background: rgba(5,7,12,0.75);
+            padding: 3px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(0,240,255,0.25);
+            font-size: 0.68rem;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* MAIN CHAT AREA */
+        main {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+            max-width: 1100px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        #chat-stream {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            scroll-behavior: smooth;
+        }
+
+        .welcome-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 16px 24px;
+            text-align: center;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        .welcome-heading {
+            font-size: 2.4rem;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            background: linear-gradient(135deg, #ffffff 15%, var(--cyan) 65%, var(--purple) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 35px rgba(0, 240, 255, 0.45);
+        }
+
+        .chat-row {
+            display: flex;
+            flex-direction: column;
+            max-width: 90%;
+            position: relative;
+            animation: fadeIn 0.25s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .chat-row.user {
+            align-self: flex-end;
+        }
+
+        .chat-row.bot {
+            align-self: flex-start;
+        }
+
+        .sender-tag {
+            font-size: 0.68rem;
+            color: var(--text-dim);
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .bubble {
+            padding: 12px 15px;
+            border-radius: 14px;
+            font-size: 0.92rem;
+            line-height: 1.5;
+            word-break: break-word;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+        }
+
+        .chat-row.user .bubble {
+            background: linear-gradient(135deg, #1d3356, #162447);
+            border: 1px solid rgba(0, 240, 255, 0.25);
+            border-bottom-right-radius: 3px;
+            color: #ffffff;
+        }
+
+        .chat-row.bot .bubble {
+            background: linear-gradient(135deg, #0e1322, #0a0d18);
+            border: 1px solid var(--border);
+            border-bottom-left-radius: 3px;
+            color: #e2e8f0;
+        }
+
+        .tool-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(168, 85, 247, 0.15);
+            border: 1px solid rgba(168, 85, 247, 0.4);
+            color: #c084fc;
+            padding: 3px 9px;
+            border-radius: 8px;
+            font-size: 0.72rem;
+            font-family: monospace;
+            margin-bottom: 8px;
+        }
+
+        pre, code {
+            font-family: "JetBrains Mono", Consolas, Menlo, monospace;
+        }
+
+        pre {
+            background: #020306;
+            border: 1px solid #1a223a;
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin: 8px 0;
+            overflow-x: auto;
+            font-size: 0.82rem;
+            color: #a7f3d0;
+        }
+
+        /* 3D SANDBOX PREVIEW CARD IN CHAT */
+        .preview-3d-card {
+            margin-top: 10px;
+            background: #02040a;
+            border: 1px solid rgba(0,240,255,0.4);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .preview-3d-header {
+            padding: 8px 12px;
+            background: #080c18;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.75rem;
+            color: var(--cyan);
+            font-weight: 700;
+        }
+
+        .preview-3d-iframe {
+            width: 100%;
+            height: 280px;
+            border: none;
+            display: block;
+        }
+
+        .media-card {
+            margin-top: 8px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            background: #000;
+            max-width: 100%;
+        }
+
+        .media-card img, .media-card video {
+            width: 100%;
+            max-height: 320px;
+            object-fit: contain;
+            display: block;
+        }
+
+        /* FOOTER & PROMPT BAR */
+        footer {
+            background: linear-gradient(180deg, #090c17, #05070c);
+            border-top: 1px solid var(--border);
+            padding: 8px 12px 10px;
+            flex-shrink: 0;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.5);
+            z-index: 30;
+        }
+
+        .input-box-wrapper {
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+            background: #030408;
+            border: 1px solid #1f2942;
+            border-radius: 12px;
+            padding: 6px 10px;
+            transition: all 0.2s;
+        }
+
+        .input-box-wrapper:focus-within {
+            border-color: var(--cyan);
+            box-shadow: 0 0 12px rgba(0,240,255,0.25);
+        }
+
+        textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #fff;
+            resize: none;
+            font-size: 0.92rem;
+            line-height: 1.4;
+            max-height: 110px;
+            min-height: 32px;
+            padding: 4px 0;
+        }
+
+        textarea::placeholder {
+            color: #64748b;
+            font-size: 0.85rem;
+        }
+
+        .action-btns {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .icon-btn {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 1.05rem;
+            flex-shrink: 0;
+        }
+
+        .icon-btn:hover {
+            border-color: var(--cyan);
+            color: var(--cyan);
+            background: rgba(0,240,255,0.12);
+        }
+
+        .icon-btn.recording {
+            background: var(--red);
+            color: #fff;
+            border-color: var(--red);
+            animation: pulse 1.2s infinite;
+        }
+
+        .send-btn {
+            background: linear-gradient(135deg, var(--cyan), #3b82f6);
+            color: #030712;
+            font-weight: 800;
+            border: none;
+            width: 42px;
+            height: 36px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 0 14px rgba(0,240,255,0.35);
+            flex-shrink: 0;
+            font-size: 1rem;
+        }
+
+        .send-btn:hover {
+            filter: brightness(1.2);
+            transform: scale(1.04);
+        }
+
+        #file-input { display: none; }
+        .file-preview-strip {
+            display: none;
+            padding: 6px 14px;
+            font-size: 0.75rem;
+            background: #0f172a;
+            border-top: 1px solid var(--border);
+            color: var(--gold);
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            gap: 10px;
+        }
+
+        .tool-chip {
+            padding: 3px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(0,240,255,0.35);
+            background: rgba(0,240,255,0.08);
+            color: var(--cyan);
+            font-size: 0.68rem;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: 0.15s;
+        }
+        .tool-chip:hover {
+            background: rgba(0,240,255,0.25);
+            color: #fff;
+            transform: translateY(-1px);
+        }
+
+        /* POPOVER KDF-MEDIASTUDIO 4K EN BOTÓN 📎 */
+        .file-btn-container {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .media-studio-popover {
+            display: none;
+            position: absolute;
+            bottom: 48px;
+            left: 0;
+            width: 255px;
+            background: rgba(11, 17, 33, 0.97);
+            border: 1px solid rgba(0, 240, 255, 0.35);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.85), 0 0 16px rgba(0, 240, 255, 0.2);
+            backdrop-filter: blur(14px);
+            z-index: 50;
+            padding: 8px;
+            flex-direction: column;
+            animation: popIn 0.15s ease-out;
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .popover-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 6px 8px 6px;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--cyan);
+        }
+
+        .popover-close {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        .popover-close:hover { color: #fff; }
+
+        .popover-list {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            max-height: 290px;
+            overflow-y: auto;
+            padding-top: 6px;
+        }
+
+        .popover-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: #e2e8f0;
+            font-size: 0.75rem;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.15s;
+            width: 100%;
+        }
+        .popover-btn:hover {
+            background: rgba(0, 240, 255, 0.12);
+            color: #fff;
+        }
+        .popover-btn .p-icon {
+            font-size: 0.95rem;
+            width: 20px;
+            text-align: center;
+        }
+        .popover-sep {
+            height: 1px;
+            background: rgba(255, 255, 255, 0.08);
+            margin: 4px 0;
+        }
+
+        /* MODAL VOICE CALL */
+        .voice-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(3,5,10,0.92);
+            backdrop-filter: blur(16px);
+            z-index: 100;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+        }
+
+        .voice-orb {
+            width: 130px;
+            height: 130px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #00f0ff, #9333ea 70%, #000);
+            box-shadow: 0 0 60px rgba(0,240,255,0.6);
+            animation: orbFloat 2.5s infinite alternate ease-in-out;
+        }
+
+        @keyframes orbFloat {
+            0% { transform: scale(0.95); box-shadow: 0 0 40px rgba(0,240,255,0.4); }
+            100% { transform: scale(1.15); box-shadow: 0 0 80px rgba(168,85,247,0.8); }
+        }
+
+        /* ACCIONES DE MENSAJE (COPIAR Y COMPARTIR) */
+        .msg-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 6px;
+            margin-top: 8px;
+            padding-top: 6px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .action-mini-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--text-dim);
+            font-size: 0.68rem;
+            padding: 3px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: 0.15s;
+        }
+        .action-mini-btn:hover {
+            background: rgba(0, 240, 255, 0.12);
+            border-color: rgba(0, 240, 255, 0.4);
+            color: var(--cyan);
+        }
+
+        /* LIGHTBOX MODAL PARA ABRIR Y VER IMÁGENES EN GRANDE */
+        .lightbox-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(2, 4, 10, 0.94);
+            backdrop-filter: blur(16px);
+            z-index: 150;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            animation: fadeIn 0.15s ease-out;
+        }
+        .lightbox-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 95vw;
+            max-height: 95vh;
+            gap: 12px;
+        }
+        .lightbox-content img {
+            max-width: 92vw;
+            max-height: 80vh;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 240, 255, 0.4);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.9), 0 0 25px rgba(0, 240, 255, 0.25);
+            object-fit: contain;
+        }
+        .lightbox-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        /* LOGO HOLOGRÁFICO CENTRAL */
+        .holo-logo-container {
+            position: relative;
+            width: 96px;
+            height: 96px;
+            margin: 0 auto 10px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .holo-logo-img {
+            width: 76px;
+            height: 76px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid rgba(0, 240, 255, 0.7);
+            box-shadow: 0 0 25px rgba(0, 240, 255, 0.5), inset 0 0 15px rgba(168, 85, 247, 0.4);
+            z-index: 2;
+            animation: holoFloat 3s ease-in-out infinite alternate;
+        }
+        .holo-ring {
+            position: absolute;
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            border: 1px dashed rgba(0, 240, 255, 0.6);
+            box-shadow: 0 0 18px rgba(0, 240, 255, 0.35);
+            animation: spinRing 10s linear infinite;
+        }
+        @keyframes holoFloat {
+            0% { transform: translateY(0px) scale(1); filter: drop-shadow(0 0 8px rgba(0,240,255,0.4)); }
+            100% { transform: translateY(-5px) scale(1.03); filter: drop-shadow(0 0 20px rgba(168,85,247,0.7)); }
+        }
+        @keyframes spinRing {
+            100% { transform: rotate(360deg); }
+        }
+
+        /* MODAL DE CONFIGURACIÓN DEL SERVIDOR Y ORQUESTADOR */
+        .config-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(3, 5, 12, 0.88);
+            backdrop-filter: blur(14px);
+            z-index: 120;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            animation: fadeIn 0.15s ease-out;
+        }
+        .config-dialog {
+            background: #090e1c;
+            border: 1px solid rgba(0, 240, 255, 0.35);
+            border-radius: 14px;
+            width: 100%;
+            max-width: 520px;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 30px rgba(0, 240, 255, 0.2);
+            overflow: hidden;
+        }
+        .config-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .config-header h3 {
+            margin: 0;
+            font-size: 0.95rem;
+            color: var(--cyan);
+        }
+        .config-body {
+            padding: 14px 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .config-section {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+        .config-section h4 {
+            margin: 0 0 8px 0;
+            font-size: 0.82rem;
+            color: #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .config-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            font-size: 0.72rem;
+            color: #94a3b8;
+        }
+        .config-grid span { color: #64748b; }
+        .cfg-select {
+            background: #0d1527;
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            color: #f1f5f9;
+            padding: 5px 8px;
+            border-radius: 6px;
+            font-size: 0.76rem;
+            flex: 1;
+            outline: none;
+        }
+        .cfg-rules-box {
+            background: #060a14;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 6px;
+            padding: 8px;
+            font-size: 0.7rem;
+            color: #cbd5e1;
+            max-height: 120px;
+            overflow-y: auto;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER LIMPIO SLIM -->
+    <header style="padding: 10px 16px; min-height: 50px;">
+        <div class="brand-container">
+            <div class="brand-badge">⚡</div>
+            <div class="brand-titles">
+                <h1 style="font-size: 1.05rem; margin:0;">Super LuX AO</h1>
+            </div>
+        </div>
+
+        <div class="hud-status-strip" style="gap: 6px; display: flex; align-items: center; flex-wrap: wrap;">
+            <button class="core-btn app-link-btn" onclick="openStudioModal()" id="btn-kdf-studio" title="Herramientas KDF-Studio" style="border-color:rgba(157,78,221,0.6); color:#c77dff; font-weight:700;">
+                🎨 Studio
+            </button>
+            <button class="core-btn app-link-btn" onclick="openToolsModal()" id="btn-kdf-tools" title="Herramientas KDF-Tools" style="border-color:rgba(0,229,255,0.6); color:var(--cyan); font-weight:700;">
+                🛠️ Tools
+            </button>
+            <button class="core-btn" onclick="toggle3DCore()" id="toggle-3d-btn" title="Activar/Ocultar 3D">
+                🧊 3D
+            </button>
+            <button class="core-btn" onclick="openConfigModal()" title="Configuración del Servidor y Orquestador" style="border-color:rgba(0,240,255,0.45); color:var(--cyan); font-weight:700;">
+                ⚙️ Config
+            </button>
+        </div>
+    </header>
+
+    <!-- CANVAS 3D INTERACTIVO (COLAPSADO POR DEFECTO PARA PANTALLA TOTALMENTE LIMPIA) -->
+    <div id="canvas3d-wrapper" class="minimized">
+        <canvas id="canvas3d"></canvas>
+        <div class="core-controls">
+            <button class="core-btn active" onclick="set3DMode('holo')">Holograma</button>
+            <button class="core-btn" onclick="set3DMode('grid')">Grid</button>
+            <button class="core-btn" onclick="set3DMode('nebula')">Partículas</button>
+            <button class="core-btn" onclick="set3DMode('tesseract')">Tesseract</button>
+        </div>
+    </div>
+
+    <!-- ÁREA PRINCIPAL: SUPER CHATBOT -->
+    <main>
+        <div id="chat-stream">
+            <!-- BIENVENIDA GRANDE Y CENTRADA CON LOGO HOLOGRÁFICO DINÁMICO -->
+            <div class="welcome-container">
+                <div id="central-hologram-logo" class="holo-logo-container" style="display:none;">
+                    <img id="central-logo-img" src="" alt="" class="holo-logo-img" onerror="this.parentElement.style.display='none'" onload="if(this.naturalWidth>10){this.parentElement.style.display='flex';}">
+                    <div class="holo-ring"></div>
+                </div>
+                <h1 class="welcome-heading">Hola Kadafi</h1>
+                <!-- BOTONES DE ENLACE RÁPIDO CON APPS ANDROID INSTALADAS -->
+                <div class="apps-launcher-strip" style="display:flex; justify-content:center; gap:12px; margin-top:16px; flex-wrap:wrap;">
+                    <button type="button" class="core-btn app-link-btn" onclick="openStudioModal()" id="btn-kdf-studio-center" title="Herramientas KDF-Studio" style="padding:8px 18px; font-size:0.86rem; border-color:rgba(157,78,221,0.7); color:#c77dff; font-weight:700; background:rgba(157,78,221,0.15); border-radius:10px; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                        🎨 KDF-Studio
+                    </button>
+                    <button type="button" class="core-btn app-link-btn" onclick="openToolsModal()" id="btn-kdf-tools-center" title="Herramientas KDF-Tools" style="padding:8px 18px; font-size:0.86rem; border-color:rgba(0,229,255,0.7); color:var(--cyan); font-weight:700; background:rgba(0,229,255,0.15); border-radius:10px; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                        🛠️ KDF-Tools
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- STRIP DE ARCHIVO ADJUNTO CON HERRAMIENTAS RÁPIDAS MEDIASTUDIO -->
+        <div class="file-preview-strip" id="file-strip">
+            <div style="display:flex; align-items:center; gap:8px; overflow:hidden; flex:1;">
+                <span id="file-name-label" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📄 archivo.png</span>
+                <div id="file-quick-tools" style="display:none; gap:4px; flex-wrap:nowrap; overflow-x:auto;">
+                    <button type="button" class="tool-chip" onclick="applyQuickTool('upscale')">🔍 4K</button>
+                    <button type="button" class="tool-chip" onclick="applyQuickTool('remove_bg')">🪄 Quitar Fondo</button>
+                    <button type="button" class="tool-chip" onclick="applyQuickTool('restore')">🕰️ Restaurar</button>
+                    <button type="button" class="tool-chip" onclick="applyQuickTool('colorize')">🌈 Colorear</button>
+                    <button type="button" class="tool-chip" onclick="applyQuickTool('deblur')">🎯 Nitidez</button>
+                    <button type="button" class="tool-chip" onclick="applyQuickTool('denoise')">🧹 Denoise</button>
+                </div>
+            </div>
+            <button class="core-btn" onclick="clearFile()" style="flex-shrink:0;">✕ Quitar</button>
+        </div>
+
+        <!-- BARRA DE ENTRADA CON OPCIÓN 3 MEDIASTUDIO 4K INTEGRADA EN 📎 -->
+        <footer>
+            <div class="input-box-wrapper">
+                <div class="file-btn-container">
+                    <button class="icon-btn" id="attach-menu-btn" onclick="toggleAttachMenu(event)" title="Adjuntar archivo / KDF-MediaStudio 4K">
+                        📎
+                    </button>
+                    <!-- MENÚ KDF-MEDIASTUDIO 4K EN EL MISMO BOTÓN DE ENVIAR ARCHIVO -->
+                    <div class="media-studio-popover" id="media-studio-popover">
+                        <div class="popover-header">
+                            <span>🎨 KDF-MediaStudio 4K</span>
+                            <button type="button" class="popover-close" onclick="closeAttachMenu()">✕</button>
+                        </div>
+                        <div class="popover-list">
+                            <button type="button" class="popover-btn" onclick="triggerMediaAction('general')">
+                                <span class="p-icon">📁</span>
+                                <span>Subir Archivo / Media</span>
+                            </button>
+                            <div class="popover-sep"></div>
+                            <button type="button" class="popover-btn" onclick="triggerMediaAction('upscale')">
+                                <span class="p-icon">🔍</span>
+                                <span>Escalar a 4K</span>
+                            </button>
+                            <button type="button" class="popover-btn" onclick="triggerMediaAction('remove_bg')">
+                                <span class="p-icon">🪄</span>
+                                <span>Quitar Fondo (PNG)</span>
+                            </button>
+                            <button type="button" class="popover-btn" onclick="triggerMediaAction('restore')">
+                                <span class="p-icon">🕰️</span>
+                                <span>Restaurar Foto Antigua</span>
+                            </button>
+                            <button type="button" class="popover-btn" onclick="triggerMediaAction('colorize')">
+                                <span class="p-icon">🌈</span>
+                                <span>Colorear B/N</span>
+                            </button>
+                            <button type="button" class="popover-btn" onclick="triggerMediaAction('deblur')">
+                                <span class="p-icon">🎯</span>
+                                <span>Corregir Desenfoque</span>
+                            </button>
+                            <button type="button" class="popover-btn" onclick="triggerMediaAction('denoise')">
+                                <span class="p-icon">🧹</span>
+                                <span>Reducir Ruido</span>
+                            </button>
+                            <div class="popover-sep"></div>
+                            <button type="button" class="popover-btn" onclick="triggerMediaGen('imagen')">
+                                <span class="p-icon">🖼️</span>
+                                <span>Generar Imagen 4K</span>
+                            </button>
+                            <button type="button" class="popover-btn" onclick="triggerMediaGen('video')">
+                                <span class="p-icon">🎬</span>
+                                <span>Generar Video MP4</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <input type="file" id="file-input" accept="*/*" onchange="handleFileSelect(event)">
+
+                <textarea id="prompt-input" rows="1" placeholder="Escribe tu instrucción al Orquestador..." onkeydown="handleKeyDown(event)"></textarea>
+
+                <div class="action-btns">
+                    <button class="icon-btn" id="voice-btn" onclick="toggleVoiceInput()" title="Dictar por voz">
+                        🎙️
+                    </button>
+                    <button class="icon-btn" onclick="openLiveCall()" title="Llamada de voz en vivo continua" style="color:var(--green); border-color:rgba(16,185,129,0.4);">
+                        📞
+                    </button>
+                    <button class="send-btn" onclick="sendMessage()" id="send-btn" title="Enviar instrucción al Orquestador">
+                        ➤
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </main>
+
+    <!-- MODAL DE VOZ EN VIVO CONTINUA (GEMINI LIVE STYLE) -->
+    <div class="voice-modal" id="voice-modal">
+        <div class="voice-orb" id="voice-orb"></div>
+        <h2 style="color:#fff; font-size:1.25rem;">Super LuX AO • Voz en Vivo</h2>
+        <p style="color:var(--text-dim); font-size:0.85rem;" id="live-call-status">Escuchando tus indicaciones...</p>
+        <p style="color:var(--cyan); font-family:monospace; font-size:0.8rem; max-width:85%; text-align:center;" id="live-transcript"></p>
+        <button class="send-btn" style="width:120px; background:var(--red); color:#fff; margin-top:16px;" onclick="closeLiveCall()">
+            Finalizar
+        </button>
+    </div>
+
+    <!-- MODAL DE CONFIGURACIÓN DEL SERVIDOR Y ORQUESTADOR -->
+    <div class="config-modal" id="config-modal">
+        <div class="config-dialog">
+            <div class="config-header">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <span style="font-size:1.1rem;">⚙️</span>
+                    <h3>Configuración • Super LuX AO</h3>
+                </div>
+                <button type="button" class="popover-close" onclick="closeConfigModal()">✕</button>
+            </div>
+            <div class="config-body">
+                <!-- Estado y Puertos -->
+                <div class="config-section">
+                    <h4>🛰️ Estado del Sistema y Puertos</h4>
+                    <div class="config-grid">
+                        <div><span>Servidor Central:</span> <strong id="cfg-srv-port">127.0.0.1:8888 (OK)</strong></div>
+                        <div><span>Motor Local IA:</span> <strong id="cfg-ai-port">127.0.0.1:4250 (OK)</strong></div>
+                        <div><span>Llama Server:</span> <strong>127.0.0.1:4251 (Activo)</strong></div>
+                        <div><span>Puente App:</span> <strong style="color:var(--gold);">Super Chingón OK</strong></div>
+                    </div>
+                </div>
+
+                <!-- Memoria Persistente KDF (~10 MB) -->
+                <div class="config-section">
+                    <h4>🧠 Memoria Persistente KDF (~10 MB)</h4>
+                    <div style="font-size:0.75rem; color:#94a3b8; margin-bottom:8px; display:flex; justify-content:space-between;">
+                        <span>Archivo: <code>storage/memory/kdf_memory.json</code></span>
+                        <strong style="color:var(--cyan);" id="cfg-mem-size">0.0 KB / 10 MB</strong>
+                    </div>
+                    <div id="cfg-memory-rules" class="cfg-rules-box">Cargando memoria...</div>
+                    <div style="display:flex; gap:8px; margin-top:8px;">
+                        <button type="button" class="core-btn" onclick="loadMemoryToUI()">🔄 Actualizar</button>
+                        <button type="button" class="core-btn" onclick="clearInteractionsMemory()">🧹 Limpiar Historial</button>
+                    </div>
+                </div>
+
+                <!-- Conmutador de Modelo de IA -->
+                <div class="config-section">
+                    <h4>⚡ Conmutador de Modelos de IA</h4>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <select id="cfg-model-select" class="cfg-select" onchange="changeActiveModel(this.value)">
+                            <option value="gemini-flash-lite-latest">Gemini Flash Lite (Nube Ultra-rápido ~1s)</option>
+                            <option value="gemini-3.8-flash">Gemini 3.8 Flash (Nube Google)</option>
+                            <option value="qwen2.5-1.5b">Qwen 2.5 1.5B (Local :4250)</option>
+                            <option value="gemma-2-2b">Gemma 2 2B (Local :4250)</option>
+                            <option value="llama-3.2-1b">LLaMA 3.2 1B (Local :4250)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Acciones Rápidas del Servidor -->
+                <div class="config-section">
+                    <h4>🛠️ Mantenimiento del Servidor</h4>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="core-btn" onclick="runConfigAction('clear_cache')">🧹 Limpiar Temp</button>
+                        <button type="button" class="core-btn" onclick="runConfigAction('toggle_dns')">🛡️ AdGuard DNS</button>
+                        <button type="button" class="core-btn" onclick="runConfigAction('audit_diag')">📊 Telemetría</button>
+                        <button type="button" class="core-btn" onclick="runConfigAction('restart_services')" style="color:var(--red); border-color:rgba(239,68,68,0.4);">🔄 Reiniciar Demonios</button>
+                    </div>
+                    <div id="cfg-action-result" style="margin-top:8px; font-size:0.75rem; color:var(--cyan); display:none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DASHBOARD KDF-STUDIO -->
+    <div class="config-modal" id="studio-modal">
+        <div class="config-dialog">
+            <div class="config-header" style="border-bottom-color:rgba(157,78,221,0.3);">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <span style="font-size:1.1rem;">🎨</span>
+                    <h3 style="color:#c77dff;">KDF-Studio • Herramientas e IA</h3>
+                </div>
+                <button type="button" class="popover-close" onclick="closeStudioModal()">✕</button>
+            </div>
+            <div class="config-body">
+                <!-- Conmutador de Modelos GGUF en :4250 -->
+                <div class="config-section">
+                    <h4 style="color:#c77dff;">🧠 Motores de IA Locales (:4250)</h4>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                        <button type="button" class="core-btn" onclick="switchModel4250('qwen2.5-1.5b')">⚡ Qwen 2.5 (1.5B)</button>
+                        <button type="button" class="core-btn" onclick="switchModel4250('gemma-2-2b')">💎 Gemma 2 (2B)</button>
+                        <button type="button" class="core-btn" onclick="switchModel4250('llama-3.2-1b')">🦙 LLaMA 3.2 (1B)</button>
+                        <button type="button" class="core-btn" onclick="switchModel4250('gemma-3-270m')">🚀 Gemma 3 (270M)</button>
+                    </div>
+                </div>
+
+                <!-- Compilación de APKs y Proyectos -->
+                <div class="config-section">
+                    <h4 style="color:var(--gold);">📦 Compilación de APKs Nativos</h4>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="core-btn" onclick="executeStudioAction('build_apk')" style="border-color:var(--gold); color:var(--gold); font-weight:700;">
+                            ⚡ Compilar APK Actual
+                        </button>
+                        <button type="button" class="core-btn" onclick="window.open('/api/v1/apps/status', '_blank')" style="border-color:rgba(0,240,255,0.4); color:var(--cyan);">
+                            🔍 Estado Apps APK
+                        </button>
+                    </div>
+                </div>
+
+                <!-- MediaStudio 4K Suite -->
+                <div class="config-section">
+                    <h4 style="color:var(--cyan);">🎨 KDF-MediaStudio 4K</h4>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                        <button type="button" class="core-btn" onclick="runQuickMediaPrompt('Escala esta imagen a ultra-resolución 4K.')">🔍 Escalado 4K</button>
+                        <button type="button" class="core-btn" onclick="runQuickMediaPrompt('Quita el fondo de esta imagen.')">🪄 Quitar Fondo</button>
+                        <button type="button" class="core-btn" onclick="runQuickMediaPrompt('Colorea esta foto blanco y negro.')">🌈 Colorear B/N</button>
+                        <button type="button" class="core-btn" onclick="runQuickMediaPrompt('Crea video mp4 animando esta imagen.')">🎬 Video MP4</button>
+                    </div>
+                </div>
+
+                <!-- Consola Bash Termux -->
+                <div class="config-section">
+                    <h4>💻 Consola Bash Termux</h4>
+                    <div style="display:flex; gap:6px;">
+                        <input type="text" id="studio-bash-cmd" class="prompt-input" style="min-height:36px; padding:6px 10px; font-size:0.8rem; font-family:monospace;" placeholder="Comando (ej: uptime, free -m, ps)...">
+                        <button type="button" class="core-btn" onclick="runStudioBash()" style="padding:6px 12px; font-weight:700;">▶</button>
+                    </div>
+                    <pre id="studio-console-output" class="cfg-rules-box" style="margin-top:8px; font-size:0.75rem; color:#00ff88; min-height:60px; max-height:140px;">Consola lista para comandos...</pre>
+                </div>
+
+                <!-- Enlace Nativo Android -->
+                <div style="text-align:center; padding:6px 0;">
+                    <button type="button" class="core-btn" onclick="launchApp('kdf-studio')" style="width:100%; padding:10px; border-color:rgba(157,78,221,0.7); background:rgba(157,78,221,0.15); color:#c77dff; font-weight:700; border-radius:10px;">
+                        📱 Abrir App KDF-Studio en Android
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DASHBOARD KDF-TOOLS -->
+    <div class="config-modal" id="tools-modal">
+        <div class="config-dialog">
+            <div class="config-header" style="border-bottom-color:rgba(0,229,255,0.3);">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <span style="font-size:1.1rem;">🛠️</span>
+                    <h3 style="color:var(--cyan);">KDF-Tools • Laboratorio USB & Hardware</h3>
+                </div>
+                <button type="button" class="popover-close" onclick="closeToolsModal()">✕</button>
+            </div>
+            <div class="config-body">
+                <!-- Diagnóstico y Hardware -->
+                <div class="config-section">
+                    <h4 style="color:var(--cyan);">🔍 Diagnóstico USB / ADB / Hardware</h4>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="core-btn" onclick="executeToolsAction('diag')" style="border-color:var(--cyan); color:var(--cyan); font-weight:700;">
+                            ⚡ Escanear Dispositivos USB / ADB
+                        </button>
+                        <button type="button" class="core-btn" onclick="executeToolsAction('clean_memory')">
+                            🧹 Liberar Memoria RAM
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Herramientas Especiales de Reparación -->
+                <div class="config-section">
+                    <h4 style="color:var(--gold);">🔓 Herramientas de Reparación y Desbloqueo</h4>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                        <button type="button" class="core-btn" onclick="executeToolsAction('frp')">🔓 Bypass FRP</button>
+                        <button type="button" class="core-btn" onclick="executeToolsAction('imei')">📡 Reparar IMEI/Red</button>
+                        <button type="button" class="core-btn" onclick="executeToolsAction('payjoy')">🛡️ PayJoy / MDM</button>
+                        <button type="button" class="core-btn" onclick="executeToolsAction('edl')">⚡ Qualcomm EDL</button>
+                        <button type="button" class="core-btn" onclick="executeToolsAction('bootloader')">🔄 Bootloader</button>
+                        <button type="button" class="core-btn" onclick="executeToolsAction('safe_mode')">🛡️ Modo Seguro</button>
+                    </div>
+                </div>
+
+                <!-- Monitor de Consola en Tiempo Real -->
+                <div class="config-section">
+                    <h4>🖥️ Salida de Terminal KDF-Tools</h4>
+                    <pre id="tools-console-output" class="cfg-rules-box" style="margin-top:6px; font-size:0.75rem; color:var(--cyan); min-height:80px; max-height:160px; font-family:monospace;">Terminal en espera de orden técnica...</pre>
+                </div>
+
+                <!-- Enlace Nativo Android -->
+                <div style="text-align:center; padding:6px 0;">
+                    <button type="button" class="core-btn" onclick="launchApp('kdf-tools')" style="width:100%; padding:10px; border-color:rgba(0,229,255,0.7); background:rgba(0,229,255,0.15); color:var(--cyan); font-weight:700; border-radius:10px;">
+                        📱 Abrir App KDF-Tools en Android
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL LIGHTBOX PARA ABRIR Y VER IMÁGENES EN GRANDE DIRECTAMENTE -->
+    <div class="lightbox-modal" id="lightbox-modal" onclick="closeLightbox()">
+        <div class="lightbox-content" onclick="event.stopPropagation()">
+            <img id="lightbox-img" src="" alt="Vista previa en alta resolución">
+            <div class="lightbox-actions">
+                <button type="button" class="core-btn" onclick="window.open(document.getElementById('lightbox-img').src, '_blank')">↗ Abrir Pestaña</button>
+                <a id="lightbox-dl" class="core-btn" href="" download>⬇ Guardar</a>
+                <button type="button" class="core-btn" onclick="closeLightbox()" style="border-color:rgba(239,68,68,0.5); color:var(--red);">✕ Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT DEL SISTEMA Y THREE.JS -->
+    <script>
+        let attachedFile = null;
+        let isRecording = false;
+        let speechRecognition = null;
+        let isLiveCalling = false;
+        let chatHistory = [];
+
+        // ==========================================
+        // 1. MOTOR THREE.JS (NÚCLEO 3D REACTIVO)
+        // ==========================================
+        let scene, camera, renderer, coreMesh, wireframeMesh, ring1, ring2, particles, tesseractGroup;
+        let currentMode = 'holo';
+        let mouseX = 0, mouseY = 0;
+        let pulseIntensity = 1.0;
+
+        function initThreeJS() {
+            const container = document.getElementById('canvas3d-wrapper');
+            const canvas = document.getElementById('canvas3d');
+            if (!window.THREE) return;
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.z = 7;
+
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            // Luz
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+            const pointLight = new THREE.PointLight(0x00f0ff, 2, 50);
+            pointLight.position.set(5, 5, 5);
+            scene.add(pointLight);
+
+            // Núcleo Icosaedro Holográfico
+            const coreGeo = new THREE.IcosahedronGeometry(1.5, 1);
+            const coreMat = new THREE.MeshPhongMaterial({
+                color: 0x0a1630,
+                emissive: 0x00f0ff,
+                emissiveIntensity: 0.35,
+                shininess: 90,
+                flatShading: true,
+                transparent: true,
+                opacity: 0.85
+            });
+            coreMesh = new THREE.Mesh(coreGeo, coreMat);
+            scene.add(coreMesh);
+
+            // Wireframe exterior
+            const wireGeo = new THREE.IcosahedronGeometry(1.85, 2);
+            const wireMat = new THREE.MeshBasicMaterial({
+                color: 0x00f0ff,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.45
+            });
+            wireframeMesh = new THREE.Mesh(wireGeo, wireMat);
+            scene.add(wireframeMesh);
+
+            // Anillos Orbitales (KDF-Nexus y KDF-MediaStudio)
+            const ringGeo1 = new THREE.TorusGeometry(2.5, 0.03, 16, 100);
+            const ringMat1 = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.7 });
+            ring1 = new THREE.Mesh(ringGeo1, ringMat1);
+            ring1.rotation.x = Math.PI / 3;
+            scene.add(ring1);
+
+            const ringGeo2 = new THREE.TorusGeometry(3.0, 0.03, 16, 100);
+            const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.6 });
+            ring2 = new THREE.Mesh(ringGeo2, ringMat2);
+            ring2.rotation.y = Math.PI / 4;
+            scene.add(ring2);
+
+            // Nube de Partículas Cuánticas
+            const pCount = 700;
+            const pGeo = new THREE.BufferGeometry();
+            const pPos = new Float32Array(pCount * 3);
+            for(let i=0; i<pCount*3; i+=3) {
+                pPos[i] = (Math.random() - 0.5) * 16;
+                pPos[i+1] = (Math.random() - 0.5) * 12;
+                pPos[i+2] = (Math.random() - 0.5) * 12;
+            }
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+            const pMat = new THREE.PointsMaterial({ color: 0x00f0ff, size: 0.05, transparent: true, opacity: 0.6 });
+            particles = new THREE.Points(pGeo, pMat);
+            scene.add(particles);
+
+            // Tesseract Group
+            tesseractGroup = new THREE.Group();
+            const cube1 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), new THREE.MeshBasicMaterial({ color: 0x00f0ff, wireframe: true }));
+            const cube2 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 2.4), new THREE.MeshBasicMaterial({ color: 0xa855f7, wireframe: true }));
+            tesseractGroup.add(cube1);
+            tesseractGroup.add(cube2);
+            tesseractGroup.visible = false;
+            scene.add(tesseractGroup);
+
+            // Interacción táctil / mouse
+            container.addEventListener('pointermove', (e) => {
+                const rect = container.getBoundingClientRect();
+                mouseX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                mouseY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            });
+
+            window.addEventListener('resize', onWindowResize);
+            animate();
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas3d-wrapper');
+            if (!container || !renderer || !camera) return;
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            if (h === 0) return;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!renderer) return;
+
+            const time = Date.now() * 0.001;
+
+            if (currentMode === 'holo') {
+                coreMesh.rotation.y += 0.006 * pulseIntensity;
+                coreMesh.rotation.x += 0.003 * pulseIntensity;
+                wireframeMesh.rotation.y -= 0.008;
+                wireframeMesh.rotation.z += 0.004;
+                ring1.rotation.z += 0.012;
+                ring2.rotation.x += 0.009;
+            } else if (currentMode === 'grid') {
+                coreMesh.rotation.y = time * 0.3;
+                ring1.rotation.z = time * 0.5;
+            } else if (currentMode === 'tesseract') {
+                tesseractGroup.rotation.x += 0.01;
+                tesseractGroup.rotation.y += 0.015;
+            }
+
+            if (particles) {
+                particles.rotation.y = time * 0.04;
+            }
+
+            // Suavizado con mouse
+            coreMesh.position.x += (mouseX * 0.5 - coreMesh.position.x) * 0.05;
+            coreMesh.position.y += (mouseY * 0.3 - coreMesh.position.y) * 0.05;
+
+            // Retorno de pulso
+            if (pulseIntensity > 1.0) pulseIntensity -= 0.02;
+
+            renderer.render(scene, camera);
+        }
+
+        function set3DMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.core-controls .core-btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+
+            coreMesh.visible = (mode === 'holo' || mode === 'grid');
+            wireframeMesh.visible = (mode === 'holo');
+            ring1.visible = (mode === 'holo' || mode === 'grid');
+            ring2.visible = (mode === 'holo');
+            tesseractGroup.visible = (mode === 'tesseract');
+
+            const stateText = document.getElementById('core-state-text');
+            if (stateText) {
+                if (mode === 'holo') stateText.innerText = 'Holograma Activo';
+                if (mode === 'grid') stateText.innerText = 'Grid Activa';
+                if (mode === 'nebula') stateText.innerText = 'Partículas Activas';
+                if (mode === 'tesseract') stateText.innerText = 'Tesseract Activo';
+            }
+        }
+
+        function pulse3D(intensity = 2.5) {
+            pulseIntensity = intensity;
+        }
+
+        function toggle3DCore() {
+            const w = document.getElementById('canvas3d-wrapper');
+            const btn = document.getElementById('toggle-3d-btn');
+            const isMin = w.classList.contains('minimized');
+            if (isMin) {
+                w.classList.remove('minimized');
+                w.classList.add('open');
+                btn.classList.add('active');
+            } else {
+                w.classList.add('minimized');
+                w.classList.remove('open');
+                btn.classList.remove('active');
+            }
+            setTimeout(onWindowResize, 350);
+        }
+
+        function openLightbox(url) {
+            const modal = document.getElementById('lightbox-modal');
+            const img = document.getElementById('lightbox-img');
+            const dl = document.getElementById('lightbox-dl');
+            if (!modal || !img) return;
+            img.src = url;
+            if (dl) dl.href = url;
+            modal.style.display = 'flex';
+        }
+
+        function closeLightbox() {
+            const modal = document.getElementById('lightbox-modal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        // ==========================================
+        // 2. CHAT & COMUNICACIÓN CON ORQUESTADOR
+        // ==========================================
+        async function sendMessage() {
+            const input = document.getElementById('prompt-input');
+            const prompt = input.value.trim();
+            if (!prompt && !attachedFile) return;
+
+            pulse3D(3.0);
+            appendMessage('user', prompt, attachedFile);
+            input.value = '';
+            input.style.height = 'auto';
+
+            const payload = {
+                prompt: prompt,
+                app_id: "super-lux-ao",
+                kdf_token: "KDF-MASTER-KADAFI-2026",
+                history: chatHistory.slice(-5)
+            };
+
+            if (attachedFile) {
+                payload.file = attachedFile;
+                clearFile();
+            }
+
+            // Indicador de procesamiento del Orquestador
+            const botRow = appendBotThinking();
+            updateTicker("Super LuX AO ejecutando...");
+
+            const doFetch = async () => {
+                return await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-KDF-App': 'super-lux-ao',
+                        'X-KDF-Token': 'KDF-MASTER-KADAFI-2026'
+                    },
+                    body: JSON.stringify(payload)
+                });
+            };
+
+            try {
+                let res;
+                try {
+                    res = await doFetch();
+                } catch(netErr) {
+                    // Reintento automático por si hubo un micro-reinicio de proceso
+                    await new Promise(r => setTimeout(r, 1000));
+                    res = await doFetch();
+                }
+
+                const data = await res.json();
+                botRow.remove();
+
+                if (res.ok) {
+                    renderBotResponse(data);
+                    chatHistory.push({ user: prompt, bot: data.response || "" });
+                    updateTicker("Super LuX AO • Listo.");
+                } else {
+                    appendBotError(data.error || data.message || "Error al procesar con el Orquestador.");
+                    updateTicker("Atención: revisión de respuesta.");
+                }
+            } catch (err) {
+                botRow.remove();
+                appendBotError("El Orquestador se está sincronizando. Por favor presiona enviar nuevamente.");
+                updateTicker("Sincronizando con el Orquestador...");
+            }
+        }
+
+        function appendMessage(role, text, file) {
+            const stream = document.getElementById('chat-stream');
+            const row = document.createElement('div');
+            row.className = `chat-row ${role}`;
+
+            let fileHtml = '';
+            if (file) {
+                if (file.type.startsWith('image/')) {
+                    fileHtml = `<div class="media-card"><img src="data:${file.type};base64,${file.base64}"></div>`;
+                } else if (file.type.startsWith('video/')) {
+                    fileHtml = `<div class="media-card"><video controls src="data:${file.type};base64,${file.base64}"></video></div>`;
+                } else {
+                    fileHtml = `<div class="tool-pill">📄 ${file.name} (${Math.round(file.size/1024)} KB)</div>`;
+                }
+            }
+
+            let textHtml = text ? `<div style="${file ? 'margin-top:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12);' : ''}">${escapeHtml(text)}</div>` : '';
+
+            row.innerHTML = `
+                <div class="sender-tag">
+                    <span>${role === 'user' ? '⚡ Kadafi' : '⚡ Super LuX AO'}</span>
+                </div>
+                <div class="bubble">
+                    ${fileHtml}
+                    ${textHtml}
+                </div>
+            `;
+            stream.appendChild(row);
+            stream.scrollTop = stream.scrollHeight;
+        }
+
+        function appendBotThinking() {
+            const stream = document.getElementById('chat-stream');
+            const row = document.createElement('div');
+            row.className = 'chat-row bot';
+            row.innerHTML = `
+                <div class="sender-tag"><span>⚡ Super LuX AO • Orquestador Central</span></div>
+                <div class="bubble" style="color:var(--cyan); display:flex; align-items:center; gap:8px;">
+                    <span class="pulse-dot"></span> Orquestando agentes y modelos de IA...
+                </div>
+            `;
+            stream.appendChild(row);
+            stream.scrollTop = stream.scrollHeight;
+            return row;
+        }
+
+        function appendBotError(errMsg) {
+            const stream = document.getElementById('chat-stream');
+            const row = document.createElement('div');
+            row.className = 'chat-row bot';
+            row.innerHTML = `
+                <div class="sender-tag"><span style="color:var(--red);">⚠️ Alerta del Sistema</span></div>
+                <div class="bubble" style="border-color:rgba(239,68,68,0.4); color:#fca5a5;">
+                    ${escapeHtml(errMsg)}
+                </div>
+            `;
+            stream.appendChild(row);
+            stream.scrollTop = stream.scrollHeight;
+        }
+
+        function renderBotResponse(data) {
+            const stream = document.getElementById('chat-stream');
+            const row = document.createElement('div');
+            row.className = 'chat-row bot';
+
+            let toolPill = '';
+            if (data.tool_used) {
+                toolPill = `<div class="tool-pill">⚙️ Agente/Herramienta Desplegada: ${data.tool_used}</div>`;
+            }
+
+            let mediaHtml = '';
+            if (data.image_url) {
+                mediaHtml = `
+                    <div class="media-card">
+                        <img src="${data.image_url}" alt="Imagen procesada" onclick="openLightbox('${data.image_url}')" style="cursor:zoom-in;" title="Toca para abrir en grande">
+                        <div style="padding:6px 10px; background:#080c18; display:flex; justify-content:space-between; align-items:center; font-size:0.75rem;">
+                            <span style="color:var(--cyan); font-weight:600;">✨ KDF-MediaStudio 4K</span>
+                            <div style="display:flex; gap:6px;">
+                                <button type="button" class="core-btn" style="padding:2px 7px; font-size:0.68rem;" onclick="openLightbox('${data.image_url}')">🔍 Ver</button>
+                                <a href="${data.image_url}" target="_blank" style="color:var(--cyan); text-decoration:none; font-size:0.72rem; padding:2px 4px;">↗ Abrir</a>
+                                <a href="${data.image_url}" download style="color:var(--gold); text-decoration:none; font-size:0.72rem; padding:2px 4px;">⬇ Guardar</a>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (data.video_url) {
+                mediaHtml = `
+                    <div class="media-card">
+                        <video controls src="${data.video_url}"></video>
+                        <div style="padding:6px 10px; background:#080c18; display:flex; justify-content:space-between; font-size:0.75rem;">
+                            <span style="color:var(--purple);">🎬 Video MP4 Renderizado</span>
+                            <a href="${data.video_url}" download style="color:var(--gold); text-decoration:none;">⬇ Descargar</a>
+                        </div>
+                    </div>
+                `;
+            } else if (data.audio_url) {
+                mediaHtml = `
+                    <div class="media-card" style="padding:10px 14px; background:#080c18; border-radius:10px; border:1px solid rgba(0,229,255,0.25);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:0.75rem;">
+                            <span style="color:var(--cyan); font-weight:600;">🔊 Audio de Voz KDF (es-MX)</span>
+                            <a href="${data.audio_url}" download style="color:var(--gold); text-decoration:none; font-size:0.72rem;">⬇ Descargar MP3</a>
+                        </div>
+                        <audio controls autoplay src="${data.audio_url}" style="width:100%; height:36px; outline:none;"></audio>
+                    </div>
+                `;
+            }
+
+            // Detector de Código Web 3D / HTML generado para previsualizarlo en vivo
+            let sandbox3d = '';
+            const respText = data.response || "";
+            if (respText.includes('<!DOCTYPE html>') || respText.includes('THREE.Scene') || respText.includes('<canvas')) {
+                const codeMatch = respText.match(/```html([\s\S]*?)```/) || [null, respText];
+                const rawHtml = codeMatch[1] || respText;
+                const blob = new Blob([rawHtml], { type: 'text/html' });
+                const blobUrl = URL.createObjectURL(blob);
+                sandbox3d = `
+                    <div class="preview-3d-card">
+                        <div class="preview-3d-header">
+                            <span>🧊 PREVIEW EN VIVO: INTERFAZ WEB 3D GENERADA</span>
+                            <button class="core-btn" onclick="window.open('${blobUrl}', '_blank')">↗ Pantalla Completa</button>
+                        </div>
+                        <iframe class="preview-3d-iframe" src="${blobUrl}"></iframe>
+                    </div>
+                `;
+            }
+
+            row.innerHTML = `
+                <div class="sender-tag">
+                    <span>⚡ Super LuX AO</span>
+                    <span style="color:var(--text-dim); font-size:0.65rem;">${data.model || 'Orquestador'}</span>
+                </div>
+                <div class="bubble">
+                    ${toolPill}
+                    <div class="bot-text-content">${formatMarkdown(respText)}</div>
+                    ${mediaHtml}
+                    ${sandbox3d}
+                    <div class="msg-actions">
+                        <button type="button" class="action-mini-btn" onclick="playBotAudio(this)" title="Escuchar respuesta en voz alta">
+                            🔊 Audio
+                        </button>
+                        <button type="button" class="action-mini-btn" onclick="copyBotMessage(this)" title="Copiar respuesta">
+                            📋 Copiar
+                        </button>
+                        <button type="button" class="action-mini-btn" onclick="shareBotMessage(this)" title="Compartir respuesta">
+                            ↗️ Compartir
+                        </button>
+                    </div>
+                </div>
+            `;
+            stream.appendChild(row);
+            stream.scrollTop = stream.scrollHeight;
+
+            // Actualizar logotipo holográfico central si fue configurado
+            if (data.logo_url) {
+                const cLogo = document.getElementById('central-hologram-logo');
+                const imgLogo = document.getElementById('central-logo-img');
+                if (cLogo && imgLogo) {
+                    imgLogo.src = data.logo_url + '?t=' + Date.now();
+                    cLogo.style.display = 'flex';
+                }
+            }
+
+            // Síntesis de voz si está habilitada
+            if (window.speechSynthesis && isLiveCalling) {
+                const utterance = new SpeechSynthesisUtterance(respText.replace(/```[\s\S]*?```/g, "Código ejecutado."));
+                utterance.lang = 'es-MX';
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function formatMarkdown(text) {
+            let f = escapeHtml(text);
+            // Bloques de código
+            f = f.replace(/```([\w]*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+            // Código en línea
+            f = f.replace(/`([^`]+)`/g, '<code>$1</code>');
+            // Negritas
+            f = f.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+            // Saltos de línea
+            f = f.replace(/\n/g, '<br>');
+            return f;
+        }
+
+        function escapeHtml(str) {
+            return (str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        function sendChip(text) {
+            document.getElementById('prompt-input').value = text;
+            sendMessage();
+        }
+
+        function handleKeyDown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        function updateTicker(msg) {
+            const el = document.getElementById('ticker-text');
+            if (el) el.innerText = msg;
+        }
+
+        // ==========================================
+        // 3. ARCHIVOS & KDF-MEDIASTUDIO 4K (OPCIÓN 3)
+        // ==========================================
+        let currentMediaAction = 'general';
+
+        function toggleAttachMenu(e) {
+            e.stopPropagation();
+            const popover = document.getElementById('media-studio-popover');
+            const isShown = popover.style.display === 'flex';
+            popover.style.display = isShown ? 'none' : 'flex';
+        }
+
+        function closeAttachMenu() {
+            const popover = document.getElementById('media-studio-popover');
+            if (popover) popover.style.display = 'none';
+        }
+
+        document.addEventListener('click', (e) => {
+            const pop = document.getElementById('media-studio-popover');
+            if (pop && !e.target.closest('.file-btn-container')) {
+                pop.style.display = 'none';
+            }
+        });
+
+        function triggerMediaAction(action) {
+            currentMediaAction = action;
+            closeAttachMenu();
+            document.getElementById('file-input').click();
+        }
+
+        function triggerMediaGen(type) {
+            closeAttachMenu();
+            const pInput = document.getElementById('prompt-input');
+            if (type === 'imagen') {
+                pInput.value = 'Crea imagen fotorrealista 4K de ';
+            } else if (type === 'video') {
+                pInput.value = 'Crea video cinematográfico MP4 sobre ';
+            }
+            pInput.focus();
+            updateTicker(`🎨 KDF-MediaStudio: Describe lo que deseas generar y envía.`);
+        }
+
+        function applyQuickTool(tool) {
+            const pInput = document.getElementById('prompt-input');
+            const toolPrompts = {
+                'upscale': 'Escala esta imagen a ultra-resolución 4K.',
+                'remove_bg': 'Quita el fondo de esta imagen y déjalo transparente.',
+                'restore': 'Restaura y repara esta fotografía antigua eliminando daños.',
+                'colorize': 'Colorea esta fotografía en blanco y negro con tonos realistas.',
+                'deblur': 'Corrige el desenfoque y aumenta la nitidez al máximo.',
+                'denoise': 'Reduce el ruido y limpia el grano de esta imagen.'
+            };
+            pInput.value = toolPrompts[tool] || '';
+            pInput.focus();
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                const b64 = evt.target.result.split(',')[1];
+                attachedFile = {
+                    name: file.name,
+                    type: file.type || 'application/octet-stream',
+                    size: file.size,
+                    base64: b64
+                };
+                document.getElementById('file-strip').style.display = 'flex';
+                document.getElementById('file-name-label').innerText = `📎 ${file.name} (${Math.round(file.size/1024)} KB)`;
+
+                const isImage = (file.type || '').startsWith('image/');
+                const quickTools = document.getElementById('file-quick-tools');
+                if (quickTools) quickTools.style.display = isImage ? 'flex' : 'none';
+
+                const pInput = document.getElementById('prompt-input');
+                if (currentMediaAction && currentMediaAction !== 'general' && isImage) {
+                    applyQuickTool(currentMediaAction);
+                } else if (!pInput.value) {
+                    pInput.placeholder = `Escribe tu instrucción para ${file.name}...`;
+                }
+                pInput.focus();
+                updateTicker(`Archivo listo: ${file.name}. Escribe tu indicación y envía.`);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearFile() {
+            attachedFile = null;
+            currentMediaAction = 'general';
+            document.getElementById('file-input').value = '';
+            document.getElementById('file-strip').style.display = 'none';
+            document.getElementById('prompt-input').placeholder = "Escribe tu instrucción al Orquestador...";
+        }
+
+        // ==========================================
+        // 4. VOZ RECONOCIMIENTO & LLAMADA EN VIVO
+        // ==========================================
+        function toggleVoiceInput() {
+            const btn = document.getElementById('voice-btn');
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) {
+                alert("El reconocimiento por voz no está disponible en este navegador.");
+                return;
+            }
+
+            if (!speechRecognition) {
+                speechRecognition = new SpeechRec();
+                speechRecognition.lang = 'es-MX';
+                speechRecognition.continuous = false;
+                speechRecognition.interimResults = false;
+
+                speechRecognition.onresult = (evt) => {
+                    const text = evt.results[0][0].transcript;
+                    document.getElementById('prompt-input').value = text;
+                    btn.classList.remove('recording');
+                    sendMessage();
+                };
+
+                speechRecognition.onerror = () => {
+                    btn.classList.remove('recording');
+                };
+
+                speechRecognition.onend = () => {
+                    btn.classList.remove('recording');
+                };
+            }
+
+            btn.classList.add('recording');
+            speechRecognition.start();
+        }
+
+        function openLiveCall() {
+            isLiveCalling = true;
+            document.getElementById('voice-modal').style.display = 'flex';
+            startContinuousVoice();
+        }
+
+        function closeLiveCall() {
+            isLiveCalling = false;
+            document.getElementById('voice-modal').style.display = 'none';
+            if (speechRecognition) speechRecognition.abort();
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+        }
+
+        function startContinuousVoice() {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) return;
+
+            const rec = new SpeechRec();
+            rec.lang = 'es-MX';
+            rec.continuous = false;
+            rec.interimResults = true;
+
+            rec.onresult = (e) => {
+                const transcript = Array.from(e.results).map(r => r[0].transcript).join('');
+                document.getElementById('live-transcript').innerText = `"${transcript}"`;
+                if (e.results[0].isFinal) {
+                    document.getElementById('live-call-status').innerText = "Orquestador pensando...";
+                    document.getElementById('prompt-input').value = transcript;
+                    sendMessage().then(() => {
+                        document.getElementById('live-call-status').innerText = "Escuchando...";
+                    });
+                }
+            };
+
+            rec.onend = () => {
+                if (isLiveCalling && !window.speechSynthesis.speaking) {
+                    try { rec.start(); } catch(err){}
+                }
+            };
+            rec.start();
+        }
+
+        // ==========================================
+        // 5. ACCIONES DE CHAT: COPIAR Y COMPARTIR
+        // ==========================================
+        function copyBotMessage(btn) {
+            const bubble = btn.closest('.bubble');
+            const textNode = bubble.querySelector('.bot-text-content');
+            const text = textNode ? textNode.innerText : bubble.innerText;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    const orig = btn.innerHTML;
+                    btn.innerHTML = '✅ Copiado';
+                    btn.style.color = 'var(--green)';
+                    setTimeout(() => {
+                        btn.innerHTML = orig;
+                        btn.style.color = '';
+                    }, 1600);
+                }).catch(() => fallbackCopy(text, btn));
+            } else {
+                fallbackCopy(text, btn);
+            }
+        }
+
+        function fallbackCopy(text, btn) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            const orig = btn.innerHTML;
+            btn.innerHTML = '✅ Copiado';
+            btn.style.color = 'var(--green)';
+            setTimeout(() => {
+                btn.innerHTML = orig;
+                btn.style.color = '';
+            }, 1600);
+        }
+
+        function shareBotMessage(btn) {
+            const bubble = btn.closest('.bubble');
+            const textNode = bubble.querySelector('.bot-text-content');
+            const text = textNode ? textNode.innerText : bubble.innerText;
+            if (navigator.share) {
+                navigator.share({
+                    title: 'Super LuX AO',
+                    text: text
+                }).catch(() => {});
+            } else {
+                fallbackCopy(text, btn);
+                const orig = btn.innerHTML;
+                btn.innerHTML = '📋 Texto copiado para compartir';
+                setTimeout(() => { btn.innerHTML = orig; }, 1600);
+            }
+        }
+
+        let activeAudioElement = null;
+        let currentPlayingBtn = null;
+
+        function playBotAudio(btn) {
+            // Si ya está reproduciendo este mismo botón, pausar
+            if (currentPlayingBtn === btn && activeAudioElement && !activeAudioElement.paused) {
+                activeAudioElement.pause();
+                btn.innerHTML = '🔊 Audio';
+                btn.style.color = '';
+                currentPlayingBtn = null;
+                return;
+            }
+
+            // Detener cualquier audio previo
+            if (activeAudioElement) {
+                activeAudioElement.pause();
+                activeAudioElement = null;
+            }
+            if (currentPlayingBtn) {
+                currentPlayingBtn.innerHTML = '🔊 Audio';
+                currentPlayingBtn.style.color = '';
+            }
+            if (window.speechSynthesis) {
+                window.speechSynthesis.cancel();
+            }
+
+            const bubble = btn.closest('.bubble');
+            const textNode = bubble.querySelector('.bot-text-content');
+            let rawText = textNode ? textNode.innerText : bubble.innerText;
+            rawText = rawText.replace(/https?:\/\/\S+/g, '').replace(/[*_#`>\[\]\(\)]/g, '').trim();
+
+            if (!rawText) return;
+
+            btn.innerHTML = '⏳ Cargando...';
+            btn.style.color = 'var(--gold)';
+            currentPlayingBtn = btn;
+
+            // Intentar con el endpoint TTS streaming del servidor
+            const streamUrl = '/api/v1/tts/stream?text=' + encodeURIComponent(rawText.slice(0, 450));
+            const audio = new Audio(streamUrl);
+            activeAudioElement = audio;
+
+            audio.onplay = () => {
+                btn.innerHTML = '🔊 Reproduciendo...';
+                btn.style.color = 'var(--cyan)';
+            };
+
+            audio.onended = () => {
+                btn.innerHTML = '🔊 Audio';
+                btn.style.color = '';
+                currentPlayingBtn = null;
+                activeAudioElement = null;
+            };
+
+            audio.onerror = () => {
+                // Fallback a SpeechSynthesis del navegador
+                if ('speechSynthesis' in window) {
+                    const u = new SpeechSynthesisUtterance(rawText.slice(0, 300));
+                    u.lang = 'es-MX';
+                    u.rate = 1.05;
+                    u.onstart = () => {
+                        btn.innerHTML = '🔊 Reproduciendo...';
+                        btn.style.color = 'var(--cyan)';
+                    };
+                    u.onend = () => {
+                        btn.innerHTML = '🔊 Audio';
+                        btn.style.color = '';
+                        currentPlayingBtn = null;
+                    };
+                    u.onerror = () => {
+                        btn.innerHTML = '🔊 Audio';
+                        btn.style.color = '';
+                        currentPlayingBtn = null;
+                    };
+                    window.speechSynthesis.speak(u);
+                } else {
+                    btn.innerHTML = '⚠️ Error';
+                    setTimeout(() => { btn.innerHTML = '🔊 Audio'; btn.style.color = ''; }, 2000);
+                }
+            };
+
+            audio.play().catch(() => {
+                audio.onerror();
+            });
+        }
+
+        // ==========================================
+        // 6. VINCULACIÓN Y APERTURA DE APPS INSTALADAS
+        // ==========================================
+        function launchApp(appName) {
+            const isStudio = appName === 'kdf-studio';
+            const btn = document.getElementById(isStudio ? 'btn-kdf-studio' : 'btn-kdf-tools');
+            const orig = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.innerHTML = '⚡ Abriendo...';
+                btn.style.opacity = '0.7';
+            }
+
+            // 1. Llamar al endpoint del servidor para lanzar la app vía SO en Android
+            fetch('/api/v1/app/launch?app=' + encodeURIComponent(appName), { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                    console.log('App launch status:', data);
+                    updateTicker(data.message || `Lanzando ${appName}...`);
+                })
+                .catch(err => {
+                    console.warn('Server launch fallback:', err);
+                });
+
+            // 2. Intent URI para abrir la app directamente desde el navegador Android
+            const component = isStudio
+                ? 'com.aistudio.kdfstudio.pfzlsl/com.example.MainActivity'
+                : 'com.aistudio.kdftools.luxkdf/com.example.MainActivity';
+            const intentUri = `intent:#Intent;component=${component};action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end;`;
+
+            try {
+                window.location.href = intentUri;
+            } catch(e) {
+                console.log('Intent launch fallback:', e);
+            }
+
+            setTimeout(() => {
+                if (btn) {
+                    btn.innerHTML = orig;
+                    btn.style.opacity = '1';
+                }
+            }, 2500);
+        }
+
+        // ==========================================
+        // 7. PANELES DASHBOARD KDF-STUDIO Y KDF-TOOLS
+        // ==========================================
+        function openStudioModal() {
+            document.getElementById('studio-modal').style.display = 'flex';
+        }
+        function closeStudioModal() {
+            document.getElementById('studio-modal').style.display = 'none';
+        }
+
+        function openToolsModal() {
+            document.getElementById('tools-modal').style.display = 'flex';
+        }
+        function closeToolsModal() {
+            document.getElementById('tools-modal').style.display = 'none';
+        }
+
+        async function executeToolsAction(op) {
+            const out = document.getElementById('tools-console-output');
+            out.innerText = `⏳ Ejecutando acción KDF-Tools: ${op}...\nPor favor espera...`;
+            try {
+                const r = await fetch('/api/v1/tools/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ category: 'usb', operation: op })
+                });
+                const data = await r.json();
+                out.innerText = `✅ [KDF-Tools • ${op.toUpperCase()}]\n${data.output || JSON.stringify(data, null, 2)}`;
+            } catch (err) {
+                out.innerText = `❌ Error ejecutando acción: ${err.message}`;
+            }
+        }
+
+        async function executeStudioAction(op) {
+            const out = document.getElementById('studio-console-output');
+            out.innerText = `⏳ Ejecutando en KDF-Studio: ${op}...`;
+            try {
+                const r = await fetch('/api/v1/tools/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ category: 'studio', operation: op })
+                });
+                const data = await r.json();
+                out.innerText = `📦 [KDF-Studio • ${op.toUpperCase()}]\n${data.output || JSON.stringify(data, null, 2)}`;
+            } catch (err) {
+                out.innerText = `❌ Error: ${err.message}`;
+            }
+        }
+
+        async function switchModel4250(modelId) {
+            const out = document.getElementById('studio-console-output');
+            out.innerText = `⏳ Conmutando modelo en puerto :4250 a ${modelId}...`;
+            try {
+                const r = await fetch('/api/orchestrator/models', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-KDF-App': 'super-lux-ao',
+                        'X-KDF-Token': 'KDF-MASTER-KADAFI-2026'
+                    },
+                    body: JSON.stringify({ action: 'set_active', model_id: modelId })
+                });
+                const data = await r.json();
+                out.innerText = `🧠 [Modelo Activo :4250]\n${data.message || 'Cambiado a ' + modelId}`;
+            } catch (err) {
+                out.innerText = `❌ Error conmutando modelo: ${err.message}`;
+            }
+        }
+
+        async function runStudioBash() {
+            const cmdInput = document.getElementById('studio-bash-cmd');
+            const cmd = (cmdInput.value || '').trim();
+            if (!cmd) return;
+            const out = document.getElementById('studio-console-output');
+            out.innerText = `$ ${cmd}\n⏳ Ejecutando en Termux...`;
+            try {
+                const r = await fetch('/api/v1/tools/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ category: 'bash', command: cmd })
+                });
+                const data = await r.json();
+                out.innerText = `$ ${cmd}\n${data.output || '(Comando completado sin salida)'}`;
+            } catch (err) {
+                out.innerText = `❌ Error: ${err.message}`;
+            }
+        }
+
+        function runQuickMediaPrompt(promptText) {
+            closeStudioModal();
+            const pInput = document.getElementById('prompt-input');
+            pInput.value = promptText;
+            sendMessage();
+        }
+
+        // ==========================================
+        // 8. CENTRO DE CONFIGURACIÓN DEL SERVIDOR
+        // ==========================================
+        function openConfigModal() {
+            document.getElementById('config-modal').style.display = 'flex';
+            loadConfigData();
+            loadMemoryToUI();
+        }
+
+        function closeConfigModal() {
+            document.getElementById('config-modal').style.display = 'none';
+        }
+
+        async function loadConfigData() {
+            try {
+                const res = await fetch('/api/v1/server/config');
+                const data = await res.json();
+                if (data.active_model) {
+                    const sel = document.getElementById('cfg-model-select');
+                    if (sel) sel.value = data.active_model;
+                    const hudM = document.getElementById('hud-model');
+                    if (hudM) hudM.innerHTML = `<span>🧠</span> ${data.active_model.replace('-latest', '')}`;
+                }
+                if (data.custom_logo_url) {
+                    const cLogo = document.getElementById('central-hologram-logo');
+                    const imgLogo = document.getElementById('central-logo-img');
+                    if (cLogo && imgLogo) {
+                        imgLogo.src = data.custom_logo_url + '?t=' + Date.now();
+                        cLogo.style.display = 'flex';
+                    }
+                }
+            } catch(e) {
+                console.error("Error cargando configuración:", e);
+            }
+        }
+
+        async function loadMemoryToUI() {
+            const rulesBox = document.getElementById('cfg-memory-rules');
+            const sizeLabel = document.getElementById('cfg-mem-size');
+            try {
+                const res = await fetch('/api/v1/memory');
+                const data = await res.json();
+                const kb = ((data.estadisticas?.tamano_bytes || 0) / 1024).toFixed(1);
+                if (sizeLabel) sizeLabel.innerText = `${kb} KB / 10 MB`;
+
+                let rulesText = '⚡ REGLAS EN MEMORIA:\n' + (data.reglas_inviolables || []).join('\n');
+                rulesText += '\n\n✨ APRENDIZAJES:\n' + (data.aprendizajes_y_acuerdos || []).join('\n');
+                if (rulesBox) rulesBox.innerText = rulesText;
+            } catch(e) {
+                if (rulesBox) rulesBox.innerText = "Error leyendo memoria persistente.";
+            }
+        }
+
+        async function clearInteractionsMemory() {
+            try {
+                await fetch('/api/v1/memory', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({action: 'clear_interactions'})
+                });
+                loadMemoryToUI();
+                updateTicker("Memoria de interacciones compactada.");
+            } catch(e){}
+        }
+
+        async function changeActiveModel(model) {
+            updateTicker(`Actualizando modelo a ${model}...`);
+            try {
+                await fetch('/api/v1/server/config', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({action: 'set_model', model: model})
+                });
+                updateTicker(`Modelo activo: ${model}`);
+                const hudM = document.getElementById('hud-model');
+                if (hudM) hudM.innerHTML = `<span>🧠</span> ${model.replace('-latest', '')}`;
+            } catch(e){}
+        }
+
+        async function runConfigAction(act) {
+            const out = document.getElementById('cfg-action-result');
+            out.style.display = 'block';
+            out.innerText = "Ejecutando acción...";
+            try {
+                const res = await fetch('/api/v1/server/config', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({action: act})
+                });
+                const data = await res.json();
+                out.innerText = data.message || JSON.stringify(data);
+                loadConfigData();
+            } catch(e) {
+                out.innerText = "Error ejecutando acción.";
+            }
+        }
+
+        // Iniciar Three.js y verificar estado al cargar
+        window.onload = () => {
+            initThreeJS();
+            loadConfigData();
+            updateTicker("Super LuX AO listo. Sistemas operando para Kadafi.");
+        };
+    </script>
+</body>
+</html>

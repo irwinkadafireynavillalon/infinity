@@ -1,0 +1,44 @@
+{
+  "model_name": "KDF-FluxVideo-VisualExpert-v8.0 (Flux-Prompt-Enhance Q4_K_M + EDSR_x4 + LapSRN_x4 + ESPCN_x4)",
+  "version": "8.0.0",
+  "installed_at": "2026-11-12T00:28:32.081751",
+  "total_size_mb": 179.35,
+  "installed_files": [
+    {
+      "file": "Flux-Prompt-Enhance.Q4_K_M.gguf",
+      "size_mb": 139.84
+    },
+    {
+      "file": "EDSR_x4.pb",
+      "size_mb": 36.79
+    },
+    {
+      "file": "LapSRN_x4.pb",
+      "size_mb": 2.59
+    },
+    {
+      "file": "ESPCN_x4.pb",
+      "size_mb": 0.1
+    },
+    {
+      "file": "FSRCNN_x4.pb",
+      "size_mb": 0.04
+    },
+    {
+      "file": "kdf_super_expert_kernels_v7.npz",
+      "size_mb": 0.0
+    }
+  ],
+  "capabilities": [
+    "create_image_and_video",
+    "edit_and_modify_photo_video",
+    "enhance_quality_4k_upscale",
+    "restore_old_and_colorize",
+    "clothing_swap_face_lock",
+    "unified_single_prompt_workflow"
+  ],
+  "llm_orchestrator_port": 4250,
+  "public_server_port": 8888,
+  "specialized_gguf": "/data/data/com.termux/files/home/KDF-LX-AO/01_IA_Internas/Modelos_GGUF/Flux-Prompt-Enhance.Q4_K_M.gguf",
+  "status": "READY_ACTIVE"
+}

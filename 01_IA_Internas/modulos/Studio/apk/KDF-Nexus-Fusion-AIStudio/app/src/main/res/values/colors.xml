@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cyberpunk 3D Core Palette -->
+    <color name="cyber_bg_deep">#FF0A0A12</color>
+    <color name="cyber_bg_surface">#FF121222</color>
+    <color name="cyber_bg_elevated">#FF1A1B30</color>
+    <color name="cyber_bg_header">#FF0E0F1D</color>
+
+    <!-- Primary Accents -->
+    <color name="cyber_gold">#FFFFD700</color>
+    <color name="cyber_gold_dark">#FFB8860B</color>
+    <color name="cyber_gold_glow">#44FFD700</color>
+    <color name="cyber_cyan">#FF00E5FF</color>
+    <color name="cyber_cyan_dark">#FF007C91</color>
+    <color name="cyber_cyan_glow">#4400E5FF</color>
+    <color name="cyber_purple">#FF8A2BE2</color>
+    <color name="cyber_purple_dark">#FF4B0082</color>
+    <color name="cyber_purple_glow">#448A2BE2</color>
+
+    <!-- Status Indicators -->
+    <color name="status_online">#FF00FF9D</color>
+    <color name="status_probing">#FFFFD700</color>
+    <color name="status_offline">#FFFF3366</color>
+
+    <!-- Text Colors -->
+    <color name="text_primary">#FFFFFFFF</color>
+    <color name="text_secondary">#FFB0BEC5</color>
+    <color name="text_muted">#FF6E7A94</color>
+
+    <!-- Legacy Material Colors -->
+    <color name="purple_200">#FFBB86FC</color>
+    <color name="purple_500">#FF8A2BE2</color>
+    <color name="purple_700">#FF4B0082</color>
+    <color name="teal_200">#FF00E5FF</color>
+    <color name="teal_700">#FF007C91</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

@@ -1,0 +1,755 @@
+/* ═══════════════════════════════════════
+   INFINITY — script.js
+   Orquestador IA — Chat principal
+   ═══════════════════════════════════════ */
+
+document.addEventListener('DOMContentLoaded', async () => {
+
+    // ── DOM refs ──────────────────────────────────────────
+    const sidebar        = document.getElementById('sidebar');
+    const menuToggle     = document.getElementById('menu-toggle');
+    const newChatBtn     = document.getElementById('new-chat-btn');
+    const chatBox        = document.getElementById('chat-box');
+    const welcomeScreen  = document.getElementById('welcome-screen');
+    const userInput      = document.getElementById('user-input');
+    const sendBtn        = document.getElementById('send-btn');
+    const uploadBtn      = document.getElementById('upload-btn');
+    const promptFile     = document.getElementById('prompt-file');
+    const attachBar      = document.getElementById('attachment-bar');
+    const attachThumb    = document.getElementById('attachment-thumb');
+    const attachName     = document.getElementById('attachment-name');
+    const removeAttBtn   = document.getElementById('remove-attachment-btn');
+    const micBtn         = document.getElementById('mic-btn');
+    const settingsToggle = document.getElementById('settings-toggle');
+    const closeSettings  = document.getElementById('close-settings-btn');
+    const settingsPanel  = document.getElementById('settings-panel');
+    const saveSettings   = document.getElementById('save-settings-btn');
+    const modeSelect     = document.getElementById('mode-select');
+    const modeBadge      = document.getElementById('mode-badge');
+    const tempInput      = document.getElementById('temp-input');
+    const tokensInput    = document.getElementById('tokens-input');
+    const sysPrmpt       = document.getElementById('system-prompt');
+    const historyList    = document.getElementById('history-list');
+    const statusDot      = document.getElementById('status-dot');
+
+    // ── State ─────────────────────────────────────────────
+    let chatHistory      = [];   // [{role, content, ts}]
+    let sessions         = JSON.parse(localStorage.getItem('inf_sessions') || '[]');
+    let currentSessionId = null;
+    let attachedFile     = null;
+    let attachedBase64   = null;
+    let threadImageB64   = null;
+    let isRecording      = false;
+
+    // ── Markdown config ───────────────────────────────────
+    if (window.marked) {
+        marked.setOptions({
+            breaks: true,
+            gfm: true,
+            highlight: (code, lang) => {
+                if (window.hljs && lang && hljs.getLanguage(lang)) {
+                    try { return hljs.highlight(code, { language: lang }).value; } catch {}
+                }
+                return window.hljs ? hljs.highlightAuto(code).value : code;
+            }
+        });
+    }
+    const renderMd = (text) => {
+        if (!text) return '';
+        if (window.marked) {
+            try { return marked.parse(String(text)); }
+            catch { return escHtml(text); }
+        }
+        return escHtml(text).replace(/\n/g, '<br>');
+    };
+    const escHtml = s => String(s)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+
+    // ── Timestamps ────────────────────────────────────────
+    const now = () => {
+        const d = new Date();
+        return d.toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' })
+             + '  ' + d.toLocaleTimeString('es-MX', { hour:'2-digit', minute:'2-digit' });
+    };
+
+    // ── Responsive sidebar ────────────────────────────────
+    if (window.innerWidth <= 768) sidebar.classList.add('collapsed');
+    menuToggle.addEventListener('click', () => sidebar.classList.toggle('collapsed'));
+    // Close sidebar when clicking outside on mobile
+    document.addEventListener('click', (e) => {
+        if (window.innerWidth <= 768 && !sidebar.contains(e.target) && !menuToggle.contains(e.target)) {
+            sidebar.classList.add('collapsed');
+        }
+    });
+
+    // ── Status dot ────────────────────────────────────────
+    const checkStatus = async () => {
+        try {
+            const r = await fetch('/health', { signal: AbortSignal.timeout(2000) });
+            statusDot.className = 'status-dot ' + (r.ok ? 'online' : 'offline');
+        } catch { statusDot.className = 'status-dot offline'; }
+    };
+    checkStatus();
+    setInterval(checkStatus, 15000);
+
+    // ── History sidebar ───────────────────────────────────
+    const renderHistory = () => {
+        historyList.innerHTML = '';
+        [...sessions].reverse().slice(0, 30).forEach((s, i) => {
+            const idx = sessions.length - 1 - i;
+            const item = document.createElement('div');
+            item.className = 'history-item';
+            item.innerHTML = `<div class="hist-title">${escHtml(s.title)}</div><div class="hist-time">${s.time}</div>`;
+            item.addEventListener('click', () => loadSession(idx));
+            historyList.appendChild(item);
+        });
+    };
+
+    const saveSession = () => {
+        if (!chatHistory.length) return;
+        const title = chatHistory[0]?.content?.slice(0, 48) + (chatHistory[0]?.content?.length > 48 ? '…' : '') || 'Conversación';
+        const existing = sessions.find(s => s.id === currentSessionId);
+        if (existing) {
+            existing.messages = [...chatHistory]; existing.title = title;
+        } else {
+            currentSessionId = Date.now();
+            sessions.push({ id: currentSessionId, title, time: now(), messages: [...chatHistory] });
+        }
+        while (sessions.length > 50) sessions.shift();
+        localStorage.setItem('inf_sessions', JSON.stringify(sessions));
+        renderHistory();
+    };
+
+    const loadSession = (idx) => {
+        const s = sessions[idx]; if (!s) return;
+        currentSessionId = s.id;
+        chatHistory = [...s.messages];
+        hideWelcome();
+        clearChatMessages();
+        chatHistory.forEach(m => {
+            if (m.role === 'user') addMessage(m.content, 'user', m.mediaData || null, null, m.ts);
+            else if (m.role === 'assistant') addMessage(m.content, 'bot', m.mediaData || null, m.meta || null, m.ts);
+        });
+        if (window.innerWidth <= 768) sidebar.classList.add('collapsed');
+    };
+
+    renderHistory();
+
+    // ── Welcome screen ────────────────────────────────────
+    const hideWelcome = () => {
+        if (welcomeScreen) welcomeScreen.style.display = 'none';
+    };
+    const showWelcome = () => {
+        clearChatMessages();
+        if (welcomeScreen) {
+            welcomeScreen.style.display = 'flex';
+            chatBox.prepend(welcomeScreen);
+        }
+    };
+
+    // Chips
+    document.querySelectorAll('.chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+            userInput.value = chip.dataset.prompt || '';
+            autoResize();
+            userInput.focus();
+        });
+    });
+
+    // ── Chat DOM helpers ──────────────────────────────────
+    const clearChatMessages = () => {
+        [...chatBox.children].forEach(el => {
+            if (el !== welcomeScreen) chatBox.removeChild(el);
+        });
+    };
+
+    // Add code copy buttons after rendering
+    const addCopyButtons = (container) => {
+        container.querySelectorAll('pre').forEach(pre => {
+            if (pre.parentElement?.classList.contains('code-block-wrap')) return;
+            const wrap = document.createElement('div');
+            wrap.className = 'code-block-wrap';
+            pre.parentNode.insertBefore(wrap, pre);
+            wrap.appendChild(pre);
+            const btn = document.createElement('button');
+            btn.className = 'copy-code-btn';
+            btn.textContent = '📋 Copiar';
+            btn.onclick = () => {
+                navigator.clipboard.writeText(pre.textContent || '');
+                btn.textContent = '✔ Copiado';
+                setTimeout(() => btn.textContent = '📋 Copiar', 1800);
+            };
+            wrap.appendChild(btn);
+        });
+    };
+
+    /**
+     * addMessage — agrega un grupo de mensaje al chat
+     * @param {string} text        — Texto / markdown a mostrar
+     * @param {string} role        — 'user' | 'bot' | 'loading'
+     * @param {object} mediaData   — {preview, type, name, result}
+     * @param {object} meta        — {selected_model, reason}
+     * @param {string} timestamp   — Texto de fecha/hora
+     */
+    const addMessage = (text, role, mediaData = null, meta = null, timestamp = null) => {
+        const group = document.createElement('div');
+        group.className = `message-group ${role}`;
+
+        // ── Meta row ──
+        const metaRow = document.createElement('div');
+        metaRow.className = 'msg-meta';
+        const tsSpan = document.createElement('span');
+        tsSpan.textContent = timestamp || now();
+        metaRow.appendChild(tsSpan);
+        if (meta?.selected_model) {
+            const badge = document.createElement('span');
+            badge.className = 'model-tag';
+            const ragInfo = meta.rag_hits ? ` · RAG:${meta.rag_hits}` : '';
+            badge.textContent = `🧠 ${meta.selected_model}${ragInfo}`;
+            metaRow.appendChild(badge);
+        }
+        group.appendChild(metaRow);
+
+        // ── Bubble ──
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+
+        if (role === 'loading') {
+            const sp = document.createElement('div'); sp.className = 'spinner';
+            const dots = document.createElement('div'); dots.className = 'dot-loader';
+            dots.innerHTML = '<span></span><span></span><span></span>';
+            const lbl = document.createElement('span'); lbl.textContent = text || 'Infinity está procesando…';
+            bubble.appendChild(sp);
+            bubble.appendChild(dots);
+            bubble.appendChild(lbl);
+        } else {
+            // File preview in user bubble
+            if (mediaData?.preview) {
+                if (mediaData.type === 'image') {
+                    const img = document.createElement('img');
+                    img.src = mediaData.preview; img.className = 'inline-media';
+                    img.alt = 'Imagen adjunta'; bubble.appendChild(img);
+                } else if (mediaData.type === 'video') {
+                    const vid = document.createElement('video');
+                    vid.src = mediaData.preview; vid.controls = true;
+                    vid.className = 'inline-media'; bubble.appendChild(vid);
+                } else {
+                    const lbl = document.createElement('div');
+                    lbl.className = 'file-label';
+                    lbl.innerHTML = `📁 ${escHtml(mediaData.name)}`;
+                    bubble.appendChild(lbl);
+                }
+            }
+
+            // Text (with Markdown for bot)
+            const textDiv = document.createElement('div');
+            textDiv.className = 'bubble-text';
+            if (role === 'bot') {
+                textDiv.innerHTML = renderMd(text);
+                // Syntax highlighting
+                if (window.hljs) {
+                    textDiv.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+                }
+                addCopyButtons(textDiv);
+            } else {
+                textDiv.textContent = text;
+            }
+            bubble.appendChild(textDiv);
+
+            // AI result media (image/video)
+            if (mediaData?.result) {
+                const rWrap = document.createElement('div'); rWrap.className = 'result-media-wrap';
+                if (/\.(mp4|webm|mov)(\?|$)/i.test(mediaData.result)) {
+                    const vid = document.createElement('video');
+                    vid.src = mediaData.result; vid.controls = true;
+                    vid.className = 'inline-media result-img'; rWrap.appendChild(vid);
+                } else {
+                    const img = document.createElement('img');
+                    img.src = mediaData.result; img.className = 'inline-media result-img';
+                    img.alt = 'Resultado IA'; rWrap.appendChild(img);
+                }
+                // Download link
+                const dl = document.createElement('a');
+                dl.href = mediaData.result; dl.download = '';
+                dl.style.cssText = 'font-size:.74rem;color:var(--gold);margin-top:4px;text-decoration:underline;';
+                dl.textContent = '⬇ Descargar';
+                rWrap.appendChild(dl);
+                bubble.appendChild(rWrap);
+            }
+        }
+
+        group.appendChild(bubble);
+
+        // ── Bot actions ──
+        if (role === 'bot') {
+            const actions = document.createElement('div'); actions.className = 'msg-actions';
+            const copyBtn = document.createElement('button');
+            copyBtn.textContent = '📋 Copiar';
+            copyBtn.onclick = () => {
+                navigator.clipboard.writeText(text);
+                copyBtn.textContent = '✔ Copiado';
+                setTimeout(() => copyBtn.textContent = '📋 Copiar', 1800);
+            };
+            const speakBtn = document.createElement('button');
+            speakBtn.textContent = '🔊 Escuchar';
+            speakBtn.onclick = () => {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    const u = new SpeechSynthesisUtterance(text);
+                    u.lang = 'es-MX'; window.speechSynthesis.speak(u);
+                }
+            };
+            actions.appendChild(copyBtn); actions.appendChild(speakBtn);
+            group.appendChild(actions);
+        }
+
+        chatBox.appendChild(group);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        return group;
+    };
+
+    const addLoading = (label) => addMessage(label || 'Infinity está trabajando…', 'loading');
+    const removeEl   = el => { try { if (el?.parentNode) el.parentNode.removeChild(el); } catch {} };
+
+    // ── File attachment ───────────────────────────────────
+    const clearAttachment = () => {
+        attachedFile = null; attachedBase64 = null;
+        promptFile.value = '';
+        attachBar.classList.add('hidden');
+        attachThumb.style.display = 'none';
+        attachThumb.src = '';
+        attachName.textContent = '';
+    };
+
+    uploadBtn.addEventListener('click', () => promptFile.click());
+    removeAttBtn.addEventListener('click', clearAttachment);
+
+    promptFile.addEventListener('change', async () => {
+        const file = promptFile.files?.[0]; if (!file) return;
+        attachedFile   = file;
+        attachedBase64 = await readB64(file);
+        attachName.textContent = file.name;
+        if (file.type.startsWith('image/')) {
+            attachThumb.src = attachedBase64;
+            attachThumb.style.display = 'block';
+        } else {
+            attachThumb.style.display = 'none';
+        }
+        attachBar.classList.remove('hidden');
+    });
+
+    const readB64 = file => new Promise(res => {
+        if (!file) return res(null);
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.readAsDataURL(file);
+    });
+
+    // ── Voice ─────────────────────────────────────────────
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    if (SR) {
+        recognition = new SR();
+        recognition.lang = 'es-MX';
+        recognition.interimResults = true;
+        recognition.continuous = true;
+        let baseText = '';
+        recognition.onstart = () => {
+            isRecording = true;
+            baseText = userInput.value ? userInput.value + ' ' : '';
+            micBtn.classList.add('recording');
+        };
+        recognition.onresult = (ev) => {
+            let t = '';
+            for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+            userInput.value = baseText + t;
+            autoResize();
+        };
+        recognition.onerror = recognition.onend = () => {
+            isRecording = false; micBtn.classList.remove('recording');
+        };
+    }
+    micBtn.addEventListener('click', () => {
+        if (!recognition) {
+            addMessage('⚠️ Tu navegador no soporta reconocimiento de voz. Usa Chrome o Edge en Android.', 'bot');
+            return;
+        }
+        isRecording ? recognition.stop() : recognition.start();
+    });
+
+    // ── Settings ──────────────────────────────────────────
+    settingsToggle.addEventListener('click', () => settingsPanel.classList.toggle('hidden'));
+    closeSettings.addEventListener('click', () => settingsPanel.classList.add('hidden'));
+    saveSettings.addEventListener('click', async () => {
+        try {
+            await fetch('/settings', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    mode: modeSelect.value,
+                    temperature: parseFloat(tempInput.value),
+                    max_tokens: parseInt(tokensInput.value, 10),
+                    system_prompt: sysPrmpt.value
+                })
+            });
+            modeBadge.textContent = `● Modo: ${modeSelect.value}`;
+            settingsPanel.classList.add('hidden');
+            addMessage(`✅ Ajustes guardados.\n- Modo: **${modeSelect.value}**\n- Temperatura: ${tempInput.value}\n- Tokens: ${tokensInput.value}`, 'bot');
+        } catch { addMessage('❌ Error guardando ajustes.', 'bot'); }
+    });
+
+    // Load settings from server
+    try {
+        const sr = await fetch('/settings');
+        if (sr.ok) {
+            const s = await sr.json();
+            modeSelect.value = s.mode || 'offline';
+            modeBadge.textContent = `● Modo: ${modeSelect.value}`;
+            if (s.temperature != null) tempInput.value = s.temperature;
+            if (s.max_tokens != null) tokensInput.value = s.max_tokens;
+            if (s.system_prompt) sysPrmpt.value = s.system_prompt;
+        }
+    } catch {}
+
+    // ── New chat ──────────────────────────────────────────
+    newChatBtn.addEventListener('click', () => {
+        saveSession();
+        chatHistory = []; currentSessionId = null;
+        threadImageB64 = null;
+        showWelcome();
+        clearAttachment();
+        if (window.innerWidth <= 768) sidebar.classList.add('collapsed');
+    });
+
+    // ── Intent detection ──────────────────────────────────
+    const detectMedia = (text, hasFile, hasThreadImage = false) => {
+        const l = (text || '').toLowerCase();
+        const isVideo  = /\b(video|animaci[oó]n|clip|reel|gr[aá]bame|grabaci[oó]n|gif animado|animar|an[ií]mala)\b/.test(l);
+        const isImage  = /\b(imagen|foto|dibujo|ilustraci[oó]n|logo|wallpaper|retrato|poster|im[aá]gen|thumbnail|banner|diseño|disenar|dibuja|ilustra)\b/.test(l);
+        const isCreate = /\b(crea|crear|genera|generar|haz|hazme|dibuja|dise[nñ]a|produce|diseña|genera)\b/.test(l);
+        const isEdit   = /\b(edita|editar|modifica|cambia|quita|pon|ponle|agrega|mejora|transforma|convierte|convi[eé]rtela|reemplaza|borra|filtr[ao]|colorea|recorta|redimensiona|a[nñ]ade|mejorar|arregla|ajusta|retoca|enhance|afterglow|atardecer|cinematogr[aá]fic[oa]|estilo|hazla|hazlo)\b/.test(l);
+
+        const isVision = /\b(describe|analiza|explica|qu[eé]\s+(es|hay|ves|dice)|lee|identifica|reconoce|vision)\b/.test(l);
+
+        if (hasFile) {
+            if (isVideo) return { endpoint: '/edit-video', label: 'Esperando resultado de video editado...' };
+            if (isVision && !isEdit && !isCreate) {
+                return { endpoint: '/analyze-image', label: 'Analizando imagen con modelo de visión local (SmolVLM)...' };
+            }
+            if (isCreate && !isEdit) {
+                return { endpoint: '/generate-image', label: 'Esperando resultado de imagen creada con tu imagen...' };
+            }
+            return { endpoint: '/edit-image', label: 'Esperando resultado de imagen ya editada...' };
+        }
+        if (hasThreadImage && (isEdit || isVideo || isVision)) {
+            if (isVideo) return { endpoint: '/edit-video', label: 'Esperando resultado de video con la imagen del hilo...', useThreadImage: true };
+            if (isVision && !isEdit) return { endpoint: '/analyze-image', label: 'Analizando imagen del hilo con SmolVLM...', useThreadImage: true };
+            return { endpoint: '/edit-image', label: 'Esperando resultado de imagen editada (siguiendo el hilo)...', useThreadImage: true };
+        }
+        if (isCreate && isVideo) return { endpoint: '/generate-video', label: 'Esperando resultado de video generado...' };
+        if (isEdit   && isVideo) return { endpoint: '/edit-video',    label: 'Esperando resultado de video editado...' };
+        if ((isCreate || isEdit) && isImage) {
+            return isEdit
+                ? { endpoint: '/edit-image',    label: 'Esperando resultado de imagen ya editada...' }
+                : { endpoint: '/generate-image', label: 'Esperando resultado de imagen generada...' };
+        }
+        return null;
+    };
+
+    // ── SEND ─────────────────────────────────────────────
+    const sendMessage = async () => {
+        if (isRecording && recognition) recognition.stop();
+        const userText = userInput.value.trim();
+        if (!userText && !attachedFile) return;
+
+        const promptText     = userText || 'Procesar archivo adjunto';
+        const hasFile        = Boolean(attachedFile);
+        const fileType       = attachedFile?.type || '';
+        const fileName       = attachedFile?.name || '';
+        const currentB64     = attachedBase64;
+        if (hasFile && fileType.startsWith('image/') && currentB64) {
+            threadImageB64 = currentB64;
+        }
+        const filePreviewType = fileType.startsWith('image/') ? 'image'
+                              : fileType.startsWith('video/') ? 'video' : 'file';
+
+        // Show welcome → hide
+        hideWelcome();
+
+        // User bubble
+        const userMedia = hasFile ? { preview: currentB64, type: filePreviewType, name: fileName } : null;
+        addMessage(promptText, 'user', userMedia);
+        chatHistory.push({ role: 'user', content: promptText, ts: now() });
+        userInput.value = ''; autoResize(); clearAttachment();
+        sendBtn.disabled = true;
+
+        const mediaIntent = detectMedia(promptText, hasFile, Boolean(threadImageB64));
+        const activeImageB64 = currentB64 || (mediaIntent?.useThreadImage ? threadImageB64 : null);
+
+        if (mediaIntent) {
+            const loader = addLoading(mediaIntent.label);
+            try {
+                const resp = await fetch(mediaIntent.endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: promptText, image_base64: activeImageB64 })
+                });
+                const rawText = await resp.text();
+                let data = {};
+                try { data = JSON.parse(rawText); } catch { data = { detail: rawText }; }
+                removeEl(loader);
+                if (!resp.ok) {
+                    const errMsg = data.detail || data.error || `Error ${resp.status}`;
+                    addMessage(`❌ ${errMsg}`, 'bot', null, { selected_model: 'Infinity Media' });
+                } else if (data.analysis) {
+                    const ts = now();
+                    const botText = `👁️ **Análisis de imagen (${data.model || 'SmolVLM'}):**\n\n${data.analysis}`;
+                    addMessage(botText, 'bot', null, { selected_model: data.model || 'SmolVLM-256M' }, ts);
+                    chatHistory.push({ role: 'assistant', content: botText, meta: { selected_model: data.model || 'SmolVLM-256M' }, ts });
+                } else if (data.url) {
+                    const resultUrl = data.url;
+                    const opsText = Array.isArray(data.operations) && data.operations.length
+                        ? `\n- **Cambios aplicados:** ${data.operations.join(', ')}`
+                        : '';
+                    const botText = `✅ **Listo.** Imagen procesada para tu solicitud:\n> ${promptText}${opsText}`;
+                    const ts = now();
+                    addMessage(
+                        botText,
+                        'bot',
+                        { result: resultUrl },
+                        { selected_model: 'Infinity Media' },
+                        ts
+                    );
+                    chatHistory.push({
+                        role: 'assistant',
+                        content: botText,
+                        mediaData: { result: resultUrl },
+                        meta: { selected_model: 'Infinity Media' },
+                        ts
+                    });
+                } else if (data.error || data.detail) {
+                    addMessage(`❌ Error: ${data.error || data.detail}`, 'bot', null, { selected_model: 'Infinity Media' });
+                } else {
+                    addMessage(JSON.stringify(data, null, 2), 'bot', null, { selected_model: 'Infinity Media' });
+                }
+            } catch (e) {
+                removeEl(loader);
+                addMessage('❌ Error en el servidor Media de Infinity. Verifica que esté activo en el puerto 4447.', 'bot');
+            }
+            sendBtn.disabled = false;
+            saveSession();
+            return;
+        }
+
+        // ── Chat / text / code ──────────────────────────
+        const loader = addLoading('Infinity está pensando… 🧠');
+        try {
+            const response = await fetch('/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    model: 'auto',
+                    messages: chatHistory.map(m => ({ role: m.role, content: m.content })),
+                    temperature: parseFloat(tempInput.value) || 0.7,
+                    max_tokens:  parseInt(tokensInput.value, 10) || 512,
+                    system_prompt: sysPrmpt.value,
+                    stream: true
+                })
+            });
+            removeEl(loader);
+            if (!response.ok) {
+                const errData = await response.json().catch(() => ({}));
+                addMessage(`❌ Error ${response.status}: ${errData.detail || JSON.stringify(errData)}`, 'bot');
+                sendBtn.disabled = false;
+                return;
+            }
+            const ts = now();
+            let botReply = '';
+            const msgEl = addMessage('', 'bot', null, { selected_model: 'local (stream)' }, ts);
+            const contentEl = msgEl ? (msgEl.querySelector('.msg-content, .bubble-text, p') || msgEl) : null;
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buf = '';
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buf += decoder.decode(value, { stream: true });
+                const parts = buf.split('\n\n');
+                buf = parts.pop() || '';
+                for (const part of parts) {
+                    const line = part.trim();
+                    if (!line.startsWith('data:')) continue;
+                    const raw = line.slice(5).trim();
+                    if (raw === '[DONE]') continue;
+                    try {
+                        const j = JSON.parse(raw);
+                        if (j.error) { botReply += `\n❌ ${j.error}`; continue; }
+                        const delta = j.choices?.[0]?.delta?.content || '';
+                        if (delta) {
+                            botReply += delta;
+                            if (contentEl) contentEl.textContent = botReply;
+                        }
+                    } catch (_) {}
+                }
+            }
+            chatHistory.push({ role: 'assistant', content: botReply, ts });
+        } catch (e) {
+            removeEl(loader);
+            addMessage('❌ No se pudo conectar con el servidor Infinity. Ejecuta `./Infinity` en la terminal para arrancarlo.', 'bot');
+        }
+        sendBtn.disabled = false;
+        saveSession();
+    };
+
+    // ── Textarea auto resize ──────────────────────────────
+    const autoResize = () => {
+        userInput.style.height = 'auto';
+        userInput.style.height = Math.min(userInput.scrollHeight, 160) + 'px';
+    };
+
+    sendBtn.addEventListener('click', sendMessage);
+    userInput.addEventListener('input', autoResize);
+    userInput.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); sendMessage(); }
+    });
+
+    // ── Hub Panel (RAG / Memoria / MCP / Observabilidad / Automatización) ──
+    const hubToggle = document.getElementById('hub-toggle');
+    const hubPanel  = document.getElementById('hub-panel');
+    const closeHub  = document.getElementById('close-hub-btn');
+    const hubContent = document.getElementById('hub-content');
+    let activeHubTab = 'rag';
+
+    const renderHubTab = async (tab) => {
+        activeHubTab = tab;
+        document.querySelectorAll('.hub-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        hubContent.innerHTML = '<div class="hub-card">Cargando…</div>';
+        try {
+            if (tab === 'rag') {
+                const st = await (await fetch('/rag/stats')).json();
+                hubContent.innerHTML = `
+                    <div class="hub-card">
+                        <strong>Vectores:</strong> ${st.vector_store.count} · <strong>Dimensiones:</strong> ${(st.vector_store.dimensions || []).join(', ') || '—'} · <strong>Documentos Memoria:</strong> ${st.memory_documents}
+                    </div>
+                    <div class="hub-row">
+                        <input id="rag-id" class="hub-input" placeholder="ID opcional (ej. nota_1)" style="max-width:160px;">
+                        <input id="rag-text" class="hub-input" placeholder="Texto o conocimiento a indexar con embeddings locales...">
+                        <button id="rag-add-btn" class="btn-gold">➕ Indexar</button>
+                    </div>
+                    <div class="hub-row">
+                        <input id="rag-q" class="hub-input" placeholder="Consultar base vectorial + RAG...">
+                        <button id="rag-q-btn" class="btn-silver">🔍 Consultar</button>
+                    </div>
+                    <div id="rag-out" class="hub-card">Listo para indexar o consultar.</div>
+                `;
+                document.getElementById('rag-add-btn').onclick = async () => {
+                    const text = document.getElementById('rag-text').value.trim();
+                    const id = document.getElementById('rag-id').value.trim() || undefined;
+                    if (!text) return;
+                    const r = await (await fetch('/rag/ingest', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id, text }) })).json();
+                    document.getElementById('rag-out').textContent = `✅ Indexado (${r.id}) con ${r.embedding_model}. Total vectores: ${r.vector_stats.count}`;
+                };
+                document.getElementById('rag-q-btn').onclick = async () => {
+                    const query = document.getElementById('rag-q').value.trim();
+                    if (!query) return;
+                    const r = await (await fetch('/rag/query', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ query }) })).json();
+                    document.getElementById('rag-out').innerHTML = `<strong>Modelo Embeddings:</strong> ${escHtml(r.embedding_model)}<br>`
+                        + (r.vector_results || []).map(v => `• [${v.score}] <b>${escHtml(v.id)}</b>: ${escHtml(v.text.slice(0, 140))}`).join('<br>') || 'Sin resultados';
+                };
+            } else if (tab === 'memory') {
+                const mem = await (await fetch('/memory/list')).json();
+                hubContent.innerHTML = `
+                    <div class="hub-row">
+                        <input id="mem-text" class="hub-input" placeholder="Guardar dato en memoria persistente FTS5...">
+                        <button id="mem-add-btn" class="btn-gold">💾 Guardar</button>
+                    </div>
+                    <div class="hub-row">
+                        <input id="mem-q" class="hub-input" placeholder="Buscar en memoria...">
+                        <button id="mem-q-btn" class="btn-silver">🔍 Buscar</button>
+                    </div>
+                    <div id="mem-out" class="hub-card">Total en memoria: ${mem.total}<br>${(mem.items || []).slice(0, 5).map(i => `• <b>${escHtml(i.id)}</b>: ${escHtml(i.content.slice(0, 110))}`).join('<br>')}</div>
+                `;
+                document.getElementById('mem-add-btn').onclick = async () => {
+                    const content = document.getElementById('mem-text').value.trim();
+                    if (!content) return;
+                    await fetch('/memory/add', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ content }) });
+                    renderHubTab('memory');
+                };
+                document.getElementById('mem-q-btn').onclick = async () => {
+                    const query = document.getElementById('mem-q').value.trim();
+                    if (!query) return;
+                    const r = await (await fetch('/memory/search', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ query }) })).json();
+                    document.getElementById('mem-out').innerHTML = (r.results || []).map(x => `• <b>${escHtml(x.id)}</b>: ${x.snippet || escHtml(x.content)}`).join('<br>') || 'Sin coincidencias';
+                };
+            } else if (tab === 'mcp') {
+                const mcp = await (await fetch('/mcp/status')).json();
+                const rows = Object.entries(mcp.services || {}).map(([k, v]) => `
+                    <div class="hub-card hub-row" style="justify-content:space-between;">
+                        <span><b>${escHtml(v.label)}</b> (:${v.port}) — <span class="${v.status === 'online' ? 'hub-badge-ok' : 'hub-badge-off'}">${v.status}</span></span>
+                        <span class="hub-row">
+                            <button class="btn-gold mcp-act" data-act="start" data-agent="${k}">▶ Iniciar</button>
+                            <button class="btn-silver mcp-act" data-act="stop" data-agent="${k}">■ Detener</button>
+                        </span>
+                    </div>
+                `).join('');
+                hubContent.innerHTML = rows;
+                hubContent.querySelectorAll('.mcp-act').forEach(btn => {
+                    btn.onclick = async () => {
+                        btn.disabled = true;
+                        await fetch('/mcp/action', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ action: btn.dataset.act, agent: btn.dataset.agent }) });
+                        renderHubTab('mcp');
+                    };
+                });
+            } else if (tab === 'obs') {
+                const obs = await (await fetch('/observability')).json();
+                const events = (obs.recent_events || []).slice(0, 8).map(e => `• [${e.ts}] <b>${escHtml(e.kind)}</b> (${escHtml(e.model || '-')}, ${e.latency_ms ?? '-'}ms): ${escHtml(e.detail)}`).join('<br>');
+                hubContent.innerHTML = `
+                    <div class="hub-card">
+                        <b>Modelo LLM activo:</b> ${escHtml(obs.loaded_model || 'ninguno aún')}<br>
+                        <b>Modelo Embeddings:</b> ${escHtml(obs.embedding_model || 'fallback')}<br>
+                        <b>Peticiones:</b> ${obs.metrics.total_requests} (Chat: ${obs.metrics.chat_requests}, RAG/Emb: ${obs.metrics.rag_queries}, Media: ${obs.metrics.media_requests}, Errores: ${obs.metrics.errors})<br>
+                        <b>Vectores:</b> ${obs.vector_store.count} · <b>Memoria:</b> ${obs.memory_count}
+                    </div>
+                    <div class="hub-card">${events || 'Sin eventos aún.'}</div>
+                `;
+            } else if (tab === 'auto') {
+                const data = await (await fetch('/automation/tasks')).json();
+                hubContent.innerHTML = (data.tasks || []).map(t => `
+                    <div class="hub-card hub-row" style="justify-content:space-between;">
+                        <div>
+                            <b>${escHtml(t.name)}</b><br>
+                            <span style="color:var(--text-dim);font-size:.78rem;">${escHtml(t.description)} · Última: ${t.last_run || 'nunca'} (${t.last_status})</span>
+                        </div>
+                        <button class="btn-gold auto-run" data-id="${t.id}">▶ Ejecutar</button>
+                    </div>
+                `).join('');
+                hubContent.querySelectorAll('.auto-run').forEach(btn => {
+                    btn.onclick = async () => {
+                        btn.disabled = true; btn.textContent = '⏳...';
+                        const res = await (await fetch('/automation/run', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ task_id: btn.dataset.id }) })).json();
+                        addMessage(`⚡ Automatización **${btn.dataset.id}** ejecutada:\n\`\`\`json\n${JSON.stringify(res.result, null, 2)}\n\`\`\``, 'bot');
+                        renderHubTab('auto');
+                    };
+                });
+            }
+        } catch (err) {
+            hubContent.innerHTML = `<div class="hub-card">❌ Error cargando panel: ${escHtml(err.message)}</div>`;
+        }
+    };
+
+    if (hubToggle && hubPanel && closeHub) {
+        hubToggle.addEventListener('click', () => {
+            hubPanel.classList.toggle('hidden');
+            if (!hubPanel.classList.contains('hidden')) renderHubTab(activeHubTab);
+            if (window.innerWidth <= 768) sidebar.classList.add('collapsed');
+        });
+        closeHub.addEventListener('click', () => hubPanel.classList.add('hidden'));
+        document.querySelectorAll('.hub-tab').forEach(btn => {
+            btn.addEventListener('click', () => renderHubTab(btn.dataset.tab));
+        });
+    }
+
+    // ── Init greeting ─────────────────────────────────────
+    // Only show welcome screen (chips), no bot bubble needed
+    // The welcome screen already shows in HTML
+});

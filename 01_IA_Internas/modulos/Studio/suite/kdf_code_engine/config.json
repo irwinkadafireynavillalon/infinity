@@ -1,0 +1,12 @@
+{
+  "name": "kdf_code_engine",
+  "category": "Google AI Studio / Code Synthesizer",
+  "platform": "Android CLI (Termux)",
+  "model_default": "gemini-2.5-flash",
+  "features": [
+    "AST syntax validation",
+    "zero GitHub dependency",
+    "automated repair"
+  ],
+  "version": "1.0.0"
+}

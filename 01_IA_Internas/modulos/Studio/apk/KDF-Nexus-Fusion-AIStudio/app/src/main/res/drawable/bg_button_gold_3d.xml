@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item android:top="2dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="26dp" />
+                    <gradient
+                        android:angle="90"
+                        android:startColor="#FFB8860B"
+                        android:endColor="#FFFFD700"
+                        android:type="linear" />
+                    <stroke
+                        android:width="1.5dp"
+                        android:color="#FFFFFFFF" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <!-- 3D Gold Base Bevel -->
+            <item android:top="4dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="26dp" />
+                    <solid android:color="#FF7A5600" />
+                </shape>
+            </item>
+            <!-- 3D Gold Top Surface -->
+            <item android:bottom="3dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="26dp" />
+                    <gradient
+                        android:angle="135"
+                        android:startColor="#FFFFEC8B"
+                        android:centerColor="#FFFFD700"
+                        android:endColor="#FFDAA520"
+                        android:type="linear" />
+                    <stroke
+                        android:width="1.5dp"
+                        android:color="#FFFFFACD" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

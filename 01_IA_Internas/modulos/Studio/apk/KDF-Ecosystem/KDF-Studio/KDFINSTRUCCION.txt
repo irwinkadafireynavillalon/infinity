@@ -1,0 +1,163 @@
+# KDFINSTRUCCION.txt
+
+## 1. Estructura del proyecto
+KDF/
+└─ KDFStudio/
+   ├─ app/
+   │   ├─ build.gradle.kts      <-- Configuración del módulo
+   │   └─ src/main/
+   │       ├─ java/com/kdf/studio/   <-- Código Kotlin
+   │       └─ res/                    <-- Recursos (layouts, drawables, values)
+   └─ build.gradle.kts          <-- Buildscript del proyecto raíz
+   └─ settings.gradle.kts       <-- Definición del proyecto y repositorios
+
+## 2. settings.gradle.kts
+```kotlin
+// Settings for the KDFStudio project
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "KDFStudio"
+include(":app")
+```
+
+## 3. build.gradle.kts (raíz)
+```kotlin
+// Root build.gradle.kts para KDFStudio
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        // Android Gradle Plugin
+        classpath("com.android.tools.build:gradle:8.5.0")
+        // Kotlin Gradle Plugin
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.20")
+        // Dagger Hilt
+        classpath("com.google.dagger:hilt-android-gradle-plugin:2.51")
+    }
+}
+
+// Repositorios para todos los sub‑proyectos
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+```
+
+## 4. app/build.gradle.kts (módulo `app`)
+```kotlin
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    kotlin("kapt")
+    id("dagger.hilt.android.plugin")
+}
+
+android {
+    namespace = "com.kdf.studio"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.kdf.studio"
+        minSdk = 29
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables { useSupportLibrary = true }
+        ndk { abiFilters.addAll(setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")) }
+    }
+
+    signingConfigs {
+        release {
+            // TODO: reemplazar con la ruta y credenciales reales del keystore
+            storeFile = file("../keystore.jks")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = signingConfigs.release
+        }
+        debug { }
+    }
+
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { compose = true; viewBinding = true }
+    composeOptions { kotlinCompilerExtensionVersion = "1.6.0" }
+    packagingOptions { resources { excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*") } }
+}
+
+dependencies {
+    // Core y Compose
+    implementation("androidx.core:core-ktx:1.13.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
+    implementation("androidx.activity:activity-compose:1.9.0")
+    implementation("androidx.compose.ui:ui:1.6.0")
+    implementation("androidx.compose.ui:ui-graphics:1.6.0")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.6.0")
+    implementation("androidx.compose.material3:material3:1.2.0")
+
+    // Dagger Hilt
+    implementation("com.google.dagger:hilt-android:2.51")
+    kapt("com.google.dagger:hilt-compiler:2.51")
+
+    // Room + SQLCipher
+    implementation("androidx.room:room-runtime:2.6.1")
+    implementation("androidx.room:room-ktx:2.6.1")
+    kapt("androidx.room:room-compiler:2.6.1")
+    implementation("net.zetetic:android-database-sqlcipher:4.5.4")
+
+    // Ktor
+    implementation("io.ktor:ktor-client-core:2.3.9")
+    implementation("io.ktor:ktor-client-cio:2.3.9")
+    implementation("io.ktor:ktor-client-websockets:2.3.9")
+
+    // MediaPipe GenAI (IA local)
+    implementation("com.google.mediapipe:tasks-genai:0.10.11")
+}
+```
+
+## 5. Generar el Gradle Wrapper
+```bash
+cd KDF/KDFStudio
+gradle wrapper --gradle-version 8.5 --distribution-type all
+```
+Esto creará `gradlew`, `gradlew.bat` y el directorio `gradle/wrapper/`.
+
+## 6. Compilación y pruebas
+```bash
+./gradlew clean assembleDebug   # compila la app en modo debug
+./gradlew test                 # ejecuta pruebas unitarias (si existen)
+```
+- Hilt está habilitado con `@HiltAndroidApp` en `KdfApplication.kt`.
+- Room necesita una base de datos, ya definida en `KdfDatabase.kt`.
+- MediaPipe GenAI permite generación de imágenes/video sin depender de la nube.
+
+## 7. Notas rápidas
+- No se especificaron versiones en el bloque `plugins`; se resuelven desde el `buildscript` raíz (evita conflictos). 
+- Todos los repositorios (`google()`, `mavenCentral()`) están declarados tanto en `pluginManagement` como en `allprojects`.
+- El proyecto está configurado para Java 17 y Kotlin 2.0.20.
+
+---
+**Ruta del archivo**: `KDF/KDFStudio/KDFINSTRUCCION.txt`
+```
+/data/data/com.termux/files/home/KDF/KDFStudio/KDFINSTRUCCION.txt
+```

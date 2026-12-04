@@ -1,0 +1,28 @@
+# KDF-LuX / KDF-Tools Configuration: config/device_modules.yaml
+schema_version: "2.0"
+modules:
+  smartphones:
+    enabled: true
+    protocols: ["adb", "fastboot", "fastbootd", "edl"]
+    default_script: "scripts/flash_aosp_gsi.sh"
+    recovery_script: "scripts/unbrick_recovery.sh"
+  tablets:
+    enabled: true
+    protocols: ["adb", "fastboot"]
+    default_script: "scripts/flash_aosp_gsi.sh"
+  laptops:
+    enabled: true
+    protocols: ["adb_tcp", "fastboot"]
+    default_script: "scripts/wsa_adb_bridge.sh"
+  smart_tv:
+    enabled: true
+    protocols: ["adb_lan", "adb_usb"]
+    default_script: "scripts/tv_debloat_optimize.sh"
+  wearables:
+    enabled: true
+    protocols: ["adb_wireless", "pogo_usb"]
+    default_script: "scripts/wear_wireless_pair.sh"
+  automotriz:
+    enabled: true
+    protocols: ["adb_otg", "fastboot", "can_diag"]
+    default_script: "scripts/aaos_cockpit_diag.sh"

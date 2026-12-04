@@ -1,0 +1,1 @@
+/data/data/com.termux/files/home/Enpresa-O/04_Ordenador_y_Sistema/KDF-LuX/scripts/nh_root_tool.sh

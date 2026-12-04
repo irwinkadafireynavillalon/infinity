@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 3D Outer Cyan Glow & Depth -->
+    <item
+        android:top="3dp"
+        android:left="1dp"
+        android:right="1dp">
+        <shape android:shape="rectangle">
+            <corners
+                android:topLeftRadius="18dp"
+                android:topRightRadius="18dp"
+                android:bottomLeftRadius="4dp"
+                android:bottomRightRadius="18dp" />
+            <solid android:color="#FF051821" />
+            <stroke
+                android:width="1.5dp"
+                android:color="#6600E5FF" />
+        </shape>
+    </item>
+    <!-- Metallic Dark Core Surface -->
+    <item android:bottom="3dp">
+        <shape android:shape="rectangle">
+            <corners
+                android:topLeftRadius="18dp"
+                android:topRightRadius="18dp"
+                android:bottomLeftRadius="4dp"
+                android:bottomRightRadius="18dp" />
+            <gradient
+                android:angle="135"
+                android:startColor="#FF101322"
+                android:centerColor="#FF161B30"
+                android:endColor="#FF1D2540"
+                android:type="linear" />
+            <stroke
+                android:width="1.5dp"
+                android:color="#FF00E5FF" />
+        </shape>
+    </item>
+</layer-list>

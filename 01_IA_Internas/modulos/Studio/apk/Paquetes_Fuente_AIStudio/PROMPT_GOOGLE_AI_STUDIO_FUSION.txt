@@ -1,0 +1,79 @@
+================================================================================
+⚡ PROMPT MAESTRO PARA GOOGLE AI STUDIO (BUILD ANDROID APP - 100% APK) ⚡
+Nombre Oficial: Super LuX AO (Arquitecto Orquestado)
+Fusión Maestra de Dos Fases:
+- Fase 1: KDF-Tools (Hardware USB Lab) + KDF-Studio (Workspace, Código, Compilador)
+- Fase 2: Super LuX AO Server (:8888/:4250) + KDF-Nexus + KDF-MediaStudio como
+          Pantalla Principal y Chatbot Orquestador / Agente en Segundo Plano.
+================================================================================
+
+Construye una aplicación 100% nativa de Android en Kotlin con Jetpack Compose y Material 3 llamada "Super LuX AO" (subtítulo: "Arquitecto Orquestado"), con estética visual de lujo "4K 3D Cyberpunk Gold, Mewtwo Purple & Electric Cyan" (fondo oscuro profundo #0A0A12, tarjetas metálicas 3D con bordes iluminados en degradado Dorado #FFD700, Cian Eléctrico #00E5FF, Púrpura Neón #8A2BE2 y Verde Esmeralda #00FF9D, botones ovalados 3D con relieve y sombras luminosas, retroalimentación háptica al tocar).
+
+ARQUITECTURA DE FUSIÓN EN UNA SOLA APLICACIÓN:
+1. A la aplicación de KDF-Tools le agregamos la aplicación de KDF-Studio (Workspace de proyectos, editor de código en vivo con guardado, compilador APK nativo en vivo y suite CLI de ingeniería).
+2. Sobre esa base integrada, agregamos el Servidor Super LuX AO (:8888 y :4250) fusionado con KDF-Nexus y KDF-MediaStudio como PANTALLA PRINCIPAL y CHATBOT ORQUESTADOR de la aplicación.
+3. El Chatbot funciona como ORQUESTADOR ASISTENTE, AGENTE Y EXPERTO PARA TODO EN SEGUNDO PLANO:
+   - Administra y configura todo el ecosistema.
+   - Utiliza Termux en segundo plano si el usuario se lo indica (inicia servidores, activa agy / Antigravity CLI, ejecuta comandos bash, instala y audita paquetes faltantes).
+   - Maneja TODA la aplicación si el usuario se lo indica (puede cambiar a la pantalla de herramientas USB, abrir el editor de código del archivo solicitado, ejecutar diagnósticos USB o reparaciones FRP/IMEI directamente por órdenes de voz o texto).
+   - Configura y tiene acceso total al Servidor (:8888), al Orquestador en el puerto :4250 (modelos GGUF locales: qwen2.5-1.5b, gemma-2-2b, llama-3.2-1b, gemma-3-270m, flux-media-expert) y a las 5 Funciones maestras (Función 1: Diagnóstico USB, Función 2: Servicios IA, Función 3: Reparación USB y CLI, Función 4: Cuentas y Cloud/GitHub, Función 5: Arquitectura, Candados y Escudo DNS AdGuard 94.140.14.14).
+
+CABECERAS MAESTRAS DE AUTORIZACIÓN EN TODAS LAS PETICIONES HTTP:
+- Header "X-KDF-App": "super-lux-ao"
+- Header "X-KDF-Token": "KDF-MASTER-KADAFI-2026"
+
+SONDEO AUTOMÁTICO MULTI-ENLACE (/health):
+1) http://127.0.0.1:8888 (Loopback Local Termux)
+2) http://192.168.100.17:8888 (Wi-Fi Módem)
+3) http://10.88.0.1:8888 (WireGuard Mesh VPN)
+4) http://192.168.43.1:8888 (Hotspot Offline)
+5) URL personalizada configurable en SharedPreferences.
+
+DISTRIBUCIÓN EXACTA DE LA INTERFAZ:
+
+1. BARRA SUPERIOR 3D CON 3 MENÚS DESPLEGABLES:
+   A) LADO IZQUIERDO [☰ KDF-Studio ▾]:
+      - 📂 Abrir Workspace & Editor de Código a pantalla completa.
+      - 📦 Compilar APK Nativo en Vivo (aapt2 + javac + dx + apksigner).
+      - 🛠️ Suite Ingeniería CLI (Función 3).
+      - ⚡ Activar Antigravity CLI (agy) en segundo plano en Termux.
+      - 🚀 Levantar Servidor en Termux en segundo plano.
+      - ☁️ Función 4: Estado GitHub, SSH y Google Cloud.
+      - 👑 Vincular mis 5 Cuentas Google AI Studio (irwinkadafireynavillalon@gmail.com, oraliamunoz36@gmail.com, superluxmax@gmail.com, elreykadafi@gmail.com, secret901129@gmail.com).
+
+   B) CENTRO SUPERIOR [⚡ Super LuX AO · Servidor ▾]:
+      - 🧠 Cambiar Modelo IA Local en el puerto :4250.
+      - 📡 Selector de Nodo Multi-Enlace y configuración de IP/VPN.
+      - 🔒 Auditar Función 5 (Candados y Arquitectura).
+      - 🛡️ Verificar Escudo Interno AdGuard DNS (Anti-Anuncios 94.140.14.14 / 94.140.15.15).
+      - 🔊 Activar/Silenciar TTS por voz es-MX, 📤 Exportar chat y ✨ Nuevo Chat.
+
+   C) LADO DERECHO [🛠️ KDF-Tools ▾]:
+      - 🛠️ Abrir Pantalla Completa Laboratorio USB.
+      - 🔍 Función 1: Diagnóstico USB (lsusb, ADB, Fastboot).
+      - 🔓 Función 3: Bypass FRP Universal (Cuenta Google).
+      - 📡 Función 3: Reparación de Red / IMEI / NVRAM.
+      - 🛡️ Función 3: Desbloqueo PayJoy / MDM.
+      - 🍎 Función 3: Bypass iCloud / iOS.
+      - ⚡ Función 3: Qualcomm EDL 9008 Sahara Flasher.
+      - 🔓 Función 3: Desbloqueo de Bootloader & Unbrick.
+      - 🧹 Función 3: Modo Seguro y Limpieza de Memoria.
+      - 💳 Confirmar Pago de Folio USB o Licencia App.
+
+2. CINTA SELECTORA DE PESTAÑAS CYBERPUNK 3D:
+   - [💬 Chatbot AO] (Pestaña 0 - Pantalla Principal Activa por Defecto)
+   - [🛠️ Lab USB (Tools)] (Pestaña 1 - Laboratorio de Hardware y Diagnóstico USB)
+   - [📂 Studio & Código] (Pestaña 2 - Workspace de Proyectos y Editor de Código)
+   - [🐧 Servidor & Termux] (Pestaña 3 - Telemetría, DNS, Control de Daemons y Modelos)
+
+3. PANTALLA PRINCIPAL: CHATBOT SUPER LUX AO (NEXUS + MEDIASTUDIO + ORQUESTADOR)
+   - Burbujas 3D Cyberpunk (Púrpura neón con dorado para usuario; metálico oscuro con cian para bot).
+   - Chips de acción en cada mensaje: 🔊 Voz (TTS es-MX), 📋 Copiar, 📤 Compartir.
+   - Modo KDF-MediaStudio integrado en chips sobre el campo de texto:
+     * 💬 Chat / Auto, ✨ Imagen 8K, 🎬 Video MP4, 🔍 Mejorar 4K (EDSR_x4), 🎨 Restaurar, 👕 Cambiar Ropa, 🐧 Auto-Setup Termux.
+   - Selector universal 📎 para adjuntar hasta 10 fotos, videos MP4 o archivos en Base64.
+   - Renderizado directo de imágenes generadas/mejoradas y videos MP4 dentro de las burbujas con botón 3D 💾 Guardar en Galería.
+   - Conexión con Termux en segundo plano:
+     * El chatbot es un agente autónomo que despacha herramientas locales y vía HTTP JSON (/api/chat con function calling y /api/v1/termux/auto-setup).
+     * Si el usuario dice "abre el editor", "ve a herramientas", "haz diagnóstico usb", "bypass frp", "compila la app", "activa agy" o "levanta el servidor", el chatbot actúa como agente experto y realiza la acción inmediatamente.
+================================================================================

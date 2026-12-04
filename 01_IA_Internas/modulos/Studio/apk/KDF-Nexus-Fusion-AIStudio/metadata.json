@@ -1,0 +1,6 @@
+{
+  "name": "Super LuX AO",
+  "description": "Super LuX AO (Arquitecto Orquestado) — Súper-Aplicación 100% Android (Jetpack Compose 4K 3D Cyberpunk) que fusiona KDF-Studio (menú izquierdo), KDF-Tools (menú derecho), KDF-Nexus + KDF-MediaStudio (pantalla principal central con menú desplegable del Servidor :8888, Orquestador :4250 y las 5 Funciones) y conexión directa con Termux en segundo plano + auto-instalador inteligente.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

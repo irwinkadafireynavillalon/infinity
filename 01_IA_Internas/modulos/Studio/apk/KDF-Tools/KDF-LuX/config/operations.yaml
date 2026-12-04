@@ -1,0 +1,34 @@
+# KDF-LuX / KDF-Tools Configuration: config/operations.yaml
+security_audit_dir: "logs/"
+require_user_confirmation_for_wipe: true
+
+utility_modules:
+  - internal_id: mode_safe
+    script: "scripts/enter_safe_mode.sh"
+    sysprop: "persist.sys.safemode=1"
+    requires_root: false
+    os_permission: "adb"
+
+  - internal_id: app_blocker
+    script: "scripts/disable_blocker.sh"
+    actions: ["pm disable-user --user 0", "pm uninstall -k --user 0", "fastboot -w"]
+    requires_modal_package_input: true
+    os_permission: "adb + fastboot"
+
+  - internal_id: mem_cleaner
+    script: "scripts/clean_memory.sh"
+    targets: ["/data/cache", "/cache", "/data/local/tmp"]
+    optional_wipe: "fastboot -w"
+    os_permission: "adb + fastboot"
+
+  - internal_id: bootloader_unlock
+    script: "scripts/unlock_bootloader.sh"
+    commands: ["fastboot flashing unlock", "fastboot oem unlock", "fastboot flashing unlock_critical"]
+    os_permission: "fastboot"
+
+  - internal_id: edl_flasher
+    script: "scripts/edl_flasher.sh"
+    engine: "edl.py / QFIL Firehose"
+    partitions: ["bootloader.img", "radio.img"]
+    usb_vid_pid: "05C6:9008"
+    os_permission: "edl"

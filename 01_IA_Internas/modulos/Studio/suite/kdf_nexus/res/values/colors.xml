@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_black">#0A0A0F</color>
+    <color name="gold_kdf">#FFD700</color>
+    <color name="purple_kdf">#9B30FF</color>
+    <color name="cyan_kdf">#00E5FF</color>
+    <color name="bg_card">#141420</color>
+    <color name="bg_input">#1A1A2E</color>
+    <color name="text_white">#EEEEEE</color>
+    <color name="text_dim">#888899</color>
+    <color name="green_online">#00FF88</color>
+    <color name="red_offline">#FF4444</color>
+</resources>

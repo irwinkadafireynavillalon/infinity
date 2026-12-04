@@ -1,0 +1,12 @@
+{
+  "name": "kdf_vision_studio",
+  "category": "Google AI Studio / Multimodal Vision",
+  "platform": "Android CLI (Termux)",
+  "model_default": "gemini-2.5-flash",
+  "features": [
+    "base64 encoding",
+    "camera snapshot analysis",
+    "error log vision"
+  ],
+  "version": "1.0.0"
+}

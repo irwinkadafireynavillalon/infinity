@@ -1,0 +1,49 @@
+# ESTADO DEL PROYECTO - 01_IA_Internas (Infinity)
+Fecha de actualización: 2026-12-04
+
+## Cambios realizados
+- Instalado `python-pillow` (`13.0.0`) vía `pkg`; `ffmpeg` verificado (`OK`).
+- Reemplazado `Infinity_Chatbot` → `Infinity` en 8 archivos (`terminal.py`, `mapa.py`, `revisor.py`, `run_tests.py`, `test_all.py`, `configuracion_orquestador.py`, `instalar_definitivo.py`, `bashrc_infinity.sh`) con respaldos `.bak` sin sobrescribir.
+- `~/.bashrc`: respaldado en `~/.bashrc.bak` y cargado `bashrc_infinity.sh` en una línea.
+- `modulos/Terminal/bashrc_infinity.sh`: `off()` apaga también `4444` y `4445` de Infinity al salir.
+- `modulos/Servidor/ui/static/index.html`: ocultado el botón de Media (`4447`) con `display:none` (respaldo `index.html.bak`).
+
+## Resultado de la prueba en terminal nueva (`bash` -> `Infinity` -> `salir`)
+- `✅ server (4444)`
+- `✅ ui (4445)`
+- `✅ api (4446)`
+- `✅ memory (4448)`
+- `✅ taller (4442)`
+- `✅ studio (4443)`
+- `✅ media (4447)`
+- `❌ mcp (8080)`
+- `terminal.py` abrió correctamente y al salir ejecutó `off` (`apagado`), dejando todos los puertos `4442-4448` y `8080` en `OFFLINE`.
+
+## Punto 1: 8080 (`termux-mcp` con `TERMUX_MCP_AUTH=on`)
+- `termux-mcp` arranca en `http://127.0.0.1:8080` con `Authentication: enabled`.
+- `GET /health` sin token responde `HTTP/1.1 401 Unauthorized` (`{"error": "Unauthorized"}`).
+- Corregido `_inf_check_health()` en `bashrc_infinity.sh` para aceptar `200` o `401` en `mcp` (8080).
+
+## Punto 2: `POST /chat` en `4445` (`"Hola"` x2) ✅
+- Causa del timeout anterior: `_ensure_model_loaded()` bloqueaba antes de llamar a `4444`.
+- Solución en `modulos/Servidor/ui/app.py` (respaldo `app.py.bak`):
+  - Si `127.0.0.1:4444/health` responde `200`, se usa directamente sin recargar ni reiniciar el modelo.
+  - Si no responde, `_ensure_model_loaded()` tiene timeout de `15s` con error claro `503`.
+  - Saludos/mensajes cortos omiten RAG; RAG tiene timeout de `3s`; historial limitado a últimos 6 turnos.
+- Prueba `"Hola"` x2: ambas respondieron `200 OK` (~15s cada una, ~33s en total incluyendo `sleep 2`).
+
+## Streaming en `/chat` e interfaz `4445` ✅
+- `modulos/Servidor/ui/app.py`: añadido `StreamingResponse` cuando `stream: true` en `POST /chat`.
+- `modulos/Servidor/ui/static/script.js` (respaldo `script.js.bak`): `fetch('/chat')` envía `stream: true` y va mostrando los tokens en tiempo real.
+- Tiempo hasta el primer chunk en `POST /chat`: **8.18s**.
+
+## Pruebas 4448 (Memoria) y 4447 (Media)
+- `4448` (`/add`, `/search`): ✅ guardada `nota_prueba_01`, recuperada buscando `"cajon"`, y borrada solo `nota_prueba_01` de `docs`.
+- `4447` (`modulos/Media/server.py`): ✅ todos los endpoints (`/generate-image`, `/edit-image`, `/analyze-image`, `/generate-video`, `/edit-video`) son 100% locales (Pillow + ffmpeg + llama 4444 opcional) sin claves externas.
+
+## Módulo MCP (4451) ✅
+- Creado `modulos/MCP/server.py` (cliente MCP hacia `127.0.0.1:8080/mcp` con token local sin exponerlo al navegador).
+- Unifica herramientas de `termux` (`8080`) + skills/tools de `Infinity` sin duplicados en `GET /api/catalog` y pantalla `GET /` (nombre, origen, activa/inactiva).
+
+## Integración `4451` en `Infinity()` y `off()` ✅
+- `modulos/Servidor/mcp/mcp_controller.sh` y `modulos/Terminal/bashrc_infinity.sh`: agregado `mcp_catalog` (`4451`) para arrancar y apagar automáticamente con `Infinity` / `off`.

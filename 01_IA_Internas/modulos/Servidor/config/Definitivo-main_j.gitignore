@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.log
+*.pid
+modelos/*.gguf
+.env
+.env.*
+!.env.example
+*.key
+*.pem

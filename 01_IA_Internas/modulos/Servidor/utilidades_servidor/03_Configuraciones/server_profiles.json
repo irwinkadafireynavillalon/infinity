@@ -1,0 +1,23 @@
+{
+  "profile_name": "KDF-LX-AO Servidor - Android Termux",
+  "version": "2.0.0",
+  "engine": {
+    "llm": "llama",
+    "runtime": "python"
+  },
+  "ports": {
+    "taller": 4442,
+    "studio": 4443,
+    "llama_server": 4444,
+    "ui": 4445,
+    "api": 4446,
+    "media": 4447,
+    "memory": 4448,
+    "mcp": 8080
+  },
+  "models": {
+    "models_dir": "../../models/Modelos_GGUF",
+    "embedding_model": "multilingual-e5-small-q8_0.gguf",
+    "primary_llm": "Llama-3.2-1B-Instruct-Q4_K_M.gguf"
+  }
+}

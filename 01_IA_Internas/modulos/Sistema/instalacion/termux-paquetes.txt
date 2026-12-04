@@ -1,0 +1,8 @@
+cloudflared
+gh
+git
+llama-cpp
+python
+termux-api
+tmux
+shellcheck

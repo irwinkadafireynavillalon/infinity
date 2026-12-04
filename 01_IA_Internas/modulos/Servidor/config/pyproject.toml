@@ -1,0 +1,5 @@
+[tool.vercel]
+entrypoint = "frontend/app.py:app"
+
+[tool.vercel.build]
+install_command = "pip install -r requirements.txt"

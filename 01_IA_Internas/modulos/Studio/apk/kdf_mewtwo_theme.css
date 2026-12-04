@@ -1,0 +1,113 @@
+/* ==============================================================================
+   KDF ECOSYSTEM · PALETA Y TEMA OFICIAL LAUNCHER KDF (MEWTWO BIMETÁLICO)
+   Aplicable a la interfaz principal de las 10 aplicaciones oficiales:
+   - Fondo: Negro Obsidiana
+   - Acentos: Dorado Imperial & Oro Brillante
+   - Secundario: Plata Líquida & Acero
+   - Energía: Morado Mewtwo & Aura Psíquica
+   ============================================================================== */
+
+:root {
+  /* FONDOS */
+  --kdf-bg-obsidian: #050608;
+  --kdf-surface: rgba(14, 16, 26, 0.94);
+  --kdf-surface-card: rgba(22, 25, 40, 0.88);
+
+  /* ORO / DORADO IMPERIAL */
+  --kdf-gold-primary: #d4af37;
+  --kdf-gold-bright: #ffd700;
+  --kdf-gold-glow: rgba(212, 175, 55, 0.45);
+  --kdf-gold-dark: #8a6d1d;
+
+  /* PLATA LÍQUIDA / ACERO */
+  --kdf-silver-bright: #f0f2fa;
+  --kdf-silver-mid: #a0a6b8;
+  --kdf-silver-glow: rgba(240, 242, 250, 0.35);
+
+  /* MORADO MEWTWO */
+  --kdf-mewtwo-purple: #9b4dff;
+  --kdf-mewtwo-aura: #c77dff;
+  --kdf-mewtwo-deep: #3c096c;
+  --kdf-mewtwo-glow: rgba(155, 77, 255, 0.55);
+
+  /* TIPOGRAFÍA */
+  --kdf-text-white: #ffffff;
+  --kdf-text-silver: #c8cddc;
+  --kdf-text-muted: #7d849a;
+}
+
+body.kdf-app-theme {
+  background-color: var(--kdf-bg-obsidian);
+  color: var(--kdf-text-white);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+.kdf-header-main {
+  background: rgba(10, 12, 20, 0.98);
+  border-bottom: 2px solid;
+  border-image: linear-gradient(90deg, var(--kdf-gold-primary) 0%, var(--kdf-mewtwo-purple) 50%, var(--kdf-silver-bright) 100%) 1;
+  padding: 16px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.85);
+}
+
+.kdf-title-gradient {
+  background: linear-gradient(135deg, var(--kdf-gold-bright) 0%, var(--kdf-mewtwo-aura) 50%, var(--kdf-silver-bright) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.kdf-card-bimetallic {
+  background: var(--kdf-surface);
+  border: 1px solid var(--kdf-mewtwo-purple);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 0 25px rgba(155, 77, 255, 0.15), 0 8px 32px rgba(0,0,0,0.7);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.kdf-card-bimetallic:hover {
+  border-color: var(--kdf-gold-bright);
+  box-shadow: 0 0 30px var(--kdf-mewtwo-glow), 0 0 15px var(--kdf-gold-glow);
+  transform: translateY(-2px);
+}
+
+.kdf-btn-gold {
+  background: linear-gradient(135deg, var(--kdf-gold-bright), var(--kdf-gold-primary));
+  color: #000000;
+  font-weight: 700;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 22px;
+  cursor: pointer;
+  box-shadow: 0 0 16px var(--kdf-gold-glow);
+  transition: all 0.25s ease;
+}
+
+.kdf-btn-gold:hover {
+  box-shadow: 0 0 24px var(--kdf-gold-bright);
+  transform: scale(1.02);
+}
+
+.kdf-btn-purple {
+  background: linear-gradient(135deg, var(--kdf-mewtwo-purple), var(--kdf-mewtwo-deep));
+  color: #ffffff;
+  font-weight: 700;
+  border: 1px solid var(--kdf-mewtwo-aura);
+  border-radius: 10px;
+  padding: 12px 22px;
+  cursor: pointer;
+  box-shadow: 0 0 16px var(--kdf-mewtwo-glow);
+  transition: all 0.25s ease;
+}
+
+.kdf-btn-purple:hover {
+  box-shadow: 0 0 24px var(--kdf-mewtwo-purple);
+  transform: scale(1.02);
+}

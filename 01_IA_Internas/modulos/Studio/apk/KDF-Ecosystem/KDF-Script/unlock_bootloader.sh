@@ -1,0 +1,1 @@
+/data/data/com.termux/files/home/Enpresa-O/03_Proyectos_y_Codigo_Apps/KDF-Ecosystem/KDF-Script/bootloader_unlock.sh

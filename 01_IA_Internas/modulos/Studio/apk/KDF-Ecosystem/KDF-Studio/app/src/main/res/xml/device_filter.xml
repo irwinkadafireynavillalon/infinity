@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Filtro de Dispositivos USB Hardware para KDF Studio / Tools -->
+    <!-- Qualcomm 9008 EDL Mode -->
+    <usb-device vendor-id="1478" /> <!-- 0x05c6 Qualcomm -->
+    <usb-device vendor-id="1478" product-id="36872" /> <!-- 0x9008 QDLoader -->
+
+    <!-- MediaTek BROM / Preloader Mode -->
+    <usb-device vendor-id="3824" /> <!-- 0x0e8d MediaTek -->
+    <usb-device vendor-id="3824" product-id="3" />    <!-- 0x0003 MTK Preloader -->
+
+    <!-- Google / Fastboot / AOSP / Android Bootloader -->
+    <usb-device vendor-id="6353" /> <!-- 0x18d1 Google -->
+    <usb-device vendor-id="6353" product-id="53336" /> <!-- 0xd00d Fastboot -->
+
+    <!-- Samsung Odin / Download Mode -->
+    <usb-device vendor-id="1256" /> <!-- 0x04e8 Samsung -->
+
+    <!-- Xiaomi / POCO / Redmi -->
+    <usb-device vendor-id="10920" /> <!-- 0x2717 Xiaomi -->
+
+    <!-- Motorola Fastboot / Flash Mode -->
+    <usb-device vendor-id="8888" /> <!-- 0x22b8 Motorola -->
+</resources>

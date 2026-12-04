@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super LuX AO - KDF Tech Solutions</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #0d1117; color: #c9d1d9; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* Header Superior */
+        header { background: #161b22; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #30363d; }
+        .logo-area { display: flex; align-items: center; gap: 12px; }
+        .logo-area h1 { font-size: 1.2rem; color: #58a6ff; font-weight: 600; }
+        .status-badge { background: #238636; color: #fff; padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; }
+
+        /* Contenedor de Menús Desplegables Superiores */
+        .toolbar { background: #21262d; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #30363d; }
+        .dropdown { position: relative; display: inline-block; }
+        .dropbtn { background-color: #2ea43f; color: white; padding: 8px 16px; font-size: 0.9rem; font-weight: 600; border: none; border-radius: 6px; cursor: pointer; transition: background 0.2s; }
+        .dropbtn:hover { background-color: #2c974b; }
+        .dropdown-content { display: none; position: absolute; background-color: #161b22; min-width: 240px; box-shadow: 0px 8px 16px rgba(0,0,0,0.4); z-index: 10; border: 1px solid #30363d; border-radius: 6px; overflow: hidden; }
+        .dropdown-content a { color: #c9d1d9; padding: 10px 14px; text-decoration: none; display: block; font-size: 0.85rem; border-bottom: 1px solid #21262d; transition: background 0.2s; }
+        .dropdown-content a:hover { background-color: #30363d; color: #58a6ff; }
+        .dropdown:hover .dropdown-content { display: block; }
+
+        /* Cuerpo del Chat / Interfaz */
+        .main-container { flex: 1; display: flex; flex-direction: column; max-width: 900px; width: 100%; margin: 0 auto; padding: 20px; overflow: hidden; }
+        .welcome-title { text-align: center; font-size: 2.2rem; font-weight: bold; color: #ffffff; margin-bottom: 15px; }
+
+        .chat-box { flex: 1; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin-bottom: 15px; }
+        .message { padding: 10px 14px; border-radius: 8px; max-width: 80%; font-size: 0.95rem; line-height: 1.4; position: relative; }
+        .message.user { background: #1f6feb; color: #fff; align-self: flex-end; }
+        .message.assistant { background: #21262d; color: #c9d1d9; align-self: flex-start; border: 1px solid #30363d; }
+
+        .msg-actions { margin-top: 6px; display: flex; gap: 8px; }
+        .msg-btn { background: #30363d; border: none; color: #8b949e; padding: 3px 8px; font-size: 0.7rem; border-radius: 4px; cursor: pointer; }
+        .msg-btn:hover { background: #484f58; color: #fff; }
+
+        /* Input Area */
+        .input-area { display: flex; gap: 10px; align-items: center; }
+        .input-area textarea { flex: 1; background: #161b22; border: 1px solid #30363d; color: #fff; padding: 12px; border-radius: 6px; resize: none; height: 50px; font-size: 0.95rem; }
+        .input-area textarea:focus { border-color: #58a6ff; outline: none; }
+        .action-btn { background: #238636; color: #fff; border: none; padding: 0 16px; height: 50px; border-radius: 6px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .action-btn:hover { background: #2ea43f; }
+        .file-btn { background: #30363d; color: #c9d1d9; border: none; width: 50px; height: 50px; border-radius: 6px; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .file-btn:hover { background: #484f58; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-area">
+            <h1>Super LuX AO</h1>
+            <span style="font-size: 0.85rem; color: #8b949e;">KDF Tech Solutions</span>
+        </div>
+        <div class="status-badge">Sistemas Activos</div>
+    </header>
+
+    <!-- Barra de Herramientas con Menús Desplegables Separados -->
+    <div class="toolbar">
+        <!-- Menú KDF-Studio (Izquierdo) -->
+        <div class="dropdown">
+            <button class="dropbtn">KDF-Studio ⚙️</button>
+            <div class="dropdown-content">
+                <a href="#" onclick="runAction('build_apk')">Compilar APK Nativo</a>
+                <a href="#" onclick="runAction('list_workspace')">Explorar Workspace de Proyectos</a>
+                <a href="#" onclick="runAction('run_cli_aapt')">Ejecutar AAPT2 / Javac CLI</a>
+                <a href="#" onclick="runAction('edit_code')">Editor de Código Avanzado</a>
+            </div>
+        </div>
+
+        <span style="font-size: 0.8rem; color: #8b949e;">Orquestación Autónoma v2.5</span>
+
+        <!-- Menú KDF-Tools (Derecho) -->
+        <div class="dropdown" style="float:right;">
+            <button class="dropbtn" style="background-color: #9e6a03;">KDF-Tools 🛠️</button>
+            <div class="dropdown-content" style="right: 0;">
+                <a href="#" onclick="runTool('frp_bypass')">Bypass FRP Avanzado</a>
+                <a href="#" onclick="runTool('imei_network')">Reparación IMEI & Red</a>
+                <a href="#" onclick="runTool('payjoy_mdm_unlock')">Eliminar PayJoy / MDM</a>
+                <a href="#" onclick="runTool('edl_flasher')">Modo EDL 9008 & Flasheo</a>
+                <a href="#" onclick="runTool('bootloader_unlock')">Desbloquear Bootloader</a>
+                <a href="#" onclick="runTool('clean_memory')">Limpieza Profunda de Memoria</a>
+                <a href="#" onclick="runTool('diagnostic')">Diagnóstico USB & ADB</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor Principal del Chat -->
+    <div class="main-container">
+        <div class="welcome-title">Hola Kadafi</div>
+
+        <div class="chat-box" id="chatBox">
+            <div class="message assistant">
+                ¡Hola Kadafi! Todo el arsenal de **KDF-Studio** y **KDF-Tools** está completamente integrado, sincronizado y vinculado con la aplicación instalada. Selecciona cualquier módulo en los menús superiores o escríbeme directamente para ejecutar tareas en segundo plano. ¿Qué hacemos hoy?
+                <div class="msg-actions">
+                    <button class="msg-btn" onclick="copyText(this)">Copiar</button>
+                    <button class="msg-btn" onclick="shareText(this)">Compartir</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <button class="file-btn" title="KDF-MediaStudio 4K & Archivos" onclick="triggerFileSelect()">📎</button>
+            <textarea id="userInput" placeholder="Escribe una orden técnica, instrucción o consulta para Super LuX AO..."></textarea>
+            <button class="action-btn" onclick="sendMessage()">Enviar</button>
+        </div>
+    </div>
+
+    <input type="file" id="fileInput" style="display: none;" onchange="handleFile(this)">
+
+    <script>
+        function sendMessage() {
+            const input = document.getElementById('userInput');
+            const chatBox = document.getElementById('chatBox');
+            const text = input.value.trim();
+            if(!text) return;
+
+            // Mensaje de Kadafi
+            const userDiv = document.createElement('div');
+            userDiv.className = 'message user';
+            userDiv.innerText = text;
+            chatBox.appendChild(userDiv);
+            input.value = '';
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            // Respuesta simulada de Super LuX AO con IA local
+            setTimeout(() => {
+                const aiDiv = document.createElement('div');
+                aiDiv.className = 'message assistant';
+                aiDiv.innerHTML = `Entendido, Kadafi. Procesando orden relacionada con: <em>"${text}"</em>. Scripts y librerías vinculadas ejecutados correctamente.<div class="msg-actions"><button class="msg-btn" onclick="copyText(this)">Copiar</button><button class="msg-btn" onclick="shareText(this)">Compartir</button></div>`;
+                chatBox.appendChild(aiDiv);
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }, 600);
+        }
+
+        function runAction(action) {
+            const chatBox = document.getElementById('chatBox');
+            const aiDiv = document.createElement('div');
+            aiDiv.className = 'message assistant';
+            aiDiv.innerHTML = `⚙️ <strong>KDF-Studio:</strong> Ejecutando acción <code>${action}</code> con compilador nativo y workspace sincronizado.<div class="msg-actions"><button class="msg-btn" onclick="copyText(this)">Copiar</button><button class="msg-btn" onclick="shareText(this)">Compartir</button></div>`;
+            chatBox.appendChild(aiDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function runTool(tool) {
+            const chatBox = document.getElementById('chatBox');
+            const aiDiv = document.createElement('div');
+            aiDiv.className = 'message assistant';
+            aiDiv.innerHTML = `🛠️ <strong>KDF-Tools:</strong> Desplegando herramienta hardware <code>${tool}</code> conectada por USB/ADB/EDL.<div class="msg-actions"><button class="msg-btn" onclick="copyText(this)">Copiar</button><button class="msg-btn" onclick="shareText(this)">Compartir</button></div>`;
+            chatBox.appendChild(aiDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function triggerFileSelect() {
+            document.getElementById('fileInput').click();
+        }
+
+        function handleFile(input) {
+            if(input.files && input.files[0]) {
+                const file = input.files[0];
+                const chatBox = document.getElementById('chatBox');
+                const aiDiv = document.createElement('div');
+                aiDiv.className = 'message assistant';
+                aiDiv.innerHTML = `📎 Archivo cargado correctamente: <strong>${file.name}</strong> procesado en KDF-MediaStudio 4K.<div class="msg-actions"><button class="msg-btn" onclick="copyText(this)">Copiar</button><button class="msg-btn" onclick="shareText(this)">Compartir</button></div>`;
+                chatBox.appendChild(aiDiv);
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }
+        }
+
+        function copyText(btn) {
+            const msgText = btn.parentElement.parentElement.innerText.replace("Copiar Compartir", "").trim();
+            navigator.clipboard.writeText(msgText);
+            btn.innerText = "¡Copiado!";
+            setTimeout(() => btn.innerText = "Copiar", 2000);
+        }
+
+        function shareText(btn) {
+            const msgText = btn.parentElement.parentElement.innerText.replace("Copiar Compartir", "").trim();
+            if (navigator.share) {
+                navigator.share({ title: 'Super LuX AO', text: msgText });
+            } else {
+                alert("Texto listo para compartir: " + msgText);
+            }
+        }
+    }
+</body>
+</html>

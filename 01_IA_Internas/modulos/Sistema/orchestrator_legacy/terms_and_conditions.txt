@@ -1,0 +1,29 @@
+# Términos y Condiciones del Orquestador Maestro
+
+## 1️⃣ Arranque silencioso del servidor IA (llama-server)
+- Se inicia el servidor en caché en el puerto **8888** sin salida a consola.
+- Se asegura que el proceso corre en background y su PID se guarda en `${HOME}/Enpresa-O/.pids`.
+
+## 2️⃣ Declaración de Cero‑Telemetría
+- KDF STUDIO **no envía** datos de uso, prompts ni código fuente a terceros.
+- Todo el procesamiento se mantiene offline en el dispositivo. No se abre conexión externa salvo a los puertos configurados (8888, 4250).
+
+## 3️⃣ Suite de Ciberseguridad y Privacidad
+- **Firewall**: se bloquean todas las conexiones entrantes excepto 8888 y 4250.
+- **VPN de túnel cerrado**: se lanza automáticamente al iniciar el orquestador.
+- **Escudo antifugas** y **camuflaje visual** habilitados.
+
+## 4️⃣ Motor de Compilación (App Builder)
+- Herramienta para generar APKs a partir de código fuente.
+- Usa `./build_kdf_studio_apk.sh` (ver script en `KDF-STUDIO/02_Aplicaciones`).
+
+## 5️⃣ Diseño / Edición de Imagen o Video (2 modelos)
+- Modelos: `stable-diffusion-xl` y `anim-diffusion` (ubicados en `Modelos_GGUF`).
+- Scripts `run_image_gen.sh` y `run_video_gen.sh` en la raíz del proyecto.
+
+## 6️⃣ Productividad y Contenido
+- Scripts de generación de contenido (`gen_markdown.sh`, `gen_blog.sh`).
+- Plantillas de productividad en `KDF-STUDIO/04_Memoria_y_Boveda/reportes`.
+
+---
+**Nota:** Estos términos forman parte de la configuración del orquestador. Revísalos y confirma su aplicación.

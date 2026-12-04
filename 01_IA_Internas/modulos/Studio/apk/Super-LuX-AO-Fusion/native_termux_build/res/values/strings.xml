@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Super LuX AO</string>
+    <string name="toast_tts_auto_on">Voz automática activada (es-MX)</string>
+    <string name="toast_tts_auto_off">Voz automática silenciada</string>
+    <string name="toast_copied">Texto copiado al portapapeles</string>
+    <string name="toast_chat_cleared">Conversación reiniciada</string>
+</resources>

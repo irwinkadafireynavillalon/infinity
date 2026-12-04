@@ -1,0 +1,23 @@
+[
+  {
+    "id": "index_docs_rag",
+    "name": "Indexar documentación Infinity en RAG y Base Vectorial",
+    "description": "Lee README, guías y archivos clave de Infinity y los guarda con embeddings locales.",
+    "last_run": "2026-11-28 18:48:55",
+    "last_status": "ok"
+  },
+  {
+    "id": "check_mcp_health",
+    "name": "Auditoría MCP de todos los servicios",
+    "description": "Verifica puertos 4442-4448 y registra el estado en Observabilidad.",
+    "last_run": "2026-11-28 18:48:56",
+    "last_status": "ok"
+  },
+  {
+    "id": "cleanup_outputs",
+    "name": "Limpiar archivos temporales de Media (>24h)",
+    "description": "Elimina imágenes o vistas previas antiguas en Infinity/outputs.",
+    "last_run": null,
+    "last_status": "pendiente"
+  }
+]

@@ -1,0 +1,29 @@
+{
+  "model_name": "KDF-SuperExpert-Vision-Media-v7.0-Local",
+  "version": "7.0.0",
+  "installed_at": "2026-11-05T05:32:50.184851",
+  "capabilities": [
+    "text_to_image_hd",
+    "text_to_video_mp4",
+    "multi_media_1_to_10_fusion",
+    "old_photo_restoration",
+    "4k_upscale",
+    "face_eye_skin_hd",
+    "deblur_optical",
+    "denoise_neural",
+    "bw_colorization",
+    "hdr_lighting",
+    "object_bg_removal",
+    "clothing_swap_face_lock",
+    "video_extension_and_stabilization"
+  ],
+  "llm_orchestrator_port": 4250,
+  "gguf_models_linked": [
+    "gemma-2-2b",
+    "qwen2.5-1.5b",
+    "llama-3.2-1b",
+    "gemma-3-270m"
+  ],
+  "weights_file": "/data/data/com.termux/files/home/KDF-LX-AO/01_IA_Internas/Modelos_MediaStudio/kdf_super_expert_kernels_v7.npz",
+  "status": "READY_ACTIVE"
+}

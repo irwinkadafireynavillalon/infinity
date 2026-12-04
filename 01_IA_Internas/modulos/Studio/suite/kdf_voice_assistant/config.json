@@ -1,0 +1,12 @@
+{
+  "name": "kdf_voice_assistant",
+  "category": "Google AI Studio / Voice",
+  "platform": "Android CLI (Termux)",
+  "model_default": "gemini-2.5-flash",
+  "features": [
+    "termux-tts-speak",
+    "termux-battery-status",
+    "REST direct API"
+  ],
+  "version": "1.0.0"
+}

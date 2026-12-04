@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+import json, os, re, subprocess, sys, urllib.request
+try:
+    import readline
+except ImportError:
+    pass
+
+MODULOS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+IA_DIR = os.path.dirname(MODULOS_DIR)
+KDF_ROOT = os.path.dirname(IA_DIR)
+sys.path.insert(0, IA_DIR)
+from modulos.Infinity.libs import nube
+
+ENPRESA = KDF_ROOT
+MAX_MB = 25
+PUERTOS = {"taller": 4442, "studio": 4443, "server": 4444, "ui": 4445, "api": 4446, "media": 4447, "memory": 4448, "mcp": 8080}
+ORO, PLATA, MORADO, NEG, FIN = "\033[38;5;178m", "\033[38;5;252m", "\033[38;5;97m", "\033[1m", "\033[0m"
+PATRON = re.compile(r"ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|sb_secret_[A-Za-z0-9_-]{10,}|AQ\.[A-Za-z0-9_-]{30,}|xai-[A-Za-z0-9]{20,}|grok_[A-Za-z0-9]{10,}")
+LOGO = r"""   .-~~~-.   .-~~~-.
+  /       \ /       \
+ |         X         |
+  \       / \       /
+   `-...-'   `-...-'"""
+
+def modo():
+    try:
+        m = re.search(r"^mode:\s*(\w+)", open(os.path.join(MODULOS_DIR, "Servidor", "config", "config.yaml")).read(), re.M)
+        return m.group(1) if m else "offline"
+    except OSError:
+        return "offline"
+
+def salud(puerto):
+    try:
+        urllib.request.urlopen(f"http://127.0.0.1:{puerto}/health", timeout=1)
+        return True
+    except Exception:
+        return False
+
+def estado():
+    return " ".join(f"{n}:{p}{'●' if salud(p) else '○'}" for n, p in PUERTOS.items())
+
+def nube_activa():
+    try:
+        nube.consultar("infinity_config", "select=clave", 1)
+        return True
+    except Exception:
+        return False
+
+def banner():
+    print()
+    for l in LOGO.splitlines():
+        print(f"{ORO}{l}{FIN}")
+    print(f"{NEG}{PLATA}  K D F - L U X   C L I{FIN}")
+    print(f"{MORADO}  Infinity AO · Arquitecto Orquestador{FIN}")
+    print(f"{MORADO}  {'─' * 40}{FIN}")
+    print(f"{PLATA}  modo {ORO}{modo()}{PLATA} · nube {'●' if nube_activa() else '○'}{FIN}")
+    print(f"{PLATA}  {estado()}{FIN}")
+    print(f"{MORADO}  /ayuda para ver los comandos{FIN}")
+
+def ejecutar(cmd, t=180):
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=t)
+    print((r.stdout + r.stderr).strip() or "listo")
+
+def guardar():
+    if not os.path.isdir(os.path.join(ENPRESA, ".git")):
+        print("falta iniciar el repositorio KDF-LX-AO en", ENPRESA)
+        return
+    git = ["env", "-u", "GITHUB_TOKEN", "git", "-C", ENPRESA]
+    r = subprocess.run(git + ["status", "--porcelain", "-z", "-uall"], capture_output=True, text=True)
+    excluir = []
+    for e in r.stdout.split("\0"):
+        if len(e) < 4 or e[:2].strip() == "D":
+            continue
+        f = e[3:]
+        ruta = os.path.join(ENPRESA, f)
+        try:
+            if not os.path.isfile(ruta):
+                continue
+            tam = os.path.getsize(ruta)
+            if tam > MAX_MB * 1024 * 1024:
+                excluir.append((f, "pesado"))
+            elif tam < 5 * 1024 * 1024 and PATRON.search(open(ruta, "rb").read().decode("utf-8", "ignore")):
+                excluir.append((f, "posible llave"))
+        except OSError:
+            pass
+    if excluir:
+        with open(os.path.join(ENPRESA, ".gitignore"), "a") as g:
+            for f, _ in excluir:
+                g.write("/" + f + "\n")
+        for f, m in excluir:
+            subprocess.run(git + ["rm", "-q", "--cached", "--ignore-unmatch", "--", f], capture_output=True)
+            print(f"  no subido ({m}): {f}")
+    subprocess.run(git + ["add", "-A"], capture_output=True)
+    c = subprocess.run(git + ["commit", "-qm", "KDF-LX-AO: guardado automático"], capture_output=True, text=True)
+    if "nothing to commit" in (c.stdout + c.stderr):
+        print("sin cambios que guardar")
+        return
+    try:
+        p = subprocess.run(git + ["push", "-q", "-u", "origin", "HEAD"], capture_output=True, text=True, timeout=300)
+        ok = p.returncode == 0
+        print("guardado en GitHub (KDF-LX-AO)" if ok else "push falló: " + p.stderr[-200:])
+    except subprocess.TimeoutExpired:
+        ok = False
+        print("push tardó demasiado; queda guardado local y se sube la próxima vez")
+    try:
+        nube.bitacora("terminal", "guardar", {"ok": ok})
+    except Exception:
+        pass
+
+def comando(linea):
+    p = linea.split()
+    c = p[0]
+    mcp = os.path.join(MODULOS_DIR, "Servidor", "mcp", "mcp_controller.sh")
+    if c == "/ayuda":
+        print("/estado  /modo offline|online  /skills  /herramientas  /mcp start|stop <servicio>")
+        print("/recordar [cubo:] <texto>  /buscar <palabra>  /cubos  /sincronizar  /nube  /radar  /guardar  /off  /salir")
+    elif c == "/estado":
+        print(estado())
+    elif c == "/modo" and len(p) == 2 and p[1] in ("offline", "online"):
+        ejecutar(["bash", os.path.join(MODULOS_DIR, "Servidor", "lanzadores", "mode_switch.sh"), p[1]])
+    elif c == "/skills":
+        d = os.path.join(MODULOS_DIR, "Infinity", "skills")
+        print("\n".join(sorted(os.listdir(d))) if os.path.isdir(d) else "sin skills")
+    elif c == "/herramientas":
+        for sub in ("Studio/tools", "Taller/tools", "Taller/herramientas"):
+            d = os.path.join(MODULOS_DIR, sub)
+            print(f"{sub}: " + (", ".join(sorted(os.listdir(d))) if os.path.isdir(d) else "-"))
+    elif c == "/mcp" and len(p) == 3 and p[1] in ("start", "stop") and p[2] in PUERTOS:
+        ejecutar(["bash", mcp, p[1], p[2]])
+    elif c == "/recordar" and len(p) > 1:
+        texto = linea.split(None, 1)[1]
+        m = re.match(r"^(\w+):\s*(.+)$", texto)
+        cubo, texto = (m.group(1), m.group(2)) if m else ("nota", texto)
+        try:
+            nube.recordar(texto, cubo)
+            print(f"guardado en el cubo '{cubo}'")
+        except Exception as e:
+            print("nube:", e)
+    elif c == "/buscar" and len(p) > 1:
+        try:
+            for f in nube.buscar_texto(p[1]) or []:
+                print(f"- [{f['tipo']}] {f['contenido'][:150]}")
+        except Exception as e:
+            print("nube:", e)
+    elif c == "/cubos":
+        try:
+            cuenta = {}
+            for f in nube.consultar("infinity_memoria", "select=tipo", 5000):
+                cuenta[f["tipo"]] = cuenta.get(f["tipo"], 0) + 1
+            print(", ".join(f"{k}: {v}" for k, v in sorted(cuenta.items())) or "sin memorias todavía")
+        except Exception as e:
+            print("nube:", e)
+    elif c == "/sincronizar":
+        try:
+            print("herramientas registradas:", nube.sincronizar(MODULOS_DIR))
+        except Exception as e:
+            print("nube:", e)
+    elif c == "/nube":
+        try:
+            print("memorias:", len(nube.consultar("infinity_memoria", "select=id", 5000)),
+                  " herramientas:", len(nube.consultar("infinity_herramientas", "select=nombre", 5000)))
+        except Exception as e:
+            print("nube:", e)
+    elif c == "/radar":
+        r = os.path.join(MODULOS_DIR, "Taller", "herramientas", "radar.py")
+        if os.path.exists(r):
+            subprocess.run(["python3", r] + p[1:])
+        else:
+            print("falta herramientas/radar.py")
+    elif c == "/guardar":
+        guardar()
+    elif c == "/off":
+        ejecutar(["bash", mcp, "stop", "all"])
+        return False
+    elif c == "/salir":
+        return False
+    else:
+        print("comando no válido: /ayuda")
+    return True
+
+def preguntar(hist):
+    cuerpo = json.dumps({"messages": hist, "max_tokens": 512}).encode()
+    r = urllib.request.Request("http://127.0.0.1:4444/v1/chat/completions", cuerpo, {"Content-Type": "application/json"})
+    return json.load(urllib.request.urlopen(r, timeout=300))["choices"][0]["message"]["content"]
+
+def main():
+    if "--guardar" in sys.argv:
+        guardar()
+        return
+    banner()
+    try:
+        nube.bitacora("terminal", "inicio", {"modo": modo()})
+    except Exception:
+        pass
+    hist = [{"role": "system", "content": "Eres KDF-LUX CLI (Infinity AO), asistente directo y breve. Responde en español."}]
+    while True:
+        try:
+            t = input(f"\n{ORO}∞ ›{FIN} ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if not t:
+            continue
+        if t.startswith("/"):
+            try:
+                if not comando(t):
+                    break
+            except Exception as e:
+                print("error:", e)
+            continue
+        hist.append({"role": "user", "content": t})
+        try:
+            a = preguntar(hist)
+        except Exception as e:
+            print("error:", e)
+            hist.pop()
+            continue
+        hist.append({"role": "assistant", "content": a})
+        print(f"{PLATA}{a}{FIN}")
+    try:
+        guardar()
+    except Exception as e:
+        print("guardar:", e)
+
+if __name__ == "__main__":
+    main()

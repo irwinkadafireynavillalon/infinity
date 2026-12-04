@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Infinity — Orquestador IA</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- Marked.js para renderizar Markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- highlight.js para código -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+</head>
+<body>
+    <div class="app-shell">
+        <!-- ══════════ SIDEBAR ══════════ -->
+        <aside id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <div class="brand">
+                    <span class="brand-icon">✦</span>
+                    <span class="brand-name">INFINITY</span>
+                </div>
+                <button id="new-chat-btn" class="btn-new-chat">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Nueva charla
+                </button>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="section-label">Historial</div>
+                <div id="history-list" class="history-list"></div>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="section-label">Módulos y Capacidades</div>
+                <button id="hub-toggle" class="nav-link-btn" style="display:none;">
+                    <span class="nav-icon">🧠</span> Centro IA (RAG/MCP/Obs)
+                </button>
+                <button class="nav-link-btn" onclick="window.open('http://localhost:4443','_blank')">
+                    <span class="nav-icon">📱</span> Studio
+                </button>
+                <button class="nav-link-btn" onclick="window.open('http://localhost:4442','_blank')">
+                    <span class="nav-icon">🔧</span> Taller
+                </button>
+                <button class="nav-link-btn" style="display:none;" onclick="window.open('http://localhost:4447','_blank')">
+                    <span class="nav-icon">🎨</span> Media
+                </button>
+            </div>
+
+            <div class="sidebar-footer" style="display:none;">
+                <button id="settings-toggle" class="nav-link-btn settings-btn" style="display:none;">
+                    <span class="nav-icon">⚙</span> Ajustes
+                </button>
+                <div id="mode-badge" class="mode-badge" style="display:none;">● Modo: Offline</div>
+            </div>
+        </aside>
+
+        <!-- ══════════ MAIN AREA ══════════ -->
+        <main class="main-area">
+            <!-- TOP BAR -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button id="menu-toggle" class="icon-btn" title="Menú">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+                        </svg>
+                    </button>
+                    <div class="topbar-brand">
+                        <span class="topbar-title">Infinity</span>
+                        <span class="topbar-sub">Orquestador IA Local</span>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <div id="status-dot" class="status-dot" title="Estado del servidor"></div>
+                </div>
+            </header>
+
+            <!-- SETTINGS DRAWER -->
+            <section id="settings-panel" class="drawer-panel hidden">
+                <div class="drawer-inner">
+                    <h3>⚙ Ajustes de Infinity</h3>
+                    <div class="settings-grid">
+                        <label>Modo:
+                            <select id="mode-select">
+                                <option value="offline">🔌 Offline (Local)</option>
+                                <option value="online">🌐 Online</option>
+                            </select>
+                        </label>
+                        <label>Temperatura:
+                            <input type="number" id="temp-input" min="0" max="2" step="0.1" value="0.7" />
+                        </label>
+                        <label>Max Tokens:
+                            <input type="number" id="tokens-input" min="64" max="4096" step="64" value="512" />
+                        </label>
+                    </div>
+                    <label class="full-width">System Prompt:
+                        <textarea id="system-prompt" rows="3" placeholder="Instrucciones del sistema..."></textarea>
+                    </label>
+                    <div class="drawer-actions">
+                        <button id="save-settings-btn" class="btn-gold">💾 Guardar</button>
+                        <button id="close-settings-btn" class="btn-silver">✕ Cerrar</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CAPABILITIES HUB DRAWER -->
+            <section id="hub-panel" class="drawer-panel hidden">
+                <div class="drawer-inner hub-inner">
+                    <div class="hub-header">
+                        <h3>🧠 Centro IA Local — RAG · Embeddings · Vectorial · Memoria · MCP · Observabilidad · Automatización</h3>
+                        <button id="close-hub-btn" class="btn-silver">✕ Cerrar</button>
+                    </div>
+                    <div class="hub-tabs">
+                        <button class="hub-tab active" data-tab="rag">📚 RAG &amp; Vectorial</button>
+                        <button class="hub-tab" data-tab="memory">🧠 Memoria</button>
+                        <button class="hub-tab" data-tab="mcp">🔌 MCP Servicios</button>
+                        <button class="hub-tab" data-tab="obs">📊 Observabilidad</button>
+                        <button class="hub-tab" data-tab="auto">⚡ Automatización</button>
+                    </div>
+                    <div id="hub-content" class="hub-content"></div>
+                </div>
+            </section>
+
+            <!-- CHAT BOX -->
+            <div id="chat-box" class="chat-box">
+                <!-- Welcome screen shown when empty -->
+                <div id="welcome-screen" class="welcome-screen">
+                    <div class="welcome-logo">✦</div>
+                    <h1 class="welcome-title">Infinity</h1>
+                    <p class="welcome-sub">Orquestador IA local: elige automáticamente el modelo para programación, RAG, embeddings, memoria, MCP, observabilidad, automatización, investigación e imagen/video.</p>
+                    <div class="welcome-chips">
+                        <button class="chip" data-prompt="Escribe un script de Python para renombrar archivos masivamente">💻 Programación</button>
+                        <button class="chip" data-prompt="Crea un logo morado y dorado para mi app Infinity">🎨 Imagen / Video</button>
+                        <button class="chip" data-prompt="Investiga y resume la arquitectura de este proyecto Infinity">🔎 Investigación</button>
+                        <button class="chip" data-prompt="¿Cómo entro al modo bootloader en Android?">🔧 Taller Android</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COMPOSER FOOTER -->
+            <footer class="composer-wrap">
+                <!-- Attachment preview bar -->
+                <div id="attachment-bar" class="attachment-bar hidden">
+                    <div class="attach-preview-wrap">
+                        <img id="attachment-thumb" src="" alt="Vista previa" class="attach-thumb" />
+                        <div class="attach-file-icon hidden" id="attach-file-icon">📄</div>
+                    </div>
+                    <span id="attachment-name" class="attach-name"></span>
+                    <button id="remove-attachment-btn" class="icon-btn remove-btn" title="Quitar archivo">✕</button>
+                </div>
+
+                <!-- Main composer -->
+                <div class="composer">
+                    <input type="file" id="prompt-file" accept="image/*,video/*,application/pdf,.txt,.doc,.docx" multiple hidden />
+
+                    <div class="composer-actions-left">
+                        <button id="upload-btn" class="composer-icon-btn" title="Adjuntar archivo">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/>
+                            </svg>
+                        </button>
+                        <button id="mic-btn" class="composer-icon-btn" title="Grabar voz a texto">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
+                                <path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <textarea id="user-input" rows="1" placeholder="Escribe aquí... IA elige el modelo automáticamente 🤖"></textarea>
+
+                    <button id="send-btn" class="send-btn" title="Enviar">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="composer-hint">Infinity selecciona el modelo IA automáticamente según tu solicitud</div>
+            </footer>
+        </main>
+    </div>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>

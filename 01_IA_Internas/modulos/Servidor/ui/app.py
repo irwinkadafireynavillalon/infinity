@@ -1,0 +1,509 @@
+import asyncio
+import os
+import subprocess
+import time
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+from modulos.Sistema.automation.engine import list_tasks, run_task
+from modulos.Infinity.chatbot.agents.agent_embeddings import embed_texts
+from modulos.Infinity.libs.orchestrator_router import (
+    MODELS_DIR,
+    select_embedding_model,
+    select_model_for_prompt,
+)
+from modulos.Memoria.memory import add_document, count_documents, list_documents, search as memory_search
+from modulos.Seguridad.observability.log import get_observability_snapshot, record_event
+from modulos.Memoria.vector_store.store import add_vector, list_vectors, search_vector, stats as vector_stats
+
+app = FastAPI(title="Infinity UI")
+
+SRV_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = SRV_DIR.parent
+STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
+LOG_DIR = SRV_DIR / "logs"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+MCP_SCRIPT = SRV_DIR / "mcp" / "mcp_controller.sh"
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+_SETTINGS = {
+    "mode": os.getenv("KDF_AI_MODE", "offline"),
+    "temperature": 0.7,
+    "max_tokens": 512,
+    "system_prompt": (
+        "Eres Infinity, un orquestador IA local experto en programación, Android, "
+        "reparación, RAG, investigación, automatización y multimedia. Responde siempre en español."
+    ),
+}
+
+_MODEL_SWITCH_LOCK = asyncio.Lock()
+
+MCP_SERVICES = {
+    "taller": {"port": 4442, "label": "Taller"},
+    "studio": {"port": 4443, "label": "Studio"},
+    "server": {"port": 4444, "label": "LLM (llama-server)"},
+    "ui": {"port": 4445, "label": "UI Principal"},
+    "api": {"port": 4446, "label": "Chatbot API"},
+    "media": {"port": 4447, "label": "Media (Imagen/Video)"},
+    "memory": {"port": 4448, "label": "Memoria FTS5"},
+    "mcp": {"port": 8080, "label": "MCP (termux-mcp)"},
+}
+
+
+async def _current_loaded_model() -> str | None:
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            resp = await client.get("http://127.0.0.1:4444/v1/models")
+        if resp.status_code == 200:
+            data = resp.json().get("data", [])
+            if data:
+                return Path(data[0].get("id", "")).name
+    except Exception:
+        pass
+    return None
+
+
+async def _ensure_model_loaded(target_filename: str):
+    async with _MODEL_SWITCH_LOCK:
+        current = await _current_loaded_model()
+        if current == target_filename:
+            return
+
+        model_path = MODELS_DIR / target_filename
+        if not model_path.is_file():
+            raise HTTPException(status_code=404, detail=f"Modelo no encontrado: {target_filename}")
+
+        subprocess.run(["pkill", "-f", "llama-server.*4444"], check=False)
+        await asyncio.sleep(0.6)
+
+        log_file = open(LOG_DIR / "server.log", "ab")
+        subprocess.Popen(
+            [
+                "llama-server",
+                "-m",
+                str(model_path),
+                "--host",
+                "0.0.0.0",
+                "--port",
+                "4444",
+                "-c",
+                "2048",
+                "-t",
+                "4",
+            ],
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            for _ in range(30):
+                await asyncio.sleep(1.0)
+                try:
+                    r = await client.get("http://127.0.0.1:4444/health")
+                    if r.status_code == 200:
+                        return
+                except Exception:
+                    pass
+        raise HTTPException(status_code=503, detail=f"Tiempo agotado cargando {target_filename}")
+
+
+def _workspace_search(query: str, limit: int = 5) -> list[dict]:
+    terms = [t.lower() for t in query.split() if len(t) >= 3][:5]
+    if not terms:
+        return []
+    hits = []
+    for ext in ("*.md", "*.py", "*.sh", "*.yaml", "*.json"):
+        for path in BASE_DIR.rglob(ext):
+            if any(part in str(path) for part in ("__pycache__", "logs", "outputs", ".git")):
+                continue
+            try:
+                content = path.read_text(encoding="utf-8", errors="ignore")
+            except Exception:
+                continue
+            low = content.lower()
+            score = sum(low.count(t) for t in terms)
+            if score > 0:
+                idx = min((low.find(t) for t in terms if low.find(t) >= 0), default=0)
+                snippet = content[max(0, idx - 80) : idx + 220].replace("\n", " ")
+                hits.append({"file": str(path.relative_to(BASE_DIR)), "score": score, "snippet": snippet})
+    hits.sort(key=lambda x: x["score"], reverse=True)
+    return hits[:limit]
+
+
+@app.get("/", response_class=HTMLResponse)
+async def root():
+    return FileResponse(os.path.join(STATIC_DIR, "index.html"))
+
+
+@app.get("/models")
+async def list_models():
+    models = sorted(p.name for p in MODELS_DIR.glob("*.gguf")) if MODELS_DIR.exists() else []
+    loaded = await _current_loaded_model()
+    return {
+        "models": ["auto", *models],
+        "active": "auto",
+        "loaded": loaded,
+        "embedding_model": select_embedding_model(),
+    }
+
+
+@app.get("/settings")
+def get_settings():
+    return _SETTINGS
+
+
+@app.post("/settings")
+async def update_settings(request: Request):
+    data = await request.json()
+    for key in ("mode", "temperature", "max_tokens", "system_prompt"):
+        if key in data:
+            _SETTINGS[key] = data[key]
+    os.environ["KDF_AI_MODE"] = str(_SETTINGS["mode"])
+    return _SETTINGS
+
+
+@app.post("/chat")
+async def chat(request: Request):
+    t0 = time.time()
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="JSON inválido")
+
+    messages = list(body.get("messages", []))
+    last_user_text = ""
+    for m in reversed(messages):
+        if m.get("role") == "user":
+            last_user_text = m.get("content", "")
+            break
+
+    requested_model = body.get("model") or "auto"
+    if requested_model in ("auto", "default"):
+        selected_model, reason = select_model_for_prompt(last_user_text)
+    else:
+        selected_model, reason = requested_model, "Selección manual"
+
+    # Retrieve RAG + Memory context automatically (skip for greetings / short messages)
+    rag_snippets: list[str] = []
+    rag_warning: str | None = None
+    _txt_clean = last_user_text.strip().lower()
+    _is_short_or_greeting = len(_txt_clean) < 15 or _txt_clean in {
+        "hola", "hi", "hey", "buenos dias", "buenas tardes", "buenas noches", "gracias", "ok", "vale"
+    }
+    use_rag = body.get("use_rag", True) and not _is_short_or_greeting
+    if use_rag and last_user_text:
+        def _do_rag():
+            hits: list[str] = []
+            try:
+                q_emb = embed_texts([last_user_text])["embeddings"][0]
+                for h in search_vector(q_emb, k=3):
+                    if h["score"] >= 0.25:
+                        hits.append(f"[Vector:{h['id']} ({h['score']})] {h['text'][:350]}")
+            except Exception:
+                pass
+            try:
+                for h in memory_search(last_user_text, limit=2):
+                    hits.append(f"[Memoria:{h['id']}] {h['content'][:300]}")
+            except Exception:
+                pass
+            return hits
+
+        try:
+            rag_snippets = await asyncio.wait_for(asyncio.to_thread(_do_rag), timeout=3.0)
+        except asyncio.TimeoutError:
+            rag_warning = "RAG omitido por tiempo (>3s)"
+        except Exception:
+            pass
+
+    if any(k in last_user_text.lower() for k in ("busca", "investiga", "archivo", "proyecto", "workspace")):
+        for wh in _workspace_search(last_user_text, limit=3):
+            rag_snippets.append(f"[Archivo:{wh['file']}] {wh['snippet']}")
+
+    # If llama 4444 is already healthy, use it directly without reloading/restarting
+    llama_ready = False
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as _hc:
+            _hr = await _hc.get("http://127.0.0.1:4444/health")
+            llama_ready = _hr.status_code == 200
+    except Exception:
+        llama_ready = False
+
+    if not llama_ready:
+        try:
+            await asyncio.wait_for(_ensure_model_loaded(selected_model), timeout=15.0)
+        except asyncio.TimeoutError:
+            raise HTTPException(status_code=503, detail="Timeout esperando carga del modelo en 4444")
+
+    sys_prompt = body.get("system_prompt") or _SETTINGS["system_prompt"]
+    if rag_snippets:
+        sys_prompt += "\n\nContexto local recuperado (RAG/Memoria):\n" + "\n".join(rag_snippets[:5])
+
+    if sys_prompt and (not messages or messages[0].get("role") != "system"):
+        messages.insert(0, {"role": "system", "content": sys_prompt})
+
+    # Keep system prompt + last 6 turns so the conversation thread fits llama-server context (-c 2048)
+    if len(messages) > 7:
+        messages = [messages[0], *messages[-6:]]
+
+    use_stream = bool(body.get("stream", False))
+    payload = {
+        "model": selected_model,
+        "messages": messages,
+        "temperature": float(body.get("temperature", _SETTINGS["temperature"])),
+        "max_tokens": int(body.get("max_tokens", _SETTINGS["max_tokens"])),
+        "stream": use_stream,
+    }
+
+    url = os.getenv("LLAMA_CHAT_URL", "http://127.0.0.1:4444/v1/chat/completions")
+    if use_stream:
+        async def _stream_gen():
+            try:
+                async with httpx.AsyncClient(timeout=120.0) as client:
+                    async with client.stream("POST", url, json=payload) as resp:
+                        if resp.status_code != 200:
+                            err_txt = (await resp.aread()).decode("utf-8", "replace")
+                            yield f"data: {json.dumps({'error': err_txt})}\n\n"
+                            return
+                        async for line in resp.aiter_lines():
+                            if line:
+                                yield f"{line}\n\n"
+            except httpx.RequestError as e:
+                yield f"data: {json.dumps({'error': str(e)})}\n\n"
+        return StreamingResponse(_stream_gen(), media_type="text/event-stream")
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            resp = await client.post(url, json=payload)
+        if resp.status_code != 200:
+            record_event("chat", f"Error {resp.status_code}", model=selected_model, status="error")
+            raise HTTPException(status_code=resp.status_code, detail=resp.text)
+        result = resp.json()
+        result["orchestrator"] = {
+            "selected_model": selected_model,
+            "reason": reason,
+            "rag_hits": len(rag_snippets),
+            "rag_warning": rag_warning,
+        }
+        record_event(
+            "chat",
+            f"{reason} | rag={len(rag_snippets)}",
+            model=selected_model,
+            latency_ms=(time.time() - t0) * 1000,
+        )
+        return result
+    except httpx.RequestError as e:
+        record_event("chat", f"Conexión fallida: {e}", model=selected_model, status="error")
+        raise HTTPException(status_code=503, detail=f"No se pudo conectar con llama-server (4444): {e}")
+
+
+@app.post("/embeddings")
+async def create_embeddings(request: Request):
+    t0 = time.time()
+    body = await request.json()
+    texts = body.get("texts") or ([body["text"]] if "text" in body else [])
+    if not texts:
+        raise HTTPException(status_code=400, detail="Proporciona 'texts' o 'text'")
+    res = embed_texts([str(t) for t in texts], model=body.get("model"))
+    record_event("embeddings", f"{len(texts)} textos", model=res["model"], latency_ms=(time.time() - t0) * 1000)
+    return res
+
+
+@app.post("/rag/ingest")
+async def rag_ingest(request: Request):
+    t0 = time.time()
+    body = await request.json()
+    text = (body.get("text") or body.get("content") or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="El contenido no puede estar vacío")
+    doc_id = body.get("id") or f"rag_{int(time.time() * 1000)}"
+    metadata = body.get("metadata") or {}
+    emb_res = embed_texts([text])
+    add_vector(doc_id, text, emb_res["embeddings"][0], metadata)
+    add_document(doc_id, text)
+    record_event("rag", f"Ingestado {doc_id}", model=emb_res["model"], latency_ms=(time.time() - t0) * 1000)
+    return {"status": "ok", "id": doc_id, "embedding_model": emb_res["model"], "vector_stats": vector_stats()}
+
+
+@app.post("/rag/query")
+async def rag_query(request: Request):
+    t0 = time.time()
+    body = await request.json()
+    query = (body.get("query") or "").strip()
+    top_k = int(body.get("top_k", 5))
+    if not query:
+        raise HTTPException(status_code=400, detail="Consulta vacía")
+    emb_res = embed_texts([query])
+    vec_hits = search_vector(emb_res["embeddings"][0], k=top_k)
+    mem_hits = memory_search(query, limit=top_k)
+    record_event("rag", f"Consulta: {query[:60]}", model=emb_res["model"], latency_ms=(time.time() - t0) * 1000)
+    return {
+        "query": query,
+        "embedding_model": emb_res["model"],
+        "vector_results": vec_hits,
+        "memory_results": mem_hits,
+    }
+
+
+@app.get("/rag/stats")
+def rag_stats():
+    return {
+        "vector_store": vector_stats(),
+        "recent_vectors": list_vectors(15),
+        "memory_documents": count_documents(),
+        "recent_memory": list_documents(15),
+    }
+
+
+@app.post("/memory/add")
+async def memory_add(request: Request):
+    body = await request.json()
+    content = (body.get("content") or "").strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="Contenido vacío")
+    doc_id = body.get("id") or f"mem_{int(time.time() * 1000)}"
+    add_document(doc_id, content)
+    record_event("memory", f"Guardado {doc_id}")
+    return {"status": "ok", "id": doc_id, "total": count_documents()}
+
+
+@app.post("/memory/search")
+async def memory_query(request: Request):
+    body = await request.json()
+    query = (body.get("query") or "").strip()
+    return {"results": memory_search(query, limit=int(body.get("limit", 10)))}
+
+
+@app.get("/memory/list")
+def memory_list():
+    return {"total": count_documents(), "items": list_documents(20)}
+
+
+@app.post("/research")
+async def research_endpoint(request: Request):
+    t0 = time.time()
+    body = await request.json()
+    query = (body.get("query") or "").strip()
+    if not query:
+        raise HTTPException(status_code=400, detail="Consulta vacía")
+    ws_hits = _workspace_search(query, limit=5)
+    emb_res = embed_texts([query])
+    vec_hits = search_vector(emb_res["embeddings"][0], k=5)
+    mem_hits = memory_search(query, limit=5)
+    record_event("research", query[:80], model=emb_res["model"], latency_ms=(time.time() - t0) * 1000)
+    return {
+        "query": query,
+        "workspace_hits": ws_hits,
+        "vector_hits": vec_hits,
+        "memory_hits": mem_hits,
+    }
+
+
+@app.get("/mcp/status")
+async def mcp_status():
+    results = {}
+    async with httpx.AsyncClient(timeout=1.5) as client:
+        for name, info in MCP_SERVICES.items():
+            port = info["port"]
+            try:
+                r = await client.get(f"http://127.0.0.1:{port}/health")
+                results[name] = {**info, "status": "online" if r.status_code == 200 else f"http_{r.status_code}"}
+            except Exception:
+                results[name] = {**info, "status": "offline"}
+    return {"services": results}
+
+
+@app.post("/mcp/action")
+async def mcp_action(request: Request):
+    body = await request.json()
+    action = body.get("action")
+    agent = body.get("agent")
+    if action not in ("start", "stop") or agent not in MCP_SERVICES:
+        raise HTTPException(status_code=400, detail="Acción o agente MCP inválido")
+    subprocess.run(["bash", str(MCP_SCRIPT), action, agent], check=False)
+    record_event("mcp", f"{action} {agent}")
+    await asyncio.sleep(1.0)
+    return await mcp_status()
+
+
+@app.get("/observability")
+async def observability_snapshot():
+    snap = get_observability_snapshot()
+    snap["loaded_model"] = await _current_loaded_model()
+    snap["embedding_model"] = select_embedding_model()
+    snap["vector_store"] = vector_stats()
+    snap["memory_count"] = count_documents()
+    return snap
+
+
+@app.get("/automation/tasks")
+def automation_tasks():
+    return {"tasks": list_tasks()}
+
+
+@app.post("/automation/run")
+async def automation_run(request: Request):
+    body = await request.json()
+    task_id = body.get("task_id")
+    if not task_id:
+        raise HTTPException(status_code=400, detail="Falta task_id")
+    return await run_task(task_id)
+
+
+async def _proxy_media(endpoint: str, request: Request):
+    t0 = time.time()
+    url = f"http://127.0.0.1:4447/{endpoint}"
+    try:
+        body = await request.json()
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.post(url, json=body)
+        if resp.status_code != 200:
+            record_event("media", f"{endpoint} HTTP {resp.status_code}", status="error")
+            raise HTTPException(status_code=resp.status_code, detail=resp.text)
+        record_event("media", endpoint, model="Infinity Media", latency_ms=(time.time() - t0) * 1000)
+        return resp.json()
+    except httpx.RequestError as e:
+        record_event("media", f"{endpoint} offline: {e}", status="error")
+        raise HTTPException(status_code=503, detail=f"Servidor Media (4447) no disponible: {e}")
+
+
+@app.post("/generate-image")
+async def generate_image(request: Request):
+    return await _proxy_media("generate-image", request)
+
+
+@app.post("/edit-image")
+async def edit_image(request: Request):
+    return await _proxy_media("edit-image", request)
+
+
+@app.post("/analyze-image")
+async def analyze_image(request: Request):
+    return await _proxy_media("analyze-image", request)
+
+
+@app.post("/generate-video")
+async def generate_video(request: Request):
+    return await _proxy_media("generate-video", request)
+
+
+@app.post("/edit-video")
+async def edit_video(request: Request):
+    return await _proxy_media("edit-video", request)
+
+
+@app.get("/media-files/{filename}")
+async def media_files(filename: str):
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        resp = await client.get(f"http://127.0.0.1:4447/files/{filename}")
+    if resp.status_code != 200:
+        raise HTTPException(status_code=resp.status_code, detail="Archivo no encontrado")
+    return Response(content=resp.content, media_type=resp.headers.get("content-type", "application/octet-stream"))
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "mode": _SETTINGS["mode"]}

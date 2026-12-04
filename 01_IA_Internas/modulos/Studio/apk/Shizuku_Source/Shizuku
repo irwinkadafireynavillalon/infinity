@@ -1,0 +1,26 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -e
+
+export ANDROID_HOME="$HOME/android-sdk"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/34.0.0:$ANDROID_HOME/platforms/android-34:$PATH"
+export JAVA_HOME=/data/data/com.termux/files/usr/lib/jvm/java-17-openjdk-amd64
+export PATH="$JAVA_HOME/bin:$PATH"
+
+REPO_PATH="${1:-$HOME/GemmaMotoG24}"
+
+echo "==> Entrando a: $REPO_PATH"
+cd "$REPO_PATH"
+
+echo "==> Dando permisos a gradlew..."
+chmod +x ./gradlew || true
+
+echo "==> Limpiando proyecto..."
+./gradlew clean
+
+echo "==> Compilando APK en DEBUG..."
+./gradlew assembleDebug
+
+echo ""
+echo "APK generado en:"
+echo "  $REPO_PATH/app/build/outputs/apk/debug/app-debug.apk"

@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>⚡ KDF-STUDIO · Consola Maestra de 5 Funciones</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --card-bg: rgba(18, 22, 36, 0.95);
+      --card-border: rgba(155, 77, 255, 0.4);
+      --primary: #9b4dff;
+      --cyan: #00f0ff;
+      --green: #00ff88;
+      --gold: #ffd700;
+      --red: #ff3366;
+      --text: #ffffff;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    
+    /* Header */
+    header {
+      background: rgba(11, 14, 24, 0.98);
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--card-border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand { font-size: 1.15rem; font-weight: 800; letter-spacing: 1px; }
+    .brand span {
+      background: linear-gradient(135deg, var(--gold), var(--primary), var(--cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .shield-badge {
+      padding: 4px 10px;
+      background: rgba(0, 255, 136, 0.12);
+      border: 1px solid var(--green);
+      border-radius: 20px;
+      font-size: 0.75rem;
+      color: var(--green);
+      font-weight: 600;
+    }
+    
+    /* Barra de Navegación por Pestañas / Ventanas */
+    .nav-tabs {
+      display: flex;
+      background: rgba(14, 18, 30, 0.98);
+      border-bottom: 2px solid rgba(155, 77, 255, 0.3);
+      padding: 6px 14px 0 14px;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .tab-btn {
+      padding: 12px 18px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: none;
+      border-radius: 10px 10px 0 0;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .tab-btn:hover {
+      background: rgba(155, 77, 255, 0.15);
+      color: #fff;
+    }
+    .tab-btn.active {
+      background: var(--card-bg);
+      border-color: var(--cyan);
+      border-top: 3px solid var(--cyan);
+      color: #fff;
+      box-shadow: 0 -4px 15px rgba(0, 240, 255, 0.2);
+    }
+
+    /* Contenedor Principal */
+    .container {
+      max-width: 1400px;
+      margin: 16px auto;
+      padding: 0 16px;
+      width: 100%;
+      flex: 1;
+    }
+
+    /* Vistas / Ventanas */
+    .tab-view { display: none; }
+    .tab-view.active { display: block; animation: fadeIn 0.25s ease-in; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card h2 { font-size: 1.15rem; color: var(--cyan); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    .card p { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 14px; line-height: 1.5; }
+
+    /* Grids y Botones */
+    .grid-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .action-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: left;
+    }
+    .action-card:hover {
+      background: rgba(155, 77, 255, 0.15);
+      border-color: var(--gold);
+      transform: translateY(-2px);
+    }
+    .action-card strong { display: block; color: var(--gold); font-size: 0.95rem; margin-bottom: 4px; }
+    .action-card span { font-size: 0.8rem; color: var(--text-muted); }
+
+    /* Terminal y Consola */
+    .terminal-box {
+      background: #04060a;
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      border-radius: 10px;
+      padding: 14px;
+      min-height: 220px;
+      max-height: 480px;
+      overflow-y: auto;
+      font-family: "Courier New", monospace;
+      font-size: 0.85rem;
+      color: #00ff88;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* Chatbot Completo */
+    .chat-container {
+      display: flex;
+      flex-direction: column;
+      height: 600px;
+      background: #05070d;
+      border: 1px solid rgba(155, 77, 255, 0.3);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-right: 6px;
+    }
+    .msg { padding: 12px 16px; border-radius: 12px; font-size: 0.92rem; line-height: 1.5; max-width: 88%; }
+    .msg-u { align-self: flex-end; background: linear-gradient(135deg, var(--primary), #5a189a); color: #fff; }
+    .msg-ai { align-self: flex-start; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(0, 240, 255, 0.25); color: #f1f5f9; }
+
+    /* Inputs y Formularios */
+    .input-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    input[type="text"], input[type="password"], select {
+      flex: 1;
+      min-width: 220px;
+      padding: 12px 14px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 0.9rem;
+    }
+    input[type="file"] {
+      padding: 10px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid var(--cyan);
+      border-radius: 8px;
+      color: #fff;
+    }
+    button.btn-primary {
+      padding: 12px 20px;
+      background: linear-gradient(135deg, var(--gold), var(--cyan));
+      border: none;
+      border-radius: 8px;
+      font-weight: 800;
+      color: #000;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: transform 0.15s ease;
+    }
+    button.btn-primary:hover { transform: scale(1.02); }
+    button.btn-green {
+      background: linear-gradient(135deg, #00ff88, #00f0ff);
+      color: #000;
+    }
+  </style>
+</head>
+<body>
+  <!-- Encabezado Maestro -->
+  <header>
+    <div class="brand"><span>⚡ KDF-STUDIO MASTER SUITE (PRIVADA · KADAFI)</span></div>
+    <div class="badges">
+      <div class="shield-badge">🟢 Servidor :8888</div>
+      <div class="shield-badge">🧠 Motor IA :4250</div>
+      <div class="shield-badge">🛡️ AdGuard DNS Activo</div>
+      <div class="shield-badge" id="active-model-badge">🧠 Modelo: qwen2.5-1.5b</div>
+    </div>
+  </header>
+
+  <!-- Barra de Pestañas / Ventanas Separadas -->
+  <nav class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab('tab-f2')">
+      🤖 Ventana 2: Orquestador & Compilador APK
+    </button>
+    <button class="tab-btn" onclick="switchTab('tab-f3')">
+      🔌 Ventana 3: Laboratorio USB & Reparación
+    </button>
+    <button class="tab-btn" onclick="switchTab('tab-f1')">
+      🏪 Ventana 1: Atención a Clientes & Tienda
+    </button>
+    <button class="tab-btn" onclick="switchTab('tab-f4')">
+      ☁️ Ventana 4: Cuentas, GitHub & Nube
+    </button>
+    <button class="tab-btn" onclick="switchTab('tab-f5')">
+      🔒 Ventana 5: Seguridad, DNS & Bitácora ANC
+    </button>
+  </nav>
+
+  <div class="container">
+
+    <!-- ======================================================== -->
+    <!-- VENTANA 2: ORQUESTADOR MAESTRO & COMPILADOR ZIP A APK   -->
+    <!-- ======================================================== -->
+    <section id="tab-f2" class="tab-view active">
+      <!-- Módulo de Compilación ZIP a APK -->
+      <div class="card" style="border: 2px solid var(--cyan); background: rgba(0, 240, 255, 0.05); box-shadow: 0 0 20px rgba(0, 240, 255, 0.1);">
+        <h2>📦 SUBIR ARCHIVO ZIP Y COMPILAR APLICACIÓN (APK)</h2>
+        <p>Sube el archivo <b>.zip</b> de tu proyecto Android exportado (Google AI Studio, KDF-Tools, etc.) para compilarlo automáticamente a un <b>APK firmado</b> listo para instalar.</p>
+        
+        <div class="input-row" style="align-items: center;">
+          <input type="file" id="zip-upload-input" accept=".zip">
+          <button class="btn-primary btn-green" onclick="uploadZipAndBuild()" id="btn-build-zip">
+            ⚡ Subir ZIP y Compilar APK
+          </button>
+          <span id="upload-status" style="font-size: 0.9rem; font-weight: bold; color: var(--green);"></span>
+        </div>
+        <div id="download-apk-area" style="margin-top: 14px; display: none;"></div>
+      </div>
+
+      <!-- Selector de Modelo de IA -->
+      <div class="card">
+        <h2>🧠 CONTROL DE MODELOS GGUF DEL ORQUESTADOR (:4250)</h2>
+        <p>Alterna el modelo local que atiende tus consultas sin costo de API (modo Wake-On-Demand):</p>
+        <div class="input-row">
+          <select id="model-select">
+            <option value="qwen2.5-1.5b">qwen2.5-1.5b (Ingeniería de Código, CLI, GitHub - Recomendado)</option>
+            <option value="gemma-2-2b">gemma-2-2b (Razonamiento General y Diagnóstico USB)</option>
+            <option value="llama-3.2-1b">llama-3.2-1b (Procesamiento Rápido de Apps)</option>
+            <option value="gemma-3-270m">gemma-3-270m (Instantáneo Bajo Consumo)</option>
+            <option value="flux-media-expert">flux-media-expert (Especialista Imagen/Video 4K)</option>
+          </select>
+          <button class="btn-primary" onclick="switchModel()">Cambiar Modelo Activo</button>
+        </div>
+      </div>
+
+      <!-- Chatbot Directo con el Orquestador -->
+      <div class="card">
+        <h2>🤖 LÍNEA DIRECTA CON EL ORQUESTADOR (CHATBOT MAESTRO)</h2>
+        <div class="chat-container">
+          <div class="chat-messages" id="chat-history">
+            <div class="msg msg-ai">⚡ <b>Orquestador Maestro en línea:</b> Tienes control total sobre las 5 funciones, compilación de APKs, modelos locales y el equipo ANC Team. ¿Qué ejecutamos o creamos hoy?</div>
+          </div>
+          <div class="input-row">
+            <input type="text" id="chat-input" placeholder="Pídele al Orquestador que cree una app, analice código o ejecute misiones..." onkeypress="if(event.key==='Enter') sendMsg()">
+            <button class="btn-primary" onclick="sendMsg()">Enviar al Orquestador</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ======================================================== -->
+    <!-- VENTANA 3: LABORATORIO USB & REPARACIÓN HARDWARE        -->
+    <!-- ======================================================== -->
+    <section id="tab-f3" class="tab-view">
+      <div class="card">
+        <h2>🔌 LABORATORIO USB OTG Y REPARACIÓN FÍSICA (FUNCIÓN 3)</h2>
+        <p>Herramientas de bajo nivel para celulares conectados por cable USB OTG. Sin candado de pago para Kadafi.</p>
+
+        <div class="grid-actions">
+          <div class="action-card" onclick="runStudioCliCmd('termux-usb -l')">
+            <strong>🔌 Escanear Dispositivos USB</strong>
+            <span>Lista dispositivos conectados por OTG en tiempo real.</span>
+          </div>
+          <div class="action-card" onclick="runStudioCliCmd('adb devices -l')">
+            <strong>📱 Dispositivos ADB</strong>
+            <span>Verifica teléfonos en modo depuración USB.</span>
+          </div>
+          <div class="action-card" onclick="runStudioCliCmd('fastboot devices')">
+            <strong>⚡ Dispositivos Fastboot</strong>
+            <span>Detecta teléfonos en modo bootloader/fastboot.</span>
+          </div>
+          <div class="action-card" onclick="runFunc3('edl_flasher')">
+            <strong>🔥 Flasher Qualcomm EDL 9008</strong>
+            <span>Flasheo de emergencia para teléfonos apagados/brickeados.</span>
+          </div>
+          <div class="action-card" onclick="runFunc3('frp_bypass')">
+            <strong>🛡️ Modo Seguro & Bypass FRP</strong>
+            <span>Aísla agentes bloqueadores y desactiva restricciones.</span>
+          </div>
+          <div class="action-card" onclick="runFunc3('clean_memory')">
+            <strong>🧹 Limpieza Profunda de Memoria</strong>
+            <span>Libera memoria RAM y desfragmenta la caché del sistema.</span>
+          </div>
+        </div>
+
+        <h2>💻 CONSOLA DE COMANDOS DIRECTOS (STUDIO CLI)</h2>
+        <div class="input-row" style="margin-bottom: 12px;">
+          <input type="text" id="cli-cmd-input" placeholder="Comando CLI (ej: adb get-state, fastboot oem get_unlock_data, aapt2)...">
+          <button class="btn-primary" onclick="runCustomCli()">Ejecutar en Hardware</button>
+        </div>
+
+        <div class="terminal-box" id="term-f3">[Laboratorio USB]: Listo para recibir comandos de bajo nivel sobre dispositivos conectados.</div>
+      </div>
+    </section>
+
+
+    <!-- ======================================================== -->
+    <!-- VENTANA 1: ATENCIÓN A CLIENTES & TIENDA PÚBLICA         -->
+    <!-- ======================================================== -->
+    <section id="tab-f1" class="tab-view">
+      <div class="card">
+        <h2>🏪 FUNCIÓN 1: ATENCIÓN A CLIENTES & PORTAL PÚBLICO</h2>
+        <p>Administra el catálogo de servicios, cotizaciones automáticas y liberación de folios de pago.</p>
+
+        <div class="grid-actions">
+          <div class="action-card" onclick="callApiF1('/api/v1/func1/catalog')">
+            <strong>📦 Consultar Catálogo Completo</strong>
+            <span>Obtiene las aplicaciones, servicios y demos disponibles.</span>
+          </div>
+          <div class="action-card" onclick="callApiF1('/api/v1/func1/usb-diagnostic', 'POST', {device:'USB_OTG_CLIENT'})">
+            <strong>🔍 Simular Diagnóstico de Cliente</strong>
+            <span>Prueba la respuesta automática de diagnóstico USB.</span>
+          </div>
+          <div class="action-card" onclick="window.open('/public', '_blank')">
+            <strong>🌐 Abrir Portal Público de Clientes</strong>
+            <span>Abre la tienda web pública en una pestaña nueva (/public).</span>
+          </div>
+        </div>
+
+        <h2>💳 LIBERACIÓN MANUAL DE PAGOS Y FOLIOS</h2>
+        <div class="input-row" style="margin-bottom: 12px;">
+          <input type="text" id="folio-input" placeholder="Ingresa Folio (ej: KDF-REC-123456) o ID de App (ej: kdf-tools)...">
+          <button class="btn-primary" onclick="confirmPaymentFromTab()">Liberar Folio / Pago</button>
+        </div>
+
+        <div class="terminal-box" id="term-f1">[Función 1]: Esperando consultas de catálogo o folios de clientes...</div>
+      </div>
+    </section>
+
+
+    <!-- ======================================================== -->
+    <!-- VENTANA 4: CUENTAS, GITHUB, GOOGLE CLOUD & CLAUDE       -->
+    <!-- ======================================================== -->
+    <section id="tab-f4" class="tab-view">
+      <div class="card">
+        <h2>☁️ FUNCIÓN 4: ADMINISTRACIÓN DE CUENTAS & NUBE</h2>
+        <p>Control de repositorios de GitHub, proyectos en Google Cloud Shell y claves de modelos propietarios.</p>
+
+        <div class="grid-actions">
+          <div class="action-card" onclick="callApiF4({action:'status'})">
+            <strong>📊 Estado General de Cuentas</strong>
+            <span>Inspecciona sesiones de GitHub, GCP, Claude y CLIs.</span>
+          </div>
+          <div class="action-card" onclick="callApiF4({action:'github_cmd', command:'gh repo list'})">
+            <strong>🐙 Listar Repositorios GitHub</strong>
+            <span>Verifica tus proyectos en la cuenta irwinkadafireynavillalon.</span>
+          </div>
+          <div class="action-card" onclick="callApiF4({action:'gcloud_cmd', command:'gcloud config list'})">
+            <strong>☁️ Configuración Google Cloud</strong>
+            <span>Muestra proyecto, cuenta y región activa de GCP.</span>
+          </div>
+        </div>
+
+        <h2>🔑 CONFIGURACIÓN DE CLAVE API DE CLAUDE (ANTHROPIC)</h2>
+        <div class="input-row" style="margin-bottom: 14px;">
+          <input type="password" id="claude-key-input" placeholder="sk-ant-api03-...">
+          <button class="btn-primary" onclick="saveClaudeKey()">Guardar Clave de Claude</button>
+        </div>
+
+        <h2>💻 CONSOLA DE EJECUCIÓN CLOUD SHELL & GITHUB</h2>
+        <div class="input-row" style="margin-bottom: 12px;">
+          <input type="text" id="cloud-cmd-input" placeholder="Comando gcloud o gh (ej: gh run list, gcloud projects list)...">
+          <button class="btn-primary" onclick="runCloudCmd()">Ejecutar en la Nube</button>
+        </div>
+
+        <div class="terminal-box" id="term-f4">[Función 4]: Selecciona una opción para auditar tus cuentas y nubes.</div>
+      </div>
+    </section>
+
+
+    <!-- ======================================================== -->
+    <!-- VENTANA 5: SEGURIDAD, CANDADOS, ADGUARD & BITÁCORA ANC  -->
+    <!-- ======================================================== -->
+    <section id="tab-f5" class="tab-view">
+      <div class="card">
+        <h2>🔒 FUNCIÓN 5: CANDADOS, SEGURIDAD & OBSERVABILIDAD ANC</h2>
+        <p>Monitoreo en tiempo real del escudo DNS, estado de puertos y la bitácora de relevos entre agentes.</p>
+
+        <div class="grid-actions">
+          <div class="action-card" onclick="callApiF5('/api/v1/func5/status')">
+            <strong>🛡️ Candados de Arquitectura</strong>
+            <span>Verifica reglas de privacidad, puertos :8888/:4250 y tokens.</span>
+          </div>
+          <div class="action-card" onclick="callApiF5('/api/dns/status')">
+            <strong>🚫 Escudo AdGuard DNS</strong>
+            <span>Comprueba bloqueo activo de anuncios y rastreadores.</span>
+          </div>
+          <div class="action-card" onclick="callApiF5('/api/v1/relay/bitacora')">
+            <strong>📋 Leer Bitácora de Relevos</strong>
+            <span>Inspecciona el archivo BITACORA.md del equipo ANC Team.</span>
+          </div>
+          <div class="action-card" onclick="triggerAncRelay()">
+            <strong>🚀 Lanzar Misión ANC Relay</strong>
+            <span>Ejecuta el ciclo Orquestador ➔ Constructor ➔ Refutador ➔ Vigía.</span>
+          </div>
+        </div>
+
+        <h2>📋 BITÁCORA Y VEREDICTOS EN VIVO</h2>
+        <div class="terminal-box" id="term-f5">[Función 5]: Monitoreo de seguridad y bitácora de agentes listo.</div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const HEADERS = {
+      'Content-Type': 'application/json',
+      'X-KDF-App': 'kdf-studio',
+      'X-KDF-Token': 'KDF-MASTER-KADAFI-2026'
+    };
+
+    // Navegación por pestañas / ventanas
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      
+      const target = document.getElementById(tabId);
+      if (target) target.classList.add('active');
+      
+      const btn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick').includes(tabId));
+      if (btn) btn.classList.add('active');
+      
+      localStorage.setItem('kdf_active_tab', tabId);
+    }
+
+    // Restaurar pestaña activa guardada
+    window.addEventListener('DOMContentLoaded', () => {
+      const saved = localStorage.getItem('kdf_active_tab');
+      if (saved && document.getElementById(saved)) {
+        switchTab(saved);
+      }
+    });
+
+    // Subir y Compilar ZIP a APK
+    async function uploadZipAndBuild() {
+      const fileInput = document.getElementById('zip-upload-input');
+      if (!fileInput.files.length) {
+        alert('Por favor selecciona un archivo .zip primero.');
+        return;
+      }
+      const file = fileInput.files[0];
+      const statusEl = document.getElementById('upload-status');
+      const btn = document.getElementById('btn-build-zip');
+      const dlArea = document.getElementById('download-apk-area');
+
+      btn.disabled = true;
+      btn.textContent = '⏳ Subiendo y Compilando...';
+      statusEl.textContent = 'Subiendo ' + file.name + ' y compilando con Android SDK...';
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const resp = await fetch('/api/v1/build-zip-apk', {
+          method: 'POST',
+          headers: {
+            'X-KDF-App': 'kdf-studio',
+            'X-KDF-Token': 'KDF-MASTER-KADAFI-2026'
+          },
+          body: formData
+        });
+        const data = await resp.json();
+        if (data.ok) {
+          statusEl.textContent = '✅ ¡Compilación Exitosa!';
+          dlArea.style.display = 'block';
+          dlArea.innerHTML = `
+            <div style="padding: 14px; background: rgba(0, 255, 136, 0.15); border: 1px solid #00ff88; border-radius: 10px;">
+              <strong style="color: #00ff88; font-size: 1.05rem;">🎉 APK Compilado:</strong> ${data.apk_name} (${data.size || ''})<br>
+              <span style="font-size: 0.84rem; color: #cbd5e1;">Guardado directamente en: <b>${data.download_path}</b></span><br><br>
+              <a href="${data.apk_url}" class="btn-primary" style="display: inline-block; text-decoration: none; padding: 10px 20px; background: #00ff88; color: #000; font-weight: bold; border-radius: 8px;">
+                ⬇️ Descargar APK al Dispositivo
+              </a>
+            </div>
+          `;
+          appendChat('ai', `✅ ¡APK Compilado exitosamente! Archivo: <b>${data.apk_name}</b> (${data.size || ''}). Está guardado en tu carpeta de Descargas.`);
+        } else {
+          statusEl.textContent = '❌ Error al compilar: ' + (data.error || 'Revisa la consola');
+          appendChat('ai', '❌ Falló la compilación del ZIP: ' + (data.error || 'Error desconocido') + (data.details ? '<br><pre>' + data.details + '</pre>' : ''));
+        }
+      } catch (err) {
+        statusEl.textContent = '❌ Error de red: ' + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⚡ Subir ZIP y Compilar APK';
+      }
+    }
+
+    // Chatbot del Orquestador
+    function appendChat(role, text) {
+      const h = document.getElementById('chat-history');
+      const d = document.createElement('div');
+      d.className = role === 'u' ? 'msg msg-u' : 'msg msg-ai';
+      d.innerHTML = text.replace(/\n/g, '<br>');
+      h.appendChild(d);
+      h.scrollTop = h.scrollHeight;
+    }
+
+    async function sendMsg() {
+      const inp = document.getElementById('chat-input');
+      const val = inp.value.trim();
+      if (!val) return;
+      inp.value = '';
+      appendChat('u', val);
+      try {
+        const r = await fetch('/api/orchestrator/chat', {
+          method: 'POST',
+          headers: HEADERS,
+          body: JSON.stringify({ app_id: 'kdf-studio', kdf_token: 'KDF-MASTER-KADAFI-2026', prompt: val })
+        });
+        const d = await r.json();
+        appendChat('ai', d.response || d.reply || JSON.stringify(d));
+      } catch (e) {
+        appendChat('ai', '⚠️ Error de conexión con el Orquestador (:8888).');
+      }
+    }
+
+    async function switchModel() {
+      const m = document.getElementById('model-select').value;
+      try {
+        const r = await fetch('/api/orchestrator/models', {
+          method: 'POST',
+          headers: HEADERS,
+          body: JSON.stringify({ action: 'set_active', model_id: m })
+        });
+        const d = await r.json();
+        if (d.active_local_model) {
+          document.getElementById('active-model-badge').textContent = '🧠 Modelo: ' + d.active_local_model;
+        }
+        alert('Modelo cambiado exitosamente a: ' + m);
+      } catch (e) {
+        alert('Error cambiando modelo: ' + e.message);
+      }
+    }
+
+    // Función 3: Laboratorio USB
+    async function runStudioCliCmd(cmd) {
+      const term = document.getElementById('term-f3');
+      term.textContent = `⚡ Ejecutando: ${cmd}...\n`;
+      try {
+        const r = await fetch('/api/v1/func3/studio-cli', {
+          method: 'POST',
+          headers: HEADERS,
+          body: JSON.stringify({ tool: 'studio-web', command: cmd })
+        });
+        const d = await r.json();
+        term.textContent = d.output || JSON.stringify(d, null, 2);
+      } catch (e) {
+        term.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    function runCustomCli() {
+      const cmd = document.getElementById('cli-cmd-input').value.trim() || 'adb devices -l';
+      runStudioCliCmd(cmd);
+    }
+
+    async function runFunc3(op) {
+      const term = document.getElementById('term-f3');
+      term.textContent = `⚡ Iniciando operación Función 3: ${op}...\n`;
+      try {
+        const r = await fetch('/api/v1/func3/usb-repair', {
+          method: 'POST',
+          headers: HEADERS,
+          body: JSON.stringify({ app_id: 'kdf-studio', operation: op })
+        });
+        const d = await r.json();
+        term.textContent = JSON.stringify(d, null, 2);
+      } catch (e) {
+        term.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    // Función 1: Clientes y Tienda
+    async function callApiF1(url, method='GET', body=null) {
+      const term = document.getElementById('term-f1');
+      term.textContent = `⚡ Consultando ${url}...\n`;
+      try {
+        const opts = { method, headers: HEADERS };
+        if (body) opts.body = JSON.stringify(body);
+        const r = await fetch(url, opts);
+        const d = await r.json();
+        term.textContent = JSON.stringify(d, null, 2);
+      } catch (e) {
+        term.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    function confirmPaymentFromTab() {
+      const val = document.getElementById('folio-input').value.trim();
+      if (!val) {
+        alert('Ingresa un Folio (ej: KDF-REC-123456) o un app_id');
+        return;
+      }
+      const payload = val.toUpperCase().startsWith('KDF-') ? { folio: val } : { app_id: val };
+      callApiF1('/api/v1/func1/confirm-payment', 'POST', payload);
+    }
+
+    // Función 4: Cuentas y Nube
+    async function callApiF4(payload) {
+      const term = document.getElementById('term-f4');
+      term.textContent = '⚡ Consultando Función 4...\n';
+      try {
+        const r = await fetch('/api/v1/func4/accounts', {
+          method: 'POST',
+          headers: HEADERS,
+          body: JSON.stringify(payload)
+        });
+        const d = await r.json();
+        term.textContent = JSON.stringify(d, null, 2);
+      } catch (e) {
+        term.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    function saveClaudeKey() {
+      const key = document.getElementById('claude-key-input').value.trim();
+      if (!key) {
+        alert('Escribe la clave de Claude primero');
+        return;
+      }
+      callApiF4({ action: 'set_claude_key', key: key });
+    }
+
+    function runCloudCmd() {
+      const cmd = document.getElementById('cloud-cmd-input').value.trim();
+      if (!cmd) return;
+      if (cmd.startsWith('gcloud')) {
+        callApiF4({ action: 'gcloud_cmd', command: cmd });
+      } else {
+        callApiF4({ action: 'github_cmd', command: cmd });
+      }
+    }
+
+    // Función 5: Seguridad y Bitácora
+    async function callApiF5(url) {
+      const term = document.getElementById('term-f5');
+      term.textContent = `⚡ Consultando ${url}...\n`;
+      try {
+        const r = await fetch(url, { headers: HEADERS });
+        const d = await r.json();
+        term.textContent = JSON.stringify(d, null, 2);
+      } catch (e) {
+        term.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    async function triggerAncRelay() {
+      const term = document.getElementById('term-f5');
+      term.textContent = '🚀 Lanzando ciclo ANC Team...\n';
+      try {
+        const r = await fetch('/api/v1/trigger/event', {
+          method: 'POST',
+          headers: HEADERS,
+          body: JSON.stringify({ trigger_source: 'web_studio', event_type: 'relay_mission', payload: { mission: 'Auditoría y verificación general del sistema' } })
+        });
+        const d = await r.json();
+        term.textContent = JSON.stringify(d, null, 2);
+      } catch (e) {
+        term.textContent = 'Error: ' + e.message;
+      }
+    }
+  </script>
+</body>
+</html>

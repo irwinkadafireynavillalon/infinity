@@ -1,0 +1,1932 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title id="page-title">KDFLUX-Studio.dev · Arquitectura de Ingeniería, Desbloqueo & Soporte</title>
+  <link rel="icon" type="image/jpeg" href="/static/icons/icon_lux_studio.jpg">
+  <link rel="manifest" href="/static/manifest.json">
+  <style>
+    :root {
+      --bg-dark: #05060a;
+      --bg-card: rgba(13, 15, 24, 0.94);
+      --bg-card-hover: rgba(20, 24, 38, 0.98);
+      --gold: #ffd700;
+      --gold-dark: #b8860b;
+      --silver: #e2e8f0;
+      --purple: #9b4dff;
+      --purple-deep: #4c1d95;
+      --cyan: #00f0ff;
+      --green: #00ff88;
+      --danger: #ef4444;
+      --text: #ffffff;
+      --text-muted: #94a3b8;
+      --border-soft: rgba(255, 255, 255, 0.1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    body { background: var(--bg-dark); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+
+    /* ANNOUNCEMENT BANNER */
+    .top-banner {
+      background: linear-gradient(90deg, #1e1b4b, #311042, #083344);
+      color: var(--gold);
+      padding: 6px 16px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 215, 0, 0.3);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* CABECERA CORPORATIVA BIMETÁLICA */
+    header {
+      background: rgba(9, 10, 18, 0.98);
+      backdrop-filter: blur(14px);
+      border-bottom: 2px solid;
+      border-image: linear-gradient(90deg, var(--gold) 0%, var(--purple) 50%, var(--cyan) 100%) 1;
+      padding: 10px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1.5px solid var(--gold);
+      box-shadow: 0 0 14px rgba(255, 215, 0, 0.4);
+      object-fit: cover;
+    }
+    .brand-title {
+      font-size: 1.22rem;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      background: linear-gradient(135deg, var(--gold), var(--silver), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand-subtitle {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+
+    /* PESTAÑAS DE NAVEGACIÓN */
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.5);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border-soft);
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab-btn:hover, .tab-btn.active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(255, 215, 0, 0.2), rgba(155, 77, 255, 0.25));
+      color: var(--gold);
+      box-shadow: 0 0 10px rgba(255, 215, 0, 0.2);
+      border: 1px solid rgba(255, 215, 0, 0.35);
+    }
+    .tab-btn.btn-master {
+      background: linear-gradient(135deg, var(--purple-deep), #1e1b4b);
+      color: #e0e7ff;
+      border: 1px solid var(--purple);
+    }
+    .tab-btn.btn-master:hover {
+      background: linear-gradient(135deg, var(--purple), #312e81);
+      box-shadow: 0 0 12px rgba(155, 77, 255, 0.5);
+    }
+
+    /* CONTENEDOR PRINCIPAL */
+    .main-wrapper {
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px 18px;
+      flex: 1;
+    }
+
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.25s ease forwards;
+    }
+    .tab-content.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* HERO BANNER */
+    .hero-box {
+      background: radial-gradient(circle at 15% 20%, rgba(155, 77, 255, 0.15), transparent 45%),
+                  radial-gradient(circle at 85% 80%, rgba(0, 240, 255, 0.12), transparent 45%),
+                  var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 30px;
+      margin-bottom: 26px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    .hero-text h1 {
+      font-size: 2.1rem;
+      font-weight: 900;
+      background: linear-gradient(135deg, #ffffff, var(--silver), var(--gold));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+    .hero-text p {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      max-width: 720px;
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+    .badges-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .badge-gold { background: rgba(255, 215, 0, 0.12); color: var(--gold); border: 1px solid rgba(255, 215, 0, 0.3); }
+    .badge-cyan { background: rgba(0, 240, 255, 0.12); color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.3); }
+    .badge-green { background: rgba(0, 255, 136, 0.12); color: var(--green); border: 1px solid rgba(0, 255, 136, 0.3); }
+    .badge-purple { background: rgba(155, 77, 255, 0.12); color: var(--purple); border: 1px solid rgba(155, 77, 255, 0.3); }
+    .badge-upcoming { background: rgba(251, 146, 60, 0.15); color: #fb923c; border: 1px solid rgba(251, 146, 60, 0.4); }
+
+    /* GRID DE TARJETAS */
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+      margin-bottom: 28px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(255, 215, 0, 0.4);
+      background: var(--bg-card-hover);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+    }
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .card-desc {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 16px;
+      flex: 1;
+    }
+    .card-meta {
+      font-size: 0.75rem;
+      color: #64748b;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* BOTONES */
+    .btn-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+      color: #05060a;
+      font-weight: 800;
+      font-size: 0.84rem;
+      padding: 10px 16px;
+      border-radius: 9px;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+    .btn-action:hover {
+      box-shadow: 0 0 15px rgba(255, 215, 0, 0.4);
+      transform: scale(1.02);
+    }
+    .btn-purple {
+      background: linear-gradient(135deg, var(--purple), var(--purple-deep));
+      color: #fff;
+    }
+    .btn-purple:hover {
+      box-shadow: 0 0 15px rgba(155, 77, 255, 0.4);
+    }
+    .btn-cyan {
+      background: linear-gradient(135deg, var(--cyan), #0099cc);
+      color: #05060a;
+    }
+    .btn-cyan:hover {
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.4);
+    }
+    .btn-green {
+      background: linear-gradient(135deg, var(--green), #059669);
+      color: #05060a;
+    }
+    .btn-green:hover {
+      box-shadow: 0 0 15px rgba(0, 255, 136, 0.4);
+    }
+
+    /* BOTÓN DESHABILITADO - PRÓXIMAMENTE */
+    .btn-disabled {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #94a3b8;
+      border: 1px dashed rgba(251, 146, 60, 0.5);
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 10px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+      width: 100%;
+    }
+    .btn-disabled:hover {
+      background: rgba(251, 146, 60, 0.12);
+      color: #fdba74;
+      border-color: #fb923c;
+    }
+
+    /* TABLA DE PRECIOS Y SERVICIOS */
+    .table-responsive {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      background: var(--bg-card);
+      margin-bottom: 26px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.85rem;
+    }
+    th {
+      background: rgba(20, 24, 38, 0.95);
+      color: var(--gold);
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      color: var(--silver);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    .price-tag {
+      font-weight: 800;
+      color: var(--green);
+      font-size: 0.95rem;
+    }
+
+    /* GUÍA PASO A PASO */
+    .guide-step {
+      background: var(--bg-card);
+      border-left: 3px solid var(--cyan);
+      border-radius: 0 12px 12px 0;
+      padding: 16px 20px;
+      margin-bottom: 14px;
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .step-number {
+      background: rgba(0, 240, 255, 0.15);
+      color: var(--cyan);
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+    .step-content h3 {
+      font-size: 1.05rem;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+    .step-content p {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* SOPORTE Y CHATBOT */
+    .support-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 860px) {
+      .support-box { grid-template-columns: 1fr; }
+    }
+    .tracker-panel, .chat-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+    }
+    .chat-log {
+      flex: 1;
+      height: 280px;
+      overflow-y: auto;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: #020305;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .chat-bubble {
+      max-width: 85%;
+      padding: 9px 13px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+    .bubble-user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, var(--purple-deep), #2e1065);
+      color: #fff;
+      border-bottom-right-radius: 2px;
+    }
+    .bubble-bot {
+      align-self: flex-start;
+      background: #111422;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--silver);
+      border-bottom-left-radius: 2px;
+    }
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+    }
+    .chat-input {
+      flex: 1;
+      background: #000;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: #fff;
+      font-size: 0.84rem;
+      outline: none;
+    }
+    .chat-input:focus { border-color: var(--gold); }
+
+    /* FORMULARIO DE PERSONALIZACIÓN TOTAL */
+    .custom-form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .form-group label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--gold);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .form-control {
+      background: #020305;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: #fff;
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+    .form-control:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+    }
+    textarea.form-control {
+      resize: vertical;
+      min-height: 70px;
+    }
+
+    /* BOTÓN FLOTANTE WHATSAPP */
+    .float-wpp {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #25d366;
+      color: #fff;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      box-shadow: 0 6px 20px rgba(37, 211, 102, 0.4);
+      z-index: 999;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.2s ease;
+    }
+    .float-wpp:hover { transform: scale(1.1); }
+
+    /* MODAL FLOTANTE */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.active { display: flex; }
+    .modal-card {
+      background: #0b0d17;
+      border: 2px solid;
+      border-image: linear-gradient(135deg, var(--gold), var(--purple), var(--cyan)) 1;
+      border-radius: 14px;
+      max-width: 540px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+      position: relative;
+      animation: modalPop 0.2s ease forwards;
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-close {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 1.4rem;
+      cursor: pointer;
+    }
+
+    /* FOOTER */
+    footer {
+      background: #020306;
+      border-top: 1px solid var(--border-soft);
+      padding: 20px 24px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ANNOUNCEMENT BANNER -->
+  <div class="top-banner" id="banner-text">
+    ⚡ TALLER ESPECIALIZADO · ATENCIÓN 24/7 · DIAGNÓSTICO GRATUITO · GARANTÍA POR ESCRITO
+  </div>
+
+  <!-- CABECERA PRINCIPAL -->
+  <header>
+    <div class="brand-group" onclick="switchTab('tab-portal', document.querySelectorAll('.tab-btn')[0])">
+      <img src="/static/icons/icon_lux_studio.jpg" alt="KDF" class="brand-logo" onerror="this.src='/favicon.ico'">
+      <div>
+        <div class="brand-title" id="site-title-header">KDFLUX-Studio.dev</div>
+        <div class="brand-subtitle" id="site-subtitle-header">Ingeniería & Desbloqueo Forense</div>
+      </div>
+    </div>
+
+    <!-- PESTAÑAS DE NAVEGACIÓN -->
+    <nav class="nav-tabs">
+      <button class="tab-btn active" onclick="switchTab('tab-portal', this)">🌐 Portal Oficial</button>
+      <button class="tab-btn" onclick="switchTab('tab-servicios', this)">📋 Desbloqueos & Precios</button>
+      <button class="tab-btn" onclick="switchTab('tab-guia', this)">📖 Guía de Taller</button>
+      <button class="tab-btn" onclick="switchTab('tab-soporte', this)">🎧 Atención al Cliente</button>
+      <button class="tab-btn" onclick="switchTab('tab-personalizar', this)">⚙️ Personalizar</button>
+      <button class="tab-btn" onclick="openRemoteShareModal()" style="border-color:var(--gold); color:var(--gold); background:rgba(255,215,0,0.14); font-weight:700;">🔗 Compartir Remotamente</button>
+      <a href="/tools" class="tab-btn btn-master" style="text-decoration:none;">🛠️ Mi Taller de Trabajo (La Perrona)</a>
+    </nav>
+  </header>
+
+  <main class="main-wrapper">
+
+    <!-- =========================================================================
+         PESTAÑA 1: PORTAL OFICIAL & RESUMEN CORPORATIVO
+         ========================================================================= -->
+    <div id="tab-portal" class="tab-content active">
+      <div class="hero-box">
+        <div class="hero-text">
+          <h1 id="hero-title">KDFLUX-Studio.dev</h1>
+          <p id="hero-tagline">Ecosistema unificado de diagnóstico forense de microelectrónica móvil, ingeniería inversa y procesamiento neuronal local en el procesador MediaTek Helio G85. Cero dependencias en la nube y máxima soberanía tecnológica.</p>
+          <div class="badges-row">
+            <span class="badge badge-green">● Sistema 100% Operativo</span>
+            <span class="badge badge-gold">⚡ MediaTek Helio G85 MT6769V</span>
+            <span class="badge badge-cyan">🛡️ Android 14 Ready · aarch64</span>
+            <span class="badge badge-green">✓ Cero API Key Requerida</span>
+            <span class="badge badge-purple">🔒 allowBackup="false"</span>
+          </div>
+        </div>
+        <div>
+          <button onclick="promptInstallPWA()" style="background: linear-gradient(135deg, var(--gold), #b45309); border:none; color:#05060a; padding:12px 20px; border-radius:10px; font-weight:800; font-size:0.88rem; cursor:pointer; box-shadow:0 0 15px rgba(255,215,0,0.3);">
+            📲 Instalar App Web en Android
+          </button>
+        </div>
+      </div>
+
+      <!-- DESCARGA DIRECTA DE LAS 4 APKS CERTIFICADAS -->
+      <h2 style="font-size:1.2rem; color:var(--gold); margin-bottom:14px;">📦 Centro Oficial de Descargas APK (Nativo Termux)</h2>
+      <div class="grid-cards">
+        <div class="card">
+          <div>
+            <div class="card-title">🛠️ KDF Tools LuX</div>
+            <div class="card-desc">Flasheo de rescate sin PC, bypass BROM MTK, Qualcomm EDL 9008, multímetro de hardware y auditoría de particiones NVRAM/EFS.</div>
+            <div class="card-meta"><span>Tamaño: 21 MB</span><span>Versión: 2.1.0</span></div>
+          </div>
+          <a href="/downloads/KDF-Tools-LuX.apk" download class="btn-action btn-green">⬇️ Descargar APK</a>
+        </div>
+
+        <div class="card">
+          <div>
+            <div class="card-title">💻 KDF Studio DevOS</div>
+            <div class="card-desc">Entorno Meta-DevOS para edición de código, compilador APK nativo en Termux, gestión de SDKs Android y control de modelos locales GGUF.</div>
+            <div class="card-meta"><span>Tamaño: 145 MB</span><span>Versión: 3.4.0</span></div>
+          </div>
+          <a href="/downloads/01_KDF_Studio.apk" download class="btn-action btn-purple">⬇️ Descargar APK</a>
+        </div>
+
+        <div class="card">
+          <div>
+            <div class="card-title">🚀 Launcher KDF</div>
+            <div class="card-desc">Lanzador bimetálico damasco con 10 temas intercambiables, control por gestos y blindaje contra toques fantasma en pantalla.</div>
+            <div class="card-meta"><span>Tamaño: 23 MB</span><span>Versión: 1.5.0</span></div>
+          </div>
+          <a href="/downloads/12_Launcher_KDF.apk" download class="btn-action">⬇️ Descargar APK</a>
+        </div>
+
+        <div class="card">
+          <div>
+            <div class="card-title">🌐 KDF Browser Shield</div>
+            <div class="card-desc">Navegador nativo blindado contra rastreo, aceleración por hardware WebGL, acceso WebRTC a cámara/micrófono y sandbox seguro.</div>
+            <div class="card-meta"><span>Tamaño: 93 KB</span><span>Versión: 1.0.0</span></div>
+          </div>
+          <a href="/downloads/KDF-Browser.apk" download class="btn-action btn-cyan">⬇️ Descargar APK</a>
+        </div>
+      </div>
+
+      <!-- SECCIÓN: PRÓXIMAS EXPANSIONES & SOFTWARE PARA WINDOWS (BOTONES DESHABILITADOS) -->
+      <div style="margin-top:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <h2 style="font-size:1.25rem; color:#fb923c; margin-bottom:4px;">🚀 Próximas Expansiones & Software para Windows</h2>
+          <p style="font-size:0.84rem; color:var(--text-muted);">Módulos y herramientas en desarrollo activo que se sincronizarán con tus APKs y AppWeb.</p>
+        </div>
+        <span class="badge badge-upcoming">EN CONSTRUCCIÓN</span>
+      </div>
+
+      <div class="grid-cards" id="upcoming-cards-container">
+        <!-- Renderizado dinámicamente desde portal_customization.json -->
+      </div>
+
+      <!-- LAS 8 TECNOLOGÍAS EN HARDWARE -->
+      <h2 style="font-size:1.2rem; color:var(--cyan); margin-bottom:14px;">🔬 Suite de 8 Tecnologías IA en Hardware (Cero Costo & Offline)</h2>
+      <div class="grid-cards">
+        <div class="card">
+          <div class="card-title">📸 OCR Tesseract 5.5 SIMD</div>
+          <div class="card-desc">Extracción de IMEI, número de serie y códigos de chips SMD directamente desde la cámara trasera con vectorización NEON.</div>
+          <a href="/camera" class="btn-action btn-cyan">Probar en Cámara</a>
+        </div>
+        <div class="card">
+          <div class="card-title">👁️ Reconocimiento Facial Biométrico</div>
+          <div class="card-desc">Face Unlock para desbloquear la Bóveda NIP local mediante vectorización de 512 puntos y comparación de gradientes.</div>
+          <a href="/security" class="btn-action btn-purple">Abrir Bóveda</a>
+        </div>
+        <div class="card">
+          <div class="card-title">🎙️ Comandos de Voz Manos Libres</div>
+          <div class="card-desc">Control por voz en la terminal de flasheo y navegador para operar herramientas con las manos en el microscopio.</div>
+          <a href="/terminal" class="btn-action">Abrir Terminal</a>
+        </div>
+        <div class="card">
+          <div class="card-title">⚡ Asesor Heurístico de SoCs</div>
+          <div class="card-desc">Diagnóstico de fallas en MediaTek Helio G85 MT6769V, Snapdragon EDL y Exynos para determinar la herramienta de rescate.</div>
+          <a href="/apps" class="btn-action btn-green">Ver Diagnóstico</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================================================
+         PESTAÑA 2: CATÁLOGO DE DESBLOQUEOS Y LISTA DE PRECIOS
+         ========================================================================= -->
+    <div id="tab-servicios" class="tab-content">
+      <div style="margin-bottom: 20px;">
+        <h2 style="font-size:1.4rem; color:var(--gold); margin-bottom:6px;">📋 Catálogo de Desbloqueos, Flasheo & Reparación</h2>
+        <p style="color:var(--silver); font-size:0.88rem;">Precios transparentes de taller especializado. Tiempo garantizado y diagnóstico previo sin costo.</p>
+      </div>
+
+      <!-- GRID VISUAL DE SERVICIOS DESTACADOS CON IMÁGENES -->
+      <div class="grid-cards" id="services-cards-grid" style="margin-bottom: 28px;">
+        <!-- Rellenado dinámicamente con imágenes oficiales desde portal_customization.json -->
+      </div>
+
+      <!-- MATRIZ TÉCNICA DE PROTOCOLOS -->
+      <h3 style="font-size:1.15rem; color:var(--cyan); margin-bottom:12px;">🔬 Matriz Técnica de Protocolos y Compatibilidad</h3>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Servicio de Taller</th>
+              <th>Marcas y Procesadores Soportados</th>
+              <th>Tiempo Estimado</th>
+              <th>Protocolo Técnico</th>
+              <th>Precio (MXN)</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody id="services-tbody">
+            <!-- Rellenado dinámicamente desde portal_customization.json -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- COTIZADOR RÁPIDO INTERACTIVO -->
+      <div style="background:var(--bg-card); border:1px solid rgba(255,215,0,0.3); border-radius:14px; padding:20px;">
+        <h3 style="color:var(--gold); font-size:1.1rem; margin-bottom:8px;">⚡ Calculadora de Cotización Exprés</h3>
+        <p style="font-size:0.82rem; color:var(--silver); margin-bottom:14px;">Selecciona la falla de tu teléfono y obtén un estimado al momento con enlace directo a WhatsApp:</p>
+        
+        <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+          <select id="calc-service-select" class="form-control" style="flex:1; min-width:220px;" onchange="updateCalcEstimate()">
+            <!-- Opciones cargadas dinámicamente -->
+          </select>
+          <input type="text" id="calc-model-input" class="form-control" placeholder="Modelo de teléfono (Ej: Moto G24, Samsung A14)..." style="flex:1; min-width:220px;">
+          <button onclick="sendCalculatedQuote()" class="btn-action btn-green" style="padding:10px 20px;">
+            📲 Enviar Cotización por WhatsApp
+          </button>
+        </div>
+        <div id="calc-estimate-result" style="margin-top:10px; font-size:0.85rem; color:var(--cyan); font-weight:700;"></div>
+      </div>
+    </div>
+
+    <!-- =========================================================================
+         PESTAÑA 3: GUÍA TÉCNICA DE TALLER PASO A PASO
+         ========================================================================= -->
+    <div id="tab-guia" class="tab-content">
+      <div style="margin-bottom: 20px;">
+        <h2 style="font-size:1.4rem; color:var(--cyan); margin-bottom:6px;">📖 Guía de Preparación & Conexión para Clientes y Técnicos</h2>
+        <p style="color:var(--silver); font-size:0.88rem;">Sigue estos pasos sencillos para conectar tu equipo o entregarlo en taller para un rescate seguro:</p>
+      </div>
+
+      <div class="guide-step">
+        <div class="step-number">1</div>
+        <div class="step-content">
+          <h3>Identificación de Chipset y Modo de Emergencia</h3>
+          <p>Determina si el teléfono porta procesador MediaTek (Modo BROM presionando Vol+ y Vol- con cable Tipo-C) o Qualcomm Snapdragon (Modo EDL 9008 mediante cable EDL o Test Point en tarjeta lógica).</p>
+        </div>
+      </div>
+
+      <div class="guide-step">
+        <div class="step-number">2</div>
+        <div class="step-content">
+          <h3>Bypass de Cuenta Google (FRP) sin Pérdida de Sistema</h3>
+          <p>Para equipos Android 11, 12, 13 y 14: Se ejecuta la inyección de token en partición FRP/PERSIST sin tocar el sistema de archivos del usuario ni dañar la calibración de antenas.</p>
+        </div>
+      </div>
+
+      <div class="guide-step">
+        <div class="step-number">3</div>
+        <div class="step-content">
+          <h3>Respaldo Preventivo de Seguridad (NVRAM / EFS)</h3>
+          <p>Antes de cualquier flasheo profundo, KDF Tools LuX extrae una copia de seguridad del IMEI y parámetros de red celular para garantizar que el teléfono mantenga señal y datos 4G/5G intactos.</p>
+        </div>
+      </div>
+
+      <div class="guide-step">
+        <div class="step-number">4</div>
+        <div class="step-content">
+          <h3>Flasheo Limpio y Calibración Final de Sensores</h3>
+          <p>Instalación de firmware oficial de fábrica firmado criptográficamente, recalibración de huella digital bajo pantalla y verificación de acelerómetro con el multímetro de hardware.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================================================
+         PESTAÑA 4: CENTRO DE ATENCIÓN AL CLIENTE & SOPORTE 24/7
+         ========================================================================= -->
+    <div id="tab-soporte" class="tab-content">
+      <div style="margin-bottom: 20px;">
+        <h2 style="font-size:1.4rem; color:var(--green); margin-bottom:6px;">🎧 Centro de Atención al Cliente & Soporte 24/7</h2>
+        <p style="color:var(--silver); font-size:0.88rem;">Consulta el estado de tu equipo o habla con nuestro asistente inteligente de guardia en cualquier horario.</p>
+      </div>
+
+      <div class="support-box">
+        <!-- RASTREADOR DE REPARACIONES -->
+        <div class="tracker-panel">
+          <h3 style="color:var(--gold); font-size:1.1rem; margin-bottom:12px;">🔍 Rastreador de Órdenes por IMEI o Folio</h3>
+          <p style="font-size:0.82rem; color:var(--silver); margin-bottom:14px;">Ingresa el número de folio asignado (ej. KDF-104) o los 15 dígitos del IMEI del equipo:</p>
+          <div style="display:flex; gap:8px; margin-bottom:14px;">
+            <input type="text" id="track-input" placeholder="Ej: KDF-8821 o 867530..." class="chat-input" style="flex:1;">
+            <button onclick="trackOrder()" class="btn-action btn-cyan">Consultar</button>
+          </div>
+          <div id="track-result" style="background:#020305; border:1px solid rgba(0,240,255,0.3); border-radius:10px; padding:12px; font-size:0.82rem; color:#a5f3fc; min-height:80px;">
+            Ingresa tu folio o IMEI arriba para consultar el estado en vivo de tu equipo.
+          </div>
+          
+          <div style="margin-top:20px; border-top:1px solid rgba(255,255,255,0.1); padding-top:14px;">
+            <strong style="color:#fff; font-size:0.88rem;">📍 Ubicación y Horarios de Taller:</strong>
+            <p style="font-size:0.8rem; color:var(--silver); margin-top:6px;" id="shop-hours-info">
+              • <strong>Atención en Taller Físico:</strong> Lunes a Sábado de 9:00 AM a 8:00 PM.<br>
+              • <strong>Recepción Digital 24/7:</strong> El asistente web toma tu orden y genera tu pre-folio a cualquier hora del día o noche.
+            </p>
+          </div>
+        </div>
+
+        <!-- CHATBOT ASISTENTE DE TALLER -->
+        <div class="chat-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="color:var(--green); font-size:0.95rem;">🤖 Asistente Virtual KDF (Guardia 24/7)</strong>
+            <span id="chat-clock-badge" style="font-size:0.7rem; background:rgba(0,255,136,0.15); border:1px solid var(--green); color:var(--green); padding:2px 8px; border-radius:12px;">En Línea</span>
+          </div>
+
+          <!-- BARRA COMPARTIR REMOTAMENTE · LLAMAR & MANDAR AUDIO -->
+          <div style="display:flex; gap:8px; margin-bottom:10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,215,0,0.3); border-radius:10px; padding:8px 12px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span style="font-size:1.05rem;">🔗</span>
+              <span style="font-size:0.78rem; font-weight:700; color:var(--gold);">Compartir Remotamente:</span>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="btn-portal-call" onclick="toggleRemoteCall()" class="btn-action" style="padding:5px 12px; font-size:0.76rem; background:linear-gradient(135deg, #00ff88, #00b4d8); color:#000; font-weight:800; border:none; border-radius:20px; box-shadow:0 0 10px rgba(0,255,136,0.3);">
+                📞 Iniciar Llamada
+              </button>
+              <button type="button" id="btn-portal-audio-record" onclick="toggleAudioRecording()" class="btn-action btn-purple" style="padding:5px 12px; font-size:0.76rem; border-radius:20px; box-shadow:0 0 10px rgba(155,77,255,0.3);">
+                🎙️ Mandar Audio
+              </button>
+            </div>
+          </div>
+
+          <!-- HUD DE LLAMADA REMOTA EN VIVO -->
+          <div id="remote-call-hud" style="display:none; background:linear-gradient(135deg, rgba(0,255,136,0.18), rgba(0,180,216,0.22)); border:1.5px solid var(--green); border-radius:12px; padding:10px 14px; margin-bottom:12px; align-items:center; justify-content:space-between; box-shadow:0 0 16px rgba(0,255,136,0.3);">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div id="call-pulse-orb" style="width:24px; height:24px; border-radius:50%; background:var(--green); box-shadow:0 0 12px var(--green); animation: pulse 1.2s infinite alternate;"></div>
+              <div>
+                <strong id="call-status-label" style="font-size:0.86rem; color:#fff;">Llamada Remota en Vivo</strong>
+                <div style="font-size:0.72rem; color:var(--green);" id="call-sub-label">Habla con libertad · El taller te escucha</div>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" onclick="hangupRemoteCall()" class="btn-action" style="background:#ef4444; color:#fff; border:none; padding:5px 12px; font-size:0.74rem; border-radius:16px;">
+                🔴 Colgar
+              </button>
+            </div>
+          </div>
+
+          <!-- HUD DE GRABACIÓN DE NOTA DE AUDIO -->
+          <div id="remote-record-hud" style="display:none; background:linear-gradient(135deg, rgba(155,77,255,0.22), rgba(255,0,128,0.22)); border:1.5px solid var(--purple); border-radius:12px; padding:10px 14px; margin-bottom:12px; align-items:center; justify-content:space-between; box-shadow:0 0 16px rgba(155,77,255,0.3);">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:1.1rem; color:#ff007f;">🔴</span>
+              <div>
+                <strong style="font-size:0.85rem; color:#fff;">Grabando Nota de Audio...</strong>
+                <span id="record-timer" style="font-size:0.8rem; color:var(--gold); font-family:monospace; margin-left:6px; font-weight:bold;">00:00</span>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" onclick="cancelAudioRecording()" class="btn-action" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:#cbd5e1; padding:4px 10px; font-size:0.72rem; border-radius:14px;">
+                ✕ Cancelar
+              </button>
+              <button type="button" onclick="stopAndSendAudio()" class="btn-action btn-green" style="padding:4px 12px; font-size:0.72rem; border-radius:14px; font-weight:bold;">
+                🚀 Mandar Audio
+              </button>
+            </div>
+          </div>
+
+          <div class="chat-log" id="chat-log-box">
+            <div class="chat-bubble bubble-bot" id="chat-initial-bubble">
+              ¡Hola! 👋 Bienvenido a <strong>KDFLUX Studio</strong>. Soy el asistente virtual de guardia. Puedes escribirme, pulsar <strong>📞 Iniciar Llamada</strong> para hablar en vivo o <strong>🎙️ Mandar Audio</strong> para enviarme una nota de voz directa.
+            </div>
+          </div>
+          <div class="chat-input-row" style="position:relative;">
+            <input type="text" id="client-chat-input" class="chat-input" placeholder="Escribe tu consulta o manda un audio..." onkeydown="if(event.key==='Enter') sendClientMessage()">
+            <button type="button" onclick="toggleAudioRecording()" class="btn-action" id="btn-mic-msg" title="Grabar y mandar audio" style="padding:8px 12px; background:rgba(155,77,255,0.2); border:1px solid var(--purple); color:#c77dff;">
+              🎙️
+            </button>
+            <button type="button" onclick="toggleRemoteCall()" class="btn-action" id="btn-call-msg" title="Llamada remota en vivo" style="padding:8px 12px; background:rgba(0,255,136,0.2); border:1px solid var(--green); color:var(--green);">
+              📞
+            </button>
+            <button onclick="sendClientMessage()" class="btn-action btn-green">Enviar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================================================
+         PESTAÑA 5: PERSONALIZACIÓN TOTAL DEL SITIO (FÁCIL Y COMPLETA)
+         ========================================================================= -->
+    <div id="tab-personalizar" class="tab-content">
+      <div style="margin-bottom: 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 style="font-size:1.4rem; color:var(--gold); margin-bottom:6px;">⚙️ Panel de Personalización Total del Sitio</h2>
+          <p style="color:var(--silver); font-size:0.88rem;">Modifica nombres, precios, teléfono de WhatsApp, horarios y avisos en vivo sin tocar código.</p>
+        </div>
+        <button onclick="savePortalConfig()" class="btn-action btn-green" style="padding:10px 20px; font-size:0.9rem;">
+          💾 Guardar y Aplicar Cambios
+        </button>
+      </div>
+
+      <div class="custom-form-grid">
+        <div class="card">
+          <div class="card-title">🏷️ Identidad de la Marca</div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label>Nombre del Sitio / Dominio</label>
+            <input type="text" id="cfg-site-name" class="form-control" placeholder="KDFLUX-Studio.dev">
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label>Slogan / Subtítulo</label>
+            <input type="text" id="cfg-tagline" class="form-control" placeholder="Arquitectura de Ingeniería, Desbloqueo Forense...">
+          </div>
+          <div class="form-group">
+            <label>Texto de la Marquesina Superior</label>
+            <input type="text" id="cfg-announcement" class="form-control" placeholder="⚡ TALLER ESPECIALIZADO...">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📞 Contacto & Horarios</div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label>Número de WhatsApp (con código de país, ej. 52155...)</label>
+            <input type="text" id="cfg-wpp-number" class="form-control" placeholder="5215500000000">
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label>Texto para Mostrar de WhatsApp</label>
+            <input type="text" id="cfg-wpp-display" class="form-control" placeholder="+52 1 55 0000-0000">
+          </div>
+          <div class="form-group">
+            <label>Horarios del Taller</label>
+            <input type="text" id="cfg-hours" class="form-control" placeholder="Lunes a Sábado de 9:00 AM a 8:00 PM...">
+          </div>
+        </div>
+
+        <div class="card" style="grid-column: 1 / -1;">
+          <div class="card-title">🤖 Mensaje de Bienvenida del Asistente Virtual</div>
+          <div class="form-group" style="margin-bottom:16px;">
+            <label>Texto inicial con el que saluda el Chatbot 24/7</label>
+            <textarea id="cfg-chatbot-welcome" class="form-control"></textarea>
+          </div>
+          <div style="display:flex; justify-content:flex-end;">
+            <button onclick="savePortalConfig()" class="btn-action btn-green">
+              💾 Guardar y Aplicar Cambios Inmediatamente
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- BOTÓN FLOTANTE DE WHATSAPP -->
+  <a id="wpp-link" href="https://wa.me/5215500000000?text=Hola%20KDFLUX-Studio.dev,%20deseo%20cotizar%20un%20servicio%20técnico" target="_blank" class="float-wpp" title="Contactar con el Técnico Maestro">
+    💬
+  </a>
+
+  <!-- MODAL INFORMATIVO "PRÓXIMAMENTE" -->
+  <div class="modal-backdrop" id="upcoming-modal">
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeUpcomingModal()">&times;</button>
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px;">
+        <span style="font-size:1.8rem;" id="modal-icon">🛠️</span>
+        <div>
+          <h3 style="color:var(--gold); font-size:1.2rem;" id="modal-title">Software en Desarrollo</h3>
+          <span class="badge badge-upcoming" id="modal-badge">PRÓXIMAMENTE</span>
+        </div>
+      </div>
+      <div id="modal-body" style="font-size:0.88rem; color:var(--silver); line-height:1.6; white-space:pre-line; margin-bottom:20px;">
+        Información del módulo...
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button class="btn-action btn-purple" onclick="closeUpcomingModal()">Entendido, camarada</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ACCESO MAESTRO DEV -->
+  <div class="modal-backdrop" id="master-modal">
+    <div class="modal-card" style="max-width:620px;">
+      <button class="modal-close" onclick="closeMasterAccessModal()">&times;</button>
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px;">
+        <span style="font-size:2rem;">👑</span>
+        <div>
+          <h3 style="color:var(--gold); font-size:1.25rem;">Acceso Maestro Developer</h3>
+          <p style="font-size:0.78rem; color:var(--text-muted);">Panel Privado de Control · Conexión Total Android Studio, AI Studio & Apps</p>
+        </div>
+      </div>
+      
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px;">
+        <a href="/tools" class="btn-action" style="text-align:left; justify-content:flex-start; padding:12px;">
+          <span>⚡</span>
+          <div>
+            <div style="font-size:0.85rem;">Suite Técnica (La Perrona)</div>
+            <div style="font-size:0.7rem; font-weight:normal; opacity:0.8;">Flasheo, Terminal, ADB & Diagnóstico</div>
+          </div>
+        </a>
+        <a href="/studio" class="btn-action btn-purple" style="text-align:left; justify-content:flex-start; padding:12px;">
+          <span>💻</span>
+          <div>
+            <div style="font-size:0.85rem;">Android Studio (DevOS)</div>
+            <div style="font-size:0.7rem; font-weight:normal; opacity:0.8;">Compilador nativo & SDKs</div>
+          </div>
+        </a>
+        <a href="/assistant" class="btn-action btn-cyan" style="text-align:left; justify-content:flex-start; padding:12px;">
+          <span>🤖</span>
+          <div>
+            <div style="font-size:0.85rem;">Google AI Studio Hub</div>
+            <div style="font-size:0.7rem; font-weight:normal; opacity:0.8;">Spark Core & Modelos Locales</div>
+          </div>
+        </a>
+        <a href="/terminal" class="btn-action" style="background:#1e293b; color:#fff; text-align:left; justify-content:flex-start; padding:12px;">
+          <span>📟</span>
+          <div>
+            <div style="font-size:0.85rem;">Terminal de Flasheo</div>
+            <div style="font-size:0.7rem; font-weight:normal; opacity:0.8;">BROM / EDL / Fastboot</div>
+          </div>
+        </a>
+        <a href="/camera" class="btn-action btn-green" style="text-align:left; justify-content:flex-start; padding:12px;">
+          <span>📸</span>
+          <div>
+            <div style="font-size:0.85rem;">Cámara OCR Tesseract</div>
+            <div style="font-size:0.7rem; font-weight:normal; opacity:0.8;">Escaneo de IMEI & Chips</div>
+          </div>
+        </a>
+        <a href="/security" class="btn-action" style="background:linear-gradient(135deg, #b91c1c, #7f1d1d); color:#fff; text-align:left; justify-content:flex-start; padding:12px;">
+          <span>🔒</span>
+          <div>
+            <div style="font-size:0.85rem;">Bóveda NIP & Face ID</div>
+            <div style="font-size:0.7rem; font-weight:normal; opacity:0.8;">Seguridad Biométrica</div>
+          </div>
+        </a>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end;">
+        <button class="btn-action" onclick="window.location.href='/'">Abrir Suite Completa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: COMPARTIR REMOTAMENTE (LLAMADA Y NOTAS DE AUDIO) -->
+  <div class="modal-backdrop" id="remote-share-modal">
+    <div class="modal-card" style="max-width:540px; border-color:var(--gold);">
+      <button class="modal-close" onclick="closeRemoteShareModal()">&times;</button>
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:10px;">
+        <span style="font-size:1.8rem;">🔗</span>
+        <div>
+          <h3 style="color:var(--gold); font-size:1.2rem; margin:0;">Compartir Remotamente con Clientes & Técnicos</h3>
+          <p style="font-size:0.76rem; color:var(--text-muted); margin:0;">Enlace de conexión remota con llamada en vivo y notas de voz</p>
+        </div>
+      </div>
+
+      <p style="font-size:0.84rem; color:var(--silver); margin-bottom:14px; line-height:1.5;">
+        Cualquier persona o dispositivo conectado a tu red Wi-Fi o internet puede usar este enlace para consultar su equipo, iniciar una <strong>llamada de voz en vivo</strong> o <strong>mandarte notas de audio</strong> directamente a tu taller.
+      </p>
+
+      <div style="background:#020305; border:1px solid rgba(255,215,0,0.3); border-radius:10px; padding:12px; margin-bottom:16px;">
+        <label style="font-size:0.75rem; color:var(--gold); display:block; margin-bottom:6px; font-weight:bold;">ENLACE DE COMPARTIR REMOTAMENTE:</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="remote-share-url" readonly value="" style="flex:1; background:transparent; border:none; color:#38bdf8; font-family:monospace; font-size:0.86rem; outline:none;">
+          <button onclick="copyRemoteShareUrl()" class="btn-action" style="padding:4px 12px; font-size:0.78rem;">📋 Copiar</button>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+        <button onclick="closeRemoteShareModal(); switchTab('tab-soporte', document.querySelectorAll('.tab-btn')[3]); toggleRemoteCall();" class="btn-action" style="justify-content:center; background:linear-gradient(135deg, #00ff88, #00b4d8); color:#000; font-weight:800; border:none; padding:12px; border-radius:10px; box-shadow:0 0 12px rgba(0,255,136,0.3);">
+          <span style="font-size:1.3rem;">📞</span>
+          <div style="text-align:left;">
+            <div>Llamar Remotamente</div>
+            <small style="font-weight:normal; font-size:0.7rem; color:#000;">Voz en vivo duplex</small>
+          </div>
+        </button>
+
+        <button onclick="closeRemoteShareModal(); switchTab('tab-soporte', document.querySelectorAll('.tab-btn')[3]); toggleAudioRecording();" class="btn-action btn-purple" style="justify-content:center; padding:12px; border-radius:10px; box-shadow:0 0 12px rgba(155,77,255,0.3);">
+          <span style="font-size:1.3rem;">🎙️</span>
+          <div style="text-align:left;">
+            <div>Mandar Audio</div>
+            <small style="font-weight:normal; font-size:0.7rem; color:#e2e8f0;">Grabar nota de voz</small>
+          </div>
+        </button>
+      </div>
+
+      <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:12px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:0.72rem; color:#94a3b8;">🔒 Protocolo Local KDF · Cero Costos</span>
+        <button onclick="closeRemoteShareModal()" class="btn-action" style="padding:6px 14px; font-size:0.8rem;">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <div style="max-width:1200px; margin:0 auto; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div>
+        <strong id="footer-copy">© 2026 KDFLUX-Studio.dev</strong> · Plataforma Soberana de Ingeniería & Microelectrónica.
+      </div>
+      <div>
+        Desarrollado en Termux aarch64 (Helio G85) · <code>allowBackup="false"</code> · Cero Rastro en la Nube
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Estado global de configuración
+    let portalConfig = {};
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById(tabId);
+      if (target) target.classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+
+    const DEFAULT_SERVICES = [
+      {
+        id: "frp",
+        name: "Bypass Cuenta Google (FRP)",
+        icon: "/static/icons/icon_service_frp.jpg",
+        image: "/static/icons/icon_service_frp.jpg",
+        badge: "Seguridad Google FRP",
+        supported: "Samsung, Motorola, Xiaomi, MTK Helio, Qualcomm",
+        time: "15 - 25 min",
+        protocol: "BROM MTK / ADB MTP / Fastboot EDL",
+        price_min: 250,
+        price_max: 450,
+        currency: "MXN",
+        default_quote: 350
+      },
+      {
+        id: "payjoy",
+        name: "Desbloqueo PayJoy / MDM Financiamiento",
+        icon: "/static/icons/icon_service_payjoy.jpg",
+        image: "/static/icons/icon_service_payjoy.jpg",
+        badge: "Desbloqueo MDM Financiero",
+        supported: "MediaTek Helio G85, Dimensity, Snapdragon",
+        time: "30 - 45 min",
+        protocol: "EDL 9008 / BROM / Persist Bypass",
+        price_min: 400,
+        price_max: 700,
+        currency: "MXN",
+        default_quote: 500
+      },
+      {
+        id: "knox",
+        name: "Bypass Knox Guard / KG Locked",
+        icon: "/static/icons/icon_service_knox.jpg",
+        image: "/static/icons/icon_service_knox.jpg",
+        badge: "Bypass Knox Guard",
+        supported: "Samsung Galaxy (Exynos / Qualcomm)",
+        time: "30 - 60 min",
+        protocol: "Odin PIT Repartition / Knox Purge",
+        price_min: 500,
+        price_max: 900,
+        currency: "MXN",
+        default_quote: 650
+      },
+      {
+        id: "bootloop",
+        name: "Rescate Bootloop & Hard Brick (Sin prender)",
+        icon: "/static/icons/icon_service_bootloop.jpg",
+        image: "/static/icons/icon_service_bootloop.jpg",
+        badge: "Flasheo & Unbrick",
+        supported: "Motorola Moto G, Helio G85 MT6769V, Xiaomi",
+        time: "20 - 40 min",
+        protocol: "SP Flash Tool DA Signed / MTK Client",
+        price_min: 300,
+        price_max: 600,
+        currency: "MXN",
+        default_quote: 400
+      },
+      {
+        id: "imei",
+        name: "Reparación IMEI Nulo / Sin Señal",
+        icon: "/static/icons/icon_service_imei.jpg",
+        image: "/static/icons/icon_service_imei.jpg",
+        badge: "Radiofrecuencia & Baseband",
+        supported: "Universal (Baseband corrupta / NVRAM dañada)",
+        time: "25 - 45 min",
+        protocol: "EFS Restore / NVRAM Writer",
+        price_min: 350,
+        price_max: 650,
+        currency: "MXN",
+        default_quote: 450
+      },
+      {
+        id: "hardware",
+        name: "Cambio de Pantalla & Batería Original",
+        icon: "/static/icons/icon_service_hardware.jpg",
+        image: "/static/icons/icon_service_hardware.jpg",
+        badge: "Laboratorio de Hardware",
+        supported: "Todas las marcas (LCD, OLED, AMOLED, Sellado térmico)",
+        time: "45 - 60 min",
+        protocol: "Sellado B-7000 / Curado UV / Calibración",
+        price_min: 200,
+        price_max: 400,
+        currency: "MXN (Mano de Obra)",
+        default_quote: 250
+      }
+    ];
+
+    // Cargar configuración desde el backend
+    function loadPortalConfig() {
+      fetch('/api/portal/config')
+        .then(r => r.json())
+        .then(cfg => {
+          portalConfig = cfg || {};
+          if (!portalConfig.services || !portalConfig.services.length) {
+            portalConfig.services = DEFAULT_SERVICES;
+          }
+          applyConfigToUI(portalConfig);
+        })
+        .catch(err => {
+          console.warn('Usando configuración por defecto:', err);
+          portalConfig = { services: DEFAULT_SERVICES };
+          applyConfigToUI(portalConfig);
+        });
+    }
+
+    function applyConfigToUI(cfg) {
+      if (!cfg) return;
+
+      if (cfg.site_name) {
+        document.getElementById('site-title-header').innerText = cfg.site_name;
+        document.getElementById('hero-title').innerText = cfg.site_name;
+        document.getElementById('page-title').innerText = `${cfg.site_name} · Arquitectura de Ingeniería & Desbloqueo`;
+        document.getElementById('footer-copy').innerText = `© 2026 ${cfg.site_name}`;
+        const inputSite = document.getElementById('cfg-site-name');
+        if (inputSite) inputSite.value = cfg.site_name;
+      }
+
+      if (cfg.tagline) {
+        document.getElementById('site-subtitle-header').innerText = cfg.tagline;
+        document.getElementById('hero-tagline').innerText = cfg.tagline;
+        const inputTag = document.getElementById('cfg-tagline');
+        if (inputTag) inputTag.value = cfg.tagline;
+      }
+
+      if (cfg.announcement_banner) {
+        document.getElementById('banner-text').innerText = cfg.announcement_banner;
+        const inputBanner = document.getElementById('cfg-announcement');
+        if (inputBanner) inputBanner.value = cfg.announcement_banner;
+      }
+
+      if (cfg.whatsapp_number) {
+        const inputWpp = document.getElementById('cfg-wpp-number');
+        if (inputWpp) inputWpp.value = cfg.whatsapp_number;
+        const wppLink = document.getElementById('wpp-link');
+        const defaultMsg = encodeURIComponent(`Hola ${cfg.site_name || 'KDFLUX-Studio.dev'}, deseo cotizar un servicio técnico especializado.`);
+        wppLink.href = `https://wa.me/${cfg.whatsapp_number}?text=${defaultMsg}`;
+      }
+
+      if (cfg.whatsapp_display) {
+        const inputWppDisp = document.getElementById('cfg-wpp-display');
+        if (inputWppDisp) inputWppDisp.value = cfg.whatsapp_display;
+      }
+
+      if (cfg.workshop_hours) {
+        const inputHours = document.getElementById('cfg-hours');
+        if (inputHours) inputHours.value = cfg.workshop_hours;
+        const shopHours = document.getElementById('shop-hours-info');
+        if (shopHours) {
+          shopHours.innerHTML = `• <strong>Horario de Taller:</strong> ${cfg.workshop_hours}<br>• <strong>Recepción Digital:</strong> Asistente web activo 24/7.`;
+        }
+      }
+
+      if (cfg.chatbot_welcome) {
+        const inputBot = document.getElementById('cfg-chatbot-welcome');
+        if (inputBot) inputBot.value = cfg.chatbot_welcome;
+        const botBubble = document.getElementById('chat-initial-bubble');
+        if (botBubble) botBubble.innerText = cfg.chatbot_welcome;
+      }
+
+      // Renderizar servicios en tarjetas e imágenes en tabla
+      const svcList = (cfg.services && Array.isArray(cfg.services) && cfg.services.length) ? cfg.services : DEFAULT_SERVICES;
+      renderServicesTable(svcList);
+      populateCalcSelect(svcList);
+
+      // Renderizar tarjetas de Próximamente
+      if (cfg.upcoming_software && Array.isArray(cfg.upcoming_software)) {
+        renderUpcomingCards(cfg.upcoming_software);
+      }
+    }
+
+    function renderServicesTable(services) {
+      // 1. Grid Visual de Tarjetas con Imágenes Grandes
+      const grid = document.getElementById('services-cards-grid');
+      if (grid) {
+        grid.innerHTML = '';
+        services.forEach(s => {
+          const card = document.createElement('div');
+          card.className = 'card';
+          card.style.display = 'flex';
+          card.style.flexDirection = 'column';
+          card.style.justifyContent = 'space-between';
+          card.style.border = '1px solid rgba(255,215,0,0.3)';
+          card.style.background = 'linear-gradient(180deg, rgba(20,24,36,0.92) 0%, rgba(10,12,18,0.96) 100%)';
+          card.style.overflow = 'hidden';
+          card.style.padding = '0';
+          card.style.borderRadius = '14px';
+
+          const imgSrc = s.icon || s.image || '/static/icons/icon_tools.jpg';
+          const badgeText = s.badge || 'Taller Certificado';
+
+          card.innerHTML = `
+            <div style="position:relative; width:100%; height:160px; overflow:hidden; background:#05070e;">
+              <img src="${imgSrc}" alt="${s.name}" onerror="this.src='/static/icons/icon_tools.jpg'" style="width:100%; height:100%; object-fit:cover; transition:transform 0.35s ease;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+              <span class="badge badge-gold" style="position:absolute; top:10px; right:10px; box-shadow:0 2px 10px rgba(0,0,0,0.85);">${badgeText}</span>
+              <span class="badge badge-cyan" style="position:absolute; bottom:10px; left:10px; box-shadow:0 2px 10px rgba(0,0,0,0.85);">⏱️ ${s.time}</span>
+            </div>
+            <div style="padding:16px; display:flex; flex-direction:column; flex:1; justify-content:space-between;">
+              <div>
+                <h4 style="font-size:1.02rem; color:#ffd700; margin-bottom:8px; font-weight:700;">${s.name}</h4>
+                <div style="font-size:0.8rem; color:var(--silver); margin-bottom:8px;">
+                  <strong style="color:var(--cyan);">Soporte:</strong> ${s.supported}
+                </div>
+                <div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:12px;">
+                  <strong>Protocolo:</strong> ${s.protocol}
+                </div>
+              </div>
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+                  <span style="font-size:0.8rem; color:var(--silver);">Inversión:</span>
+                  <span class="price-tag" style="font-size:1.05rem; font-weight:800; color:#34d399;">$${s.price_min} - $${s.price_max} ${s.currency || 'MXN'}</span>
+                </div>
+                <button onclick="requestQuote('${s.name.replace(/'/g, "\\'")}', ${s.default_quote || s.price_min})" class="btn-action btn-green" style="width:100%; justify-content:center; padding:10px 14px; font-size:0.85rem; font-weight:700;">
+                  ⚡ Cotizar este Servicio
+                </button>
+              </div>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      // 2. Tabla Detallada con Imágenes en la Columna de Nombre
+      const tbody = document.getElementById('services-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      services.forEach(s => {
+        const tr = document.createElement('tr');
+        const iconSrc = s.icon || s.image || '/static/icons/icon_tools.jpg';
+        tr.innerHTML = `
+          <td>
+            <div style="display:flex; align-items:center; gap:12px;">
+              <img src="${iconSrc}" alt="${s.name}" onerror="this.src='/static/icons/icon_tools.jpg'" style="width:42px; height:42px; border-radius:10px; object-fit:cover; border:1.5px solid rgba(255,215,0,0.55); box-shadow:0 0 10px rgba(255,215,0,0.25); flex-shrink:0;">
+              <div>
+                <div style="font-weight:700; color:#ffffff; font-size:0.92rem;">${s.name}</div>
+                <div style="font-size:0.72rem; color:var(--cyan);">${s.badge || 'Taller Certificado'}</div>
+              </div>
+            </div>
+          </td>
+          <td>${s.supported}</td>
+          <td>${s.time}</td>
+          <td>${s.protocol}</td>
+          <td class="price-tag">$${s.price_min} - $${s.price_max} ${s.currency || 'MXN'}</td>
+          <td>
+            <button onclick="requestQuote('${s.name.replace(/'/g, "\\'")}', ${s.default_quote || s.price_min})" class="btn-action" style="padding:6px 12px; font-size:0.78rem;">
+              Cotizar
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function populateCalcSelect(services) {
+      const sel = document.getElementById('calc-service-select');
+      if (!sel) return;
+      sel.innerHTML = '<option value="">-- Selecciona el servicio a cotizar --</option>';
+      services.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.innerText = `${s.name} ($${s.price_min} - $${s.price_max})`;
+        opt.dataset.min = s.price_min;
+        opt.dataset.max = s.price_max;
+        opt.dataset.name = s.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function updateCalcEstimate() {
+      const sel = document.getElementById('calc-service-select');
+      const res = document.getElementById('calc-estimate-result');
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt || !opt.dataset.name) {
+        res.innerText = '';
+        return;
+      }
+      res.innerText = `Estimado para ${opt.dataset.name}: $${opt.dataset.min} a $${opt.dataset.max} MXN (Sujeto a revisión física).`;
+    }
+
+    function sendCalculatedQuote() {
+      const sel = document.getElementById('calc-service-select');
+      const model = document.getElementById('calc-model-input').value.trim() || 'Modelo no especificado';
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt || !opt.dataset.name) {
+        alert('Por favor selecciona primero un servicio para cotizar.');
+        return;
+      }
+      const sName = opt.dataset.name;
+      const wppNum = (portalConfig && portalConfig.whatsapp_number) || '5215500000000';
+      const msg = encodeURIComponent(`Hola KDFLUX-Studio.dev, deseo cotizar el servicio de *${sName}* para mi equipo *${model}* (Rango: $${opt.dataset.min} - $${opt.dataset.max} MXN). ¿Tienen disponibilidad?`);
+      window.open(`https://wa.me/${wppNum}?text=${msg}`, '_blank');
+    }
+
+    function renderUpcomingCards(upcoming) {
+      const container = document.getElementById('upcoming-cards-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      upcoming.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.style.borderColor = 'rgba(251, 146, 60, 0.3)';
+        card.innerHTML = `
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
+              <div class="card-title" style="color:#fdba74;">${item.name}</div>
+              <span class="badge badge-upcoming" style="font-size:0.65rem;">${item.badge || 'PRÓXIMAMENTE'}</span>
+            </div>
+            <div class="card-desc">${item.description}</div>
+            <div class="card-meta"><span>Categoría: ${item.category}</span><span>Estado: Próximamente</span></div>
+          </div>
+          <button class="btn-disabled" onclick="showUpcomingModal('${item.id}')">
+            ${item.button_text || '🔒 Próximamente'}
+          </button>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function showUpcomingModal(itemId) {
+      let item = null;
+      if (portalConfig && portalConfig.upcoming_software) {
+        item = portalConfig.upcoming_software.find(u => u.id === itemId);
+      }
+      if (!item) {
+        item = {
+          name: 'Software en Desarrollo',
+          badge: 'PRÓXIMAMENTE',
+          modal_message: 'Este módulo se encuentra en proceso de integración para el ecosistema KDF. ¡Muy pronto disponible!'
+        };
+      }
+      document.getElementById('modal-title').innerText = item.name;
+      document.getElementById('modal-badge').innerText = item.badge || 'PRÓXIMAMENTE';
+      document.getElementById('modal-body').innerText = item.modal_message || item.description;
+      document.getElementById('upcoming-modal').classList.add('active');
+    }
+
+    function closeUpcomingModal() {
+      document.getElementById('upcoming-modal').classList.remove('active');
+    }
+
+    function openMasterAccessModal() {
+      document.getElementById('master-modal').classList.add('active');
+    }
+
+    function closeMasterAccessModal() {
+      document.getElementById('master-modal').classList.remove('active');
+    }
+
+    function requestQuote(serviceName, defaultPrice) {
+      switchTab('tab-soporte', document.querySelectorAll('.tab-btn')[3]);
+      const log = document.getElementById('chat-log-box');
+      const b1 = document.createElement('div');
+      b1.className = 'chat-bubble bubble-user';
+      b1.innerText = `Hola, quiero cotizar: ${serviceName}`;
+      log.appendChild(b1);
+
+      const b2 = document.createElement('div');
+      b2.className = 'chat-bubble bubble-bot';
+      b2.innerHTML = `Excelente elección. El servicio de <strong>${serviceName}</strong> tiene un costo estimado de <strong>$${defaultPrice} MXN</strong> con garantía por escrito. ¿Cuál es el modelo exacto de tu equipo?`;
+      log.appendChild(b2);
+      log.scrollTop = log.scrollHeight;
+
+      const wpp = document.getElementById('wpp-link');
+      const wppNum = (portalConfig && portalConfig.whatsapp_number) || '5215500000000';
+      const msg = encodeURIComponent(`Hola KDFLUX-Studio.dev, vi la cotización de ${serviceName} ($${defaultPrice} MXN) y requiero servicio para mi equipo.`);
+      wpp.href = `https://wa.me/${wppNum}?text=${msg}`;
+    }
+
+    function sendClientMessage() {
+      const input = document.getElementById('client-chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const log = document.getElementById('chat-log-box');
+      const ub = document.createElement('div');
+      ub.className = 'chat-bubble bubble-user';
+      ub.innerText = text;
+      log.appendChild(ub);
+      input.value = '';
+      log.scrollTop = log.scrollHeight;
+
+      fetch('/api/chat', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ message: text, category: 'CustomerSupport', engine: 'auto' })
+      })
+      .then(r => r.json())
+      .then(d => {
+        const bb = document.createElement('div');
+        bb.className = 'chat-bubble bubble-bot';
+        bb.innerHTML = d.reply || 'Recibido. En un momento el técnico maestro confirmará tu solicitud.';
+        log.appendChild(bb);
+        log.scrollTop = log.scrollHeight;
+      })
+      .catch(e => {
+        const bb = document.createElement('div');
+        bb.className = 'chat-bubble bubble-bot';
+        bb.innerText = 'Gracias por comunicarte. Puedes contactarnos directo por WhatsApp para agendar tu recepción.';
+        log.appendChild(bb);
+        log.scrollTop = log.scrollHeight;
+      });
+    }
+
+    function trackOrder() {
+      const q = document.getElementById('track-input').value.trim();
+      const res = document.getElementById('track-result');
+      if (!q) {
+        res.innerText = 'Por favor ingresa un folio o número IMEI.';
+        return;
+      }
+      res.innerHTML = '<em>Consultando base de datos de taller...</em>';
+
+      fetch('/api/v1/support/track', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ query: q })
+      })
+      .then(r => r.json())
+      .then(d => {
+        if (d.status === 'ok') {
+          res.innerHTML = `
+            <div style="color:var(--green); font-weight:bold; margin-bottom:4px;">✓ ORDEN ENCONTRADA: ${d.order_id}</div>
+            <div>• <strong>Dispositivo:</strong> ${d.device}</div>
+            <div>• <strong>Servicio:</strong> ${d.service}</div>
+            <div>• <strong>Estado Actual:</strong> <span style="color:var(--gold); font-weight:bold;">${d.state}</span></div>
+            <div>• <strong>Diagnóstico Técnico:</strong> ${d.diagnosis}</div>
+            <div style="margin-top:6px; font-size:0.75rem; color:#94a3b8;">Última actualización: ${d.updated_at}</div>
+          `;
+        } else {
+          res.innerHTML = `<span style="color:var(--danger);">✗ ${d.message || 'No se encontró ninguna orden con ese identificador. Verifica tu folio.'}</span>`;
+        }
+      })
+      .catch(err => {
+        res.innerText = 'Error al consultar: ' + err;
+      });
+    }
+
+    function savePortalConfig() {
+      const updated = {
+        ...portalConfig,
+        site_name: document.getElementById('cfg-site-name').value.trim(),
+        tagline: document.getElementById('cfg-tagline').value.trim(),
+        announcement_banner: document.getElementById('cfg-announcement').value.trim(),
+        whatsapp_number: document.getElementById('cfg-wpp-number').value.trim(),
+        whatsapp_display: document.getElementById('cfg-wpp-display').value.trim(),
+        workshop_hours: document.getElementById('cfg-hours').value.trim(),
+        chatbot_welcome: document.getElementById('cfg-chatbot-welcome').value.trim()
+      };
+
+      fetch('/api/portal/config', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(updated)
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res.success) {
+          portalConfig = res.config;
+          applyConfigToUI(res.config);
+          alert('✅ ¡Configuración guardada exitosamente y aplicada a todo el portal!');
+        } else {
+          alert('❌ Error al guardar configuración: ' + (res.error || 'Desconocido'));
+        }
+      })
+      .catch(err => {
+        alert('❌ Error al conectar con el servidor: ' + err);
+      });
+    }
+
+    // =========================================================================
+    // COMPARTIR REMOTAMENTE: LLAMAR EN VIVO & MANDAR AUDIOS (VOZ REAL)
+    // =========================================================================
+    let inRemoteCall = false;
+    let callRecognition = null;
+    let ringAudioCtx = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recordingInterval = null;
+    let recordingSeconds = 0;
+    let isRecordingAudio = false;
+
+    // --- GRABACIÓN Y ENVÍO DE AUDIO REAL ---
+    function toggleAudioRecording() {
+      if (isRecordingAudio) {
+        stopAndSendAudio();
+      } else {
+        startAudioRecording();
+      }
+    }
+
+    async function startAudioRecording() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        recordingSeconds = 0;
+        
+        let mimeType = 'audio/webm';
+        if (!MediaRecorder.isTypeSupported('audio/webm')) {
+          mimeType = MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '';
+        }
+        
+        mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) audioChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+        };
+
+        mediaRecorder.start();
+        isRecordingAudio = true;
+        
+        document.getElementById('remote-record-hud').style.display = 'flex';
+        document.getElementById('record-timer').innerText = '00:00';
+        const micBtn = document.getElementById('btn-portal-audio-record');
+        if (micBtn) {
+          micBtn.innerHTML = '⏹️ Parar & Mandar';
+          micBtn.style.background = '#ef4444';
+          micBtn.style.color = '#fff';
+        }
+
+        recordingInterval = setInterval(() => {
+          recordingSeconds++;
+          const m = String(Math.floor(recordingSeconds / 60)).padStart(2, '0');
+          const s = String(recordingSeconds % 60).padStart(2, '0');
+          document.getElementById('record-timer').innerText = `${m}:${s}`;
+        }, 1000);
+
+      } catch (err) {
+        alert('Permiso de micrófono requerido o no disponible en este dispositivo: ' + err.message);
+      }
+    }
+
+    function cancelAudioRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+      clearInterval(recordingInterval);
+      isRecordingAudio = false;
+      audioChunks = [];
+      document.getElementById('remote-record-hud').style.display = 'none';
+      const micBtn = document.getElementById('btn-portal-audio-record');
+      if (micBtn) {
+        micBtn.innerHTML = '🎙️ Mandar Audio';
+        micBtn.style.background = '';
+        micBtn.style.color = '';
+      }
+    }
+
+    function stopAndSendAudio() {
+      if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
+      
+      clearInterval(recordingInterval);
+      isRecordingAudio = false;
+      document.getElementById('remote-record-hud').style.display = 'none';
+      const micBtn = document.getElementById('btn-portal-audio-record');
+      if (micBtn) {
+        micBtn.innerHTML = '🎙️ Mandar Audio';
+        micBtn.style.background = '';
+        micBtn.style.color = '';
+      }
+
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+        const localAudioUrl = URL.createObjectURL(blob);
+
+        const log = document.getElementById('chat-log-box');
+        const ub = document.createElement('div');
+        ub.className = 'chat-bubble bubble-user';
+        ub.innerHTML = `
+          <div style="font-size:0.74rem; color:#ffd700; font-weight:bold; margin-bottom:4px;">🎙️ Nota de Audio Enviada (${recordingSeconds}s)</div>
+          <audio controls src="${localAudioUrl}" style="height:34px; max-width:240px; border-radius:20px; outline:none;"></audio>
+        `;
+        log.appendChild(ub);
+        log.scrollTop = log.scrollHeight;
+
+        // Enviar al backend KDF
+        const formData = new FormData();
+        formData.append('audio', blob, 'nota_remota.webm');
+        formData.append('sender', 'Cliente Remoto (Compartir)');
+
+        fetch('/api/remote/send_audio', {
+          method: 'POST',
+          body: formData
+        })
+        .then(r => r.json())
+        .then(d => {
+          const bb = document.createElement('div');
+          bb.className = 'chat-bubble bubble-bot';
+          bb.innerHTML = `
+            <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
+              <span>🤖</span> <strong>KDF Soporte:</strong>
+            </div>
+            <div>${d.reply || 'Nota de voz recibida y registrada en el taller.'}</div>
+            <div style="margin-top:6px;">
+              <button onclick="playSupportVoice('${(d.reply || 'Recibido').replace(/'/g, "\\'")}')" class="btn-action" style="padding:3px 8px; font-size:0.72rem;">🔊 Escuchar Respuesta</button>
+            </div>
+          `;
+          log.appendChild(bb);
+          log.scrollTop = log.scrollHeight;
+        })
+        .catch(err => {
+          const bb = document.createElement('div');
+          bb.className = 'chat-bubble bubble-bot';
+          bb.innerText = 'Nota de audio almacenada localmente. El taller la procesará de inmediato.';
+          log.appendChild(bb);
+          log.scrollTop = log.scrollHeight;
+        });
+      };
+
+      mediaRecorder.stop();
+    }
+
+    function playSupportVoice(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'es-MX';
+        utter.rate = 1.05;
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    // --- LLAMADA REMOTA EN VIVO (VOZ DUPLEX) ---
+    function toggleRemoteCall() {
+      if (inRemoteCall) {
+        hangupRemoteCall();
+      } else {
+        startRemoteCall();
+      }
+    }
+
+    function playRemoteRingTone() {
+      try {
+        ringAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc1 = ringAudioCtx.createOscillator();
+        const osc2 = ringAudioCtx.createOscillator();
+        const gain = ringAudioCtx.createGain();
+        osc1.frequency.value = 440;
+        osc2.frequency.value = 480;
+        gain.gain.value = 0.08;
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(ringAudioCtx.destination);
+        osc1.start();
+        osc2.start();
+        setTimeout(() => {
+          gain.gain.exponentialRampToValueAtTime(0.0001, ringAudioCtx.currentTime + 0.5);
+          setTimeout(() => {
+            try { osc1.stop(); osc2.stop(); ringAudioCtx.close(); } catch(e){}
+          }, 600);
+        }, 1000);
+      } catch(e) {}
+    }
+
+    function startRemoteCall() {
+      inRemoteCall = true;
+      playRemoteRingTone();
+      
+      document.getElementById('remote-call-hud').style.display = 'flex';
+      document.getElementById('call-status-label').innerText = 'Conectando Llamada con Taller KDF...';
+      document.getElementById('call-sub-label').innerText = 'Timbrando en el dispositivo del taller...';
+      
+      const callBtn = document.getElementById('btn-portal-call');
+      if (callBtn) {
+        callBtn.innerText = '🔴 Colgar Llamada';
+        callBtn.style.background = '#ef4444';
+        callBtn.style.color = '#fff';
+      }
+
+      fetch('/api/remote/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'start', caller: 'Cliente Remoto' })
+      })
+      .then(r => r.json())
+      .then(d => {
+        document.getElementById('call-status-label').innerText = '📞 Llamada Conectada en Vivo';
+        document.getElementById('call-sub-label').innerText = 'Micrófono abierto · Habla con libertad';
+        playSupportVoice('Llamada conectada con el taller KDF. ¿En qué podemos ayudarte?');
+        initCallSpeechRecognition();
+      })
+      .catch(() => {
+        document.getElementById('call-status-label').innerText = '📞 Llamada Local Activa';
+        document.getElementById('call-sub-label').innerText = 'Micrófono abierto';
+        initCallSpeechRecognition();
+      });
+    }
+
+    function initCallSpeechRecognition() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) return;
+      try {
+        callRecognition = new SpeechRec();
+        callRecognition.lang = 'es-MX';
+        callRecognition.continuous = true;
+        callRecognition.interimResults = false;
+
+        callRecognition.onresult = (e) => {
+          const last = e.results[e.results.length - 1];
+          const text = last[0].transcript.trim();
+          if (text) {
+            const log = document.getElementById('chat-log-box');
+            const ub = document.createElement('div');
+            ub.className = 'chat-bubble bubble-user';
+            ub.innerHTML = `🗣️ <strong>Tú (en llamada):</strong> ${text}`;
+            log.appendChild(ub);
+            log.scrollTop = log.scrollHeight;
+
+            fetch('/api/chat', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({ message: text, category: 'RemoteCallSupport', engine: 'auto' })
+            })
+            .then(r => r.json())
+            .then(data => {
+              const rep = data.reply || 'Entendido.';
+              const bb = document.createElement('div');
+              bb.className = 'chat-bubble bubble-bot';
+              bb.innerHTML = `🤖 <strong>KDF Taller:</strong> ${rep}`;
+              log.appendChild(bb);
+              log.scrollTop = log.scrollHeight;
+              playSupportVoice(rep);
+            });
+          }
+        };
+
+        callRecognition.start();
+      } catch(e) {}
+    }
+
+    function hangupRemoteCall() {
+      inRemoteCall = false;
+      if (callRecognition) {
+        try { callRecognition.stop(); } catch(e){}
+        callRecognition = null;
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      document.getElementById('remote-call-hud').style.display = 'none';
+      const callBtn = document.getElementById('btn-portal-call');
+      if (callBtn) {
+        callBtn.innerText = '📞 Iniciar Llamada';
+        callBtn.style.background = '';
+        callBtn.style.color = '';
+      }
+
+      fetch('/api/remote/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'hangup', caller: 'Cliente Remoto' })
+      }).catch(() => {});
+    }
+
+    // --- MODAL DE COMPARTIR REMOTAMENTE ---
+    function openRemoteShareModal() {
+      const modal = document.getElementById('remote-share-modal');
+      const input = document.getElementById('remote-share-url');
+      const loc = window.location.origin + '/soporte';
+      input.value = loc;
+      modal.classList.add('active');
+    }
+
+    function closeRemoteShareModal() {
+      document.getElementById('remote-share-modal').classList.remove('active');
+    }
+
+    function copyRemoteShareUrl() {
+      const input = document.getElementById('remote-share-url');
+      navigator.clipboard.writeText(input.value)
+        .then(() => alert('✅ Enlace de Compartir Remotamente copiado:\n' + input.value))
+        .catch(() => alert('Copia el enlace manualmente: ' + input.value));
+    }
+
+    function promptInstallPWA() {
+      if (window.deferredPWA) {
+        window.deferredPWA.prompt();
+      } else {
+        alert('Para instalar en Android: Abre el menú de tu navegador (los 3 puntos) y selecciona "Agregar a la pantalla de inicio".');
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      window.deferredPWA = e;
+    });
+
+    // Iniciar carga al abrir
+    document.addEventListener('DOMContentLoaded', () => {
+      loadPortalConfig();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KDF Nexus</string>
+    <string name="header_title">KDF NEXUS</string>
+    <string name="header_subtitle">ORQUESTADOR IA MULTI-ENLACE</string>
+    <string name="status_probing">SONDEANDO NODOS...</string>
+    <string name="status_offline">SIN ENLACE KDF (MANTÉN PARA IP)</string>
+    <string name="status_online_prefix">ACTIVO: </string>
+    <string name="btn_tts_on">🔊</string>
+    <string name="btn_tts_off">🔇</string>
+    <string name="btn_export_chat">📤 Exportar</string>
+    <string name="btn_new_chat">＋</string>
+    <string name="btn_attach">📎</string>
+    <string name="btn_mic">🎤</string>
+    <string name="btn_send">▶</string>
+    <string name="btn_remove_file">✖</string>
+    <string name="btn_msg_audio">🔊 Audio</string>
+    <string name="btn_msg_stop_audio">⏹ Parar</string>
+    <string name="btn_msg_copy">📋 Copiar</string>
+    <string name="btn_msg_share">📤</string>
+    <string name="input_hint">Escribe un comando o consulta a KDF Nexus...</string>
+    <string name="dialog_net_title">Configuración de Red / Nodo KDF</string>
+    <string name="dialog_net_hint">http://192.168.100.17:8888</string>
+    <string name="dialog_save_probe">Guardar y Sondear</string>
+    <string name="dialog_cancel">Cancelar</string>
+    <string name="dialog_new_chat_title">Nuevo Chat KDF</string>
+    <string name="dialog_new_chat_msg">¿Deseas limpiar todo el historial de conversación actual e iniciar una nueva sesión?</string>
+    <string name="dialog_confirm_clear">Limpiar</string>
+    <string name="toast_copied">Respuesta copiada al portapapeles</string>
+    <string name="toast_chat_cleared">Historial reiniciado</string>
+    <string name="toast_tts_auto_on">Lectura automática activada (es-MX)</string>
+    <string name="toast_tts_auto_off">Lectura automática desactivada</string>
+    <string name="welcome_bot_message">⚡ **Núcleo KDF Nexus v1.0.0 Inicializado.**\n\nArquitectura Multi-Enlace activa:\n1. Wi-Fi Módem (`192.168.100.17:8888`)\n2. Loopback Termux (`127.0.0.1:8888`)\n3. Malla WireGuard (`10.88.0.1:8888`)\n4. Hotspot Offline (`192.168.43.1:8888`)\n5. Nodo Personalizado\n\nMantén presionado el indicador de red superior para configurar una IP/VPN manual o toca cualquier nodo para reconectar.</string>
+</resources>

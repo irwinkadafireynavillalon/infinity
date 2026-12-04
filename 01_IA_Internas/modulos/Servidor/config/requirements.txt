@@ -1,0 +1,8 @@
+# anthropic  (no instalado aquí: revisar)
+# llama_cpp  (no instalado aquí: revisar)
+fastapi==0.162.5
+httpx==0.28.1
+numpy==2.5.5
+pillow==13.0.0
+pydantic==2.14.3
+pyflakes==4.1.0

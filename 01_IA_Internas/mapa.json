@@ -1,0 +1,115 @@
+motor_central/
+├── configuracion.py
+│
+├── orquestador/                  (el "cerebro")
+│   ├── chatbot/                  (historial, reproducir/compartir respuesta)
+│   ├── asistente/                (configuración del asistente)
+│   ├── catorce_funciones/        (las 14 fases, un archivo cada una)
+│   ├── creacion_multimedia/      (modelos y herramientas de imagen/video)
+│   ├── nix_droid/                (sin IP/puertos, llamadas directas de función)
+│   │   ├── gestor_paquetes.py    (propone → espera tu "sí" → instala)
+│   │   └── estado.py
+│   ├── librerias/
+│   └── configuracion_orquestador.py
+│
+├── ia_locales/
+│   ├── modelos/                  (los .gguf descargados)
+│   ├── herramientas/
+│   ├── librerias/
+│   └── configuracion_ia_local.py
+│
+├── comite_agentes/               (capa de supervisión)
+│   ├── orquestador.py            (reparte el trabajo)
+│   ├── ia_local.py               (piensa/responde)
+│   ├── buscador_documentos.py    (RAG)
+│   ├── regulador.py              (el refutador: audita antes de dar por bueno)
+│   ├── constructor.py            (ejecuta/escribe)
+│   ├── vigia.py                  (revisa que todo siga vivo)
+│   ├── notificador.py            (te avisa)
+│   └── estado.py                 (qué hace cada uno ahorita)
+│
+├── verificacion/                 (pruebas de código, distinto al regulador)
+│   ├── pruebas_automaticas.py
+│   ├── validador_cambios.py
+│   └── estado.py
+│
+├── web/                          (solo buscar/descargar/conectar)
+│   ├── buscador.py
+│   ├── descargador.py
+│   └── conectores/               (AI Studio, GitHub, Android Studio, Claude…)
+│
+├── terminal/                     (acceso total, visible en el chat)
+│   ├── ejecutor.py
+│   ├── lista_permitidos.py
+│   ├── supervisor.py
+│   └── estado.py
+│
+├── seguridad/
+├── observabilidad/
+├── audio_voz/
+│
+├── memoria/
+│   ├── memoria_persistente.py
+│   ├── preferencias_usuario.py
+│   └── estado.py
+│
+├── acceso_root/
+│   ├── shizuku/
+│   │   ├── vinculador_modo_facil.py   (asistente paso a paso)
+│   │   ├── puente_shizuku.py          (conexión real)
+│   │   └── estado.py
+│   ├── shell_root/
+│   │   ├── ejecutor_root.py
+│   │   └── estado.py
+│   └── configuracion_acceso.py
+│
+├── google_cloud/
+│   ├── consola_admin.py          (proyectos, cuentas)
+│   ├── cloud_shell_puente.py
+│   └── estado.py
+│
+├── estudios/                     (con interfaz, tipo AI Studio)
+│   ├── interfaz/
+│   ├── plantillas_proyectos/
+│   ├── editor_codigo.py
+│   ├── compilador.py             (Android, iOS, web, tablets, SmartTV, auto, smartwatch)
+│   └── descargador_github.py
+│
+├── taller/                       (con interfaz: diagnóstico, firmwares)
+│   ├── interfaz/
+│   ├── diagnosticos.py
+│   ├── firmwares/                (oficiales y personalizados)
+│   ├── scripts_reparacion/
+│   └── descargador_github.py
+│
+├── integraciones/
+│   ├── gestor_env.py             (.env simple, reemplaza claves viejas por nuevas)
+│   ├── vinculacion_google.py
+│   ├── vinculacion_github.py     (edita en GitHub primero, luego instala)
+│   ├── proveedores_ia.py        (Claude, Gemini, otros)
+│   └── estado.py
+│
+├── permisos/
+│   ├── permisos_sistema.py       (sobre otras apps, 1er/2do plano)
+│   ├── notificaciones.py
+│   └── estado.py
+│
+├── biblioteca/
+│   ├── cache_conocimiento/       (~200MB, por tema)
+│   │   ├── programacion_y_dev/   (lenguajes, frameworks, herramientas)
+│   │   └── mi_zona/
+│   │       ├── gobierno_y_tramites.py
+│   │       ├── mapas_y_ubicaciones.py
+│   │       ├── redes_y_paginas_oficiales.py
+│   │       ├── noticias_y_avisos.py
+│   │       ├── alertas_apellidos.py
+│   │       ├── zonas_monitoreadas.py
+│   │       ├── alertas_sanitarias.py   (fumigaciones)
+│   │       └── actualizador.py         (cada 3 meses)
+│   ├── buscador_local.py         (embeddings: busca aquí antes de internet)
+│   └── estado.py                 (última actualización, qué tan llena está)
+│
+└── utilidades/                   (solo mantenimiento, nunca borra ni optimiza)
+    ├── iniciar_motor.py
+    ├── verificar_salud.py
+    └── limpiar_temporales.py

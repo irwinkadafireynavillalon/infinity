@@ -1,0 +1,22 @@
+# Configuración centralizada de Infinity / KDF-LX-AO (Servidor 4444 + derivados + MCP 8080)
+
+mode: offline  # 'offline' o 'online'
+
+engine:
+  llm: llama        # llama-server / llama-cpp-python
+  runtime: python   # FastAPI / Uvicorn
+
+ports:
+  taller: 4442      # Diagnóstico, reparación, ADB/Fastboot
+  studio: 4443      # Creación de apps Android / APK / CLIs
+  llama: 4444       # Servidor principal LLaMA local (llama-server)
+  ui: 4445          # Interfaz web y orquestador principal (derivado de 4444)
+  api: 4446         # API FastAPI chat / embeddings / RAG
+  media: 4447       # Generación y edición de imágenes/video
+  memory: 4448      # Memoria local FTS5 (200 MB)
+  mcp: 8080         # Servidor MCP (termux-mcp / puente Python)
+
+paths:
+  models_dir: "../../models/Modelos_GGUF"
+  modulos_dir: ".."
+  logs_dir: "../logs"

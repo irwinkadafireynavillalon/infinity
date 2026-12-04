@@ -1,0 +1,6 @@
+{
+  "name": "KDF STUDIO TOOLS Super LuX AO",
+  "description": "KDF STUDIO TOOLS Super LuX AO - Entorno de desarrollo, Servidor Orquestador AO y Herramientas de Sistema",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
