@@ -34,14 +34,15 @@ PROJECT_MARKERS = (
 PORTS = [
     {"name": "Taller", "port": 4442, "url": "http://127.0.0.1:4442"},
     {"name": "Studio", "port": 4443, "url": "http://127.0.0.1:4443"},
-    {"name": "Llama", "port": 4444, "url": "http://127.0.0.1:4444"},
-    {"name": "Chat Infinity", "port": 4445, "url": "http://127.0.0.1:4445"},
-    {"name": "API", "port": 4446, "url": "http://127.0.0.1:4446"},
+    {"name": "Llama / Inferencia", "port": 4444, "url": "http://127.0.0.1:4444"},
+    {"name": "Infinity / Cerebro", "port": 4445, "url": "http://127.0.0.1:4445"},
     {"name": "Media", "port": 4447, "url": "http://127.0.0.1:4447"},
-    {"name": "Memoria", "port": 4448, "url": "http://127.0.0.1:4448"},
-    {"name": "MCP Catalog", "port": 4451, "url": "http://127.0.0.1:4451"},
-    {"name": "Portal Servidor", "port": 3333, "url": "http://127.0.0.1:3333"},
-    {"name": "MCP Bridge", "port": 8080, "url": "http://127.0.0.1:8080"},
+    {"name": "Seguridad", "port": 4448, "url": "http://127.0.0.1:4448"},
+    {"name": "Sistema", "port": 4449, "url": "http://127.0.0.1:4449"},
+    {"name": "Archivos", "port": 4450, "url": "http://127.0.0.1:4450"},
+    {"name": "Cliente / Catálogo MCP", "port": 4451, "url": "http://127.0.0.1:4451"},
+    {"name": "termux-mcp (externo, no modificar)", "port": 8080, "url": "http://127.0.0.1:8080"},
+    {"name": "Portal de administración", "port": 3333, "url": "http://127.0.0.1:3333"},
 ]
 
 
