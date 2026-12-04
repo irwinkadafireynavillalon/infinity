@@ -79,6 +79,7 @@ case "$ACTION" in
         pkill -f "llama_cpp\.server.*4444" || true
         pkill -f "placeholder_llama_server\.py" || true
         pkill -f "modulos\.(Servidor\.(ui|api)|Studio|Taller|Media|Memoria)" || true
+        pkill -f "modulos\.MCP\.server" || true
         pkill -f "termux-mcp" || true
         pkill -f "mcp_server_fallback\.py" || true
         echo "Todos los servicios detenidos."
