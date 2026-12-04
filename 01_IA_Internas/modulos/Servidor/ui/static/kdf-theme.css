@@ -85,3 +85,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .constructor-mode-toggle[aria-pressed="true"]{background:linear-gradient(135deg,var(--kdf-accent),var(--kdf-accent-2))!important;color:#15131b!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--kdf-accent) 20%,transparent),0 0 18px color-mix(in srgb,var(--kdf-accent) 35%,transparent)}
 .constructor-mode-status{font-size:.68rem;color:var(--kdf-accent);max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.constructor-mode-toggle{padding:7px 9px!important;font-size:.7rem}.constructor-mode-status{display:none}.sidebar-accordion>summary{padding:10px;font-size:.78rem}}
+
+.sidebar-accordion .accordion-summary-icon svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sidebar-accordion .nav-icon svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body button.constructor-mode-toggle:not(.composer-icon-btn):not(.icon-btn):not(.nav-link-btn):not(.hub-tab){background:linear-gradient(135deg,color-mix(in srgb,var(--kdf-accent) 20%,var(--kdf-surface)),color-mix(in srgb,var(--kdf-accent-2) 12%,var(--kdf-surface-2)))!important;color:var(--kdf-text)!important;border-color:color-mix(in srgb,var(--kdf-accent) 55%,var(--kdf-accent-2))!important}
+body button.constructor-mode-toggle[aria-pressed="true"]:not(.composer-icon-btn):not(.icon-btn):not(.nav-link-btn):not(.hub-tab){background:linear-gradient(135deg,var(--kdf-accent),var(--kdf-accent-2))!important;color:#15131b!important}
