@@ -537,7 +537,7 @@ async def automation_run(request: Request):
     task_id = body.get("task_id")
     if not task_id:
         raise HTTPException(status_code=400, detail="Falta task_id")
-    return await run_task(task_id)
+    return await run_task(task_id, confirm=body.get("confirm") is True)
 
 
 async def _proxy_media(endpoint: str, request: Request):
