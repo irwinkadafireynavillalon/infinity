@@ -227,6 +227,7 @@ def chatgpt_authorization_url()->dict[str,str]:
         "nonce":nonce,
         "code_challenge_method":"S256",
         "code_challenge":challenge,
+        "prompt":"consent",
     }
     if is_new:
         params["agent_name_hint"]="Infinity"
