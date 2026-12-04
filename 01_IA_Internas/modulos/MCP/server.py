@@ -65,8 +65,8 @@ def _get_infinity_tools() -> list[dict]:
         {"name": "media_analyze_image", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Analizar imagen local (4447)"},
         {"name": "media_generate_video", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Generar video procedural local (4447)"},
         {"name": "media_edit_video", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Editar video local (4447)"},
-        {"name": "memory_search", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Buscar en memoria FTS5 (4448)"},
-        {"name": "memory_add", "origin": "Infinity", "active": True, "requires_confirmation": True, "description": "Guardar nota en memoria FTS5 (4448)"},
+        {"name": "memory_search", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Buscar en memoria interna de Infinity (4445)"},
+        {"name": "memory_add", "origin": "Infinity", "active": True, "requires_confirmation": True, "description": "Guardar nota en memoria interna de Infinity (4445)"},
     ]
     skills_dir = MODULOS_DIR / "Infinity" / "skills"
     if skills_dir.exists():
