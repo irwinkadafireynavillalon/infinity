@@ -55,6 +55,7 @@ jobs:
           python - <<'PY'
           from modulos.Infinity.registry import REGISTRY, SERVICES
           from modulos.Infinity.orchestrator import CAPABILITIES, plan_request
+          from modulos.Infinity.extension_manager import capability_owner, module_supports_capability, extension_catalog
           assert REGISTRY["product"] == "Infinity"
           assert len(CAPABILITIES) == 14
           assert SERVICES["inference"]["port"] == 4444
@@ -63,6 +64,10 @@ jobs:
           assert all(item.get("port") != 8080 for item in SERVICES.values())
           assert plan_request("crea una imagen")["capability"] == "media"
           assert plan_request("escribe código Python")["capability"] == "programming"
+          assert capability_owner("media") == "media"
+          assert module_supports_capability("media", "media")
+          assert not module_supports_capability("memory", "media")
+          assert all("implemented" in item for item in extension_catalog()["capabilities"])
           print("Infinity registry and capability routing: OK")
           PY
       - name: Validate JavaScript syntax
