@@ -1,7 +1,9 @@
 import asyncio
+import base64
 import json
 import os
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -19,6 +21,8 @@ from modulos.Infinity.libs.orchestrator_router import (
 )
 from modulos.Memoria.memory import add_document, count_documents, list_documents, search as memory_search
 from modulos.Seguridad.observability.log import get_observability_snapshot, record_event
+from modulos.Infinity.audio_voz.transcribir_a_texto import transcribir as transcribir_audio
+from modulos.Infinity.audio_voz.texto_a_voz import sintetizar as sintetizar_voz
 from modulos.Memoria.vector_store.store import add_vector, list_vectors, search_vector, stats as vector_stats
 
 app = FastAPI(title="Infinity UI")
@@ -306,6 +310,53 @@ async def chat(request: Request):
     except httpx.RequestError as e:
         record_event("chat", f"Conexión fallida: {e}", model=selected_model, status="error")
         raise HTTPException(status_code=503, detail=f"No se pudo conectar con llama-server (4444): {e}")
+
+
+@app.post("/voice/transcribe")
+async def voice_transcribe(request: Request):
+    """Recibe audio base64 y lo transcribe con el motor local configurado."""
+    body = await request.json()
+    encoded = body.get("audio_base64") or ""
+    if "," in encoded and encoded.startswith("data:"):
+        encoded = encoded.split(",", 1)[1]
+    if not encoded:
+        raise HTTPException(status_code=400, detail="Falta audio_base64")
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Audio base64 inválido")
+    suffix = str(body.get("extension") or "webm").lstrip(".")
+    if suffix not in {"webm", "wav", "m4a", "mp3", "ogg", "mp4"}:
+        suffix = "webm"
+    fd, temp_path = tempfile.mkstemp(prefix="infinity_voice_", suffix="." + suffix)
+    try:
+        with os.fdopen(fd, "wb") as audio_file:
+            audio_file.write(raw)
+        result = await asyncio.to_thread(transcribir_audio, temp_path, str(body.get("language") or "es"))
+        if not result.get("ok"):
+            raise HTTPException(status_code=503, detail=result.get("motivo", "No se pudo transcribir"))
+        return result
+    finally:
+        try:
+            os.unlink(temp_path)
+        except OSError:
+            pass
+
+
+@app.post("/voice/speak")
+async def voice_speak(request: Request):
+    """Genera voz con Piper o usa el motor de voz de Termux."""
+    body = await request.json()
+    texto = str(body.get("text") or "").strip()
+    if not texto:
+        raise HTTPException(status_code=400, detail="Falta el texto")
+    result = await asyncio.to_thread(sintetizar_voz, texto)
+    if not result.get("ok"):
+        raise HTTPException(status_code=503, detail=result.get("error", "Motor de voz no disponible"))
+    ruta = result.get("ruta_audio")
+    if ruta and Path(ruta).is_file():
+        return FileResponse(ruta, media_type="audio/wav", filename=Path(ruta).name)
+    return result
 
 
 @app.post("/embeddings")
