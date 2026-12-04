@@ -260,8 +260,12 @@ async def chat(request: Request):
     if rag_snippets:
         sys_prompt += "\n\nContexto local recuperado (RAG/Memoria):\n" + "\n".join(rag_snippets[:5])
 
-    if sys_prompt and (not messages or messages[0].get("role") != "system"):
-        messages.insert(0, {"role": "system", "content": sys_prompt})
+    if sys_prompt:
+        if messages and messages[0].get("role") == "system":
+            existing_system = str(messages[0].get("content") or "")
+            messages[0]["content"] = existing_system + "\n\n" + sys_prompt
+        else:
+            messages.insert(0, {"role": "system", "content": sys_prompt})
 
     # Keep system prompt + last 6 turns so the conversation thread fits llama-server context (-c 2048)
     if len(messages) > 7:
