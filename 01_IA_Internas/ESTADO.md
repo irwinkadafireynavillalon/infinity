@@ -127,3 +127,13 @@ GitHub Actions #64 terminó en fallo incluso tras reintentar el job. GitHub no e
 - No se ejecutó ni instaló nada en el Android del usuario desde esta sesión; falta sincronizar y validar en Termux. El backend nativo de inferencia permanece opcional hasta comprobar compatibilidad.
 
 Historial maestro: [docs/HISTORIAL_INFINITY.md](../docs/HISTORIAL_INFINITY.md).
+
+## Ajuste final 2026-12-04 — Reasignación de capacidades
+
+- Cada capacidad tiene módulo propietario canónico y los módulos núcleo declaran qué funciones implementan.
+- Al reasignar una capacidad, Infinity actualiza su destino de planificación; si el módulo no declara esa capacidad, se muestra como pendiente y no como disponible.
+- La reasignación no mueve código ni crea automáticamente el adaptador de ejecución del nuevo módulo; ese trabajo se completa cuando se construye el módulo destino.
+- Verificación CI: los últimos jobs terminan sin runner ni pasos (`runner_id: 0`, `steps: []`); el último estaba en cola al consultar. Estado CI: sin aprobar, causa externa o indeterminada.
+- El backend llama-cpp-python y las instalaciones del dispositivo siguen sin verificarse desde esta sesión.
+
+Historial maestro: [docs/HISTORIAL_INFINITY.md](../docs/HISTORIAL_INFINITY.md).
