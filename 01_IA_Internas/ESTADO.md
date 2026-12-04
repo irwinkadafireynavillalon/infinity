@@ -47,3 +47,13 @@ Fecha de actualización: 2026-12-04
 
 ## Integración `4451` en `Infinity()` y `off()` ✅
 - `modulos/Servidor/mcp/mcp_controller.sh` y `modulos/Terminal/bashrc_infinity.sh`: agregado `mcp_catalog` (`4451`) para arrancar y apagar automáticamente con `Infinity` / `off`.
+
+
+## Panel central del módulo Servidor — puerto 3333
+- Nuevo servicio web independiente del chat 4445: `modulos/Servidor/portal`.
+- Lanzador: `modulos/Servidor/lanzadores/run_portal.sh`.
+- Controlador: agente `portal` en `mcp_controller.sh`; `Infinity()` lo inicia y `off()` lo detiene si fue iniciado por esa sesión.
+- Catálogo local: detecta repositorios Git/remotos, proyectos por manifiestos y archivos APK del workspace; no contiene listas ficticias.
+- Interfaz móvil adaptable con accesos a GitHub, Google AI Studio, Expo, MCP, Supabase y Notion, búsqueda y estado de servicios.
+- URL local: `http://127.0.0.1:3333`.
+- Pendiente: prueba real en Termux/Android y verificación del workflow de GitHub Actions antes de fusionar.
