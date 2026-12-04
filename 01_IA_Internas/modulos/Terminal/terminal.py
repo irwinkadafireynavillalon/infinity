@@ -134,13 +134,14 @@ def comando(linea):
     elif c == "/estado":
         print(estado())
     elif c == "/modo" and len(p) == 2 and p[1] in ("offline", "online"):
-        ejecutar(["bash", os.path.join(MODULOS_DIR, "Servidor", "lanzadores", "mode_switch.sh"), p[1]])
+        ejecutar(["bash", str(module_path(*REGISTRY["entrypoints"]["mode_switch"].split("/"))), p[1]])
     elif c == "/skills":
-        d = os.path.join(MODULOS_DIR, "Infinity", "skills")
+        d = str(module_path(*REGISTRY["entrypoints"]["skills"].split("/")))
         print("\n".join(sorted(os.listdir(d))) if os.path.isdir(d) else "sin skills")
     elif c == "/herramientas":
-        for sub in ("Studio/tools", "Taller/tools", "Taller/herramientas"):
-            d = os.path.join(MODULOS_DIR, sub)
+        for key in ("studio_tools", "taller_tools", "taller_herramientas"):
+            sub = REGISTRY["entrypoints"][key]
+            d = str(module_path(*sub.split("/")))
             print(f"{sub}: " + (", ".join(sorted(os.listdir(d))) if os.path.isdir(d) else "-"))
     elif c == "/mcp" and len(p) == 3 and p[1] in ("start", "stop") and p[2] in SERVICE_PORTS:
         ejecutar([sys.executable, "-m", "modulos.Infinity.service_manager", p[1], p[2]])
@@ -181,7 +182,7 @@ def comando(linea):
         except Exception as e:
             print("nube:", e)
     elif c == "/radar":
-        r = os.path.join(MODULOS_DIR, "Taller", "herramientas", "radar.py")
+        r = str(module_path(*REGISTRY["entrypoints"]["radar"].split("/")))
         if os.path.exists(r):
             subprocess.run(["python3", r] + p[1:])
         else:
