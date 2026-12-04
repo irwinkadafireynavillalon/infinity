@@ -225,6 +225,7 @@ async def chat(request: Request):
             })
         except Exception as exc:
             rag_warning = "No se pudo leer la página: " + str(exc)
+            rag_snippets.append("[Aviso de lectura web] " + rag_warning)
 
     web_requested = bool(re.search(
         r"\b(busca|buscar|búscame|investiga|consulta|consulta en internet|en la web|en internet|fuentes actuales|noticias actuales|últimas noticias|descarga|descargar)\b",
