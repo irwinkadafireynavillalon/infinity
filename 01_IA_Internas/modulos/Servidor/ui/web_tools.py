@@ -127,11 +127,11 @@ class _TextParser(HTMLParser):
             self.parts.append("\n")
     def handle_data(self, data):
         if not self.skip:
-            clean = re.sub(r"\\s+", " ", data).strip()
+            clean = re.sub(r"\s+", " ", data).strip()
             if clean:
                 self.parts.append(clean)
     def text(self):
-        return re.sub(r"\\n{3,}", "\n\n", "\n".join(self.parts)).strip()
+        return re.sub(r"\n{3,}", "\n\n", "\n".join(self.parts)).strip()
 
 
 def _extract_pdf(raw: bytes) -> str:
@@ -165,7 +165,7 @@ def read_document(filename: str, data_url: str) -> dict:
             if suffix == "docx":
                 paths = ["word/document.xml"]
             else:
-                paths = sorted(p for p in archive.namelist() if re.fullmatch(r"ppt/slides/slide\\d+\\.xml", p))
+                                paths = sorted(p for p in archive.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", p))
             parts = []
             for path in paths:
                 if path not in archive.namelist():
