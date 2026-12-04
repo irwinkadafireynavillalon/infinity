@@ -746,6 +746,50 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const r = await (await fetch('/memory/search', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ query }) })).json();
                     document.getElementById('mem-out').innerHTML = (r.results || []).map(x => `• <b>${escHtml(x.id)}</b>: ${x.snippet || escHtml(x.content)}`).join('<br>') || 'Sin coincidencias';
                 };
+            } else if (tab === 'media') {
+                const base = 'http://127.0.0.1:4447';
+                const profile = await (await fetch(base + '/learning/profile')).json();
+                const learning = profile.learning || {};
+                hubContent.innerHTML = `
+                    <div class="hub-card">
+                        <b>Aprendizaje del editor</b><br>
+                        Resultados evaluados: ${learning.feedback_count || 0}<br>
+                        Estilos preferidos: ${(learning.preferred_styles || []).map(x => escHtml(x[0]) + ' (' + x[1] + ')').join(', ') || 'Aún sin preferencias aprendidas'}<br>
+                        Proveedores mejor valorados: ${(learning.provider_successes || []).map(x => escHtml(x[0]) + ' (' + x[1] + ')').join(', ') || 'Aún sin datos'}
+                    </div>
+                    <div class="hub-card">
+                        <b>Enseñarle a Infinity</b>
+                        <p>Después de generar o editar, indica el nombre del archivo para guardar tu valoración y correcciones.</p>
+                        <input id="media-filename" class="hub-input" placeholder="Nombre del archivo (ej. edit_img_....png)">
+                        <select id="media-rating" class="hub-input">
+                            <option value="5">5 — Excelente</option><option value="4">4 — Bueno</option>
+                            <option value="3">3 — Regular</option><option value="2">2 — Malo</option><option value="1">1 — Muy malo</option>
+                        </select>
+                        <input id="media-style" class="hub-input" placeholder="Estilo preferido (realista, anime, cinematográfico...)">
+                        <textarea id="media-correction" class="hub-input" rows="2" placeholder="¿Qué debe corregir o mantener en próximos resultados?"></textarea>
+                        <textarea id="media-notes" class="hub-input" rows="2" placeholder="Notas adicionales"></textarea>
+                        <button id="media-feedback-save" class="btn-gold">💾 Guardar aprendizaje</button>
+                        <div id="media-feedback-status" class="hub-card">La memoria aprende de tus valoraciones; no modifica pesos del modelo.</div>
+                    </div>
+                `;
+                document.getElementById('media-feedback-save').onclick = async () => {
+                    const status = document.getElementById('media-feedback-status');
+                    const filename = document.getElementById('media-filename').value.trim();
+                    if (!filename) { status.textContent = 'Indica el nombre exacto del archivo generado.'; return; }
+                    const response = await fetch(base + '/learning/feedback', {
+                        method: 'POST', headers: {'Content-Type':'application/json'},
+                        body: JSON.stringify({
+                            filename,
+                            rating: Number(document.getElementById('media-rating').value),
+                            preferred_style: document.getElementById('media-style').value.trim(),
+                            correction: document.getElementById('media-correction').value.trim(),
+                            notes: document.getElementById('media-notes').value.trim()
+                        })
+                    });
+                    const result = await response.json();
+                    status.textContent = response.ok ? '✅ Aprendizaje guardado. Infinity usará estas preferencias como contexto.' : '❌ ' + (result.detail || 'No se pudo guardar.');
+                    if (response.ok) renderHubTab('media');
+                };
             } else if (tab === 'mcp') {
                 const mcp = await (await fetch('/mcp/status')).json();
                 const rows = Object.entries(mcp.services || {}).map(([k, v]) => `
