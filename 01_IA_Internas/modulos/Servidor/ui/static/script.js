@@ -763,7 +763,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const userMedia = hasFile ? { preview: currentB64, type: filePreviewType, name: fileName } : null;
         addMessage(promptText, 'user', userMedia);
         const modelPromptText = attachedExtractedText
-            ? promptText + '\\n\\n[Contenido extraído del documento ' + fileName + ']\\n' + attachedExtractedText
+            ? promptText + '\n\n[Contenido extraído del documento ' + fileName + ']\n' + attachedExtractedText
             : promptText;
         chatHistory.push({ role: 'user', content: modelPromptText, ts: now() });
         userInput.value = ''; autoResize(); clearAttachment();
