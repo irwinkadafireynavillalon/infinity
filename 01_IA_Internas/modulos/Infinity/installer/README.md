@@ -47,6 +47,17 @@ Impedir descargas de modelos:
 python -m modulos.Infinity.installer.bootstrap --no-model-download
 ```
 
+
+## Chat: Internet, documentos y descargas
+
+El chatbot del servidor incorpora:
+- Búsqueda web bajo demanda cuando el usuario pide buscar/investigar en Internet; los resultados se incorporan al contexto y el modelo debe citar enlaces.
+- Lectura de páginas públicas con `POST /web/read`.
+- Lectura de PDF con texto, DOCX, PPTX, TXT, Markdown, CSV, JSON, XML y HTML adjuntos con `POST /documents/read`.
+- Descarga explícita de URL públicas con `POST /web/download`; también reconoce una petición de descarga cuando el mensaje contiene una URL. Los archivos se guardan en `Servidor/outputs/downloads` y se sirven por `/downloads/{filename}`.
+
+Límites: adjuntos de hasta 15 MiB, texto extraído hasta 120.000 caracteres, páginas web hasta 4 MiB y descargas hasta 50 MiB. PDF escaneados como imagen requieren OCR y no se transcriben con extracción de texto normal. Los archivos binarios no compatibles se rechazan. Las URL locales/privadas se bloquean para evitar acceso a servicios internos.
+
 ## Herramientas MCP locales
 
 El MCP de Termux escucha solo en `127.0.0.1:8080`. Incluye herramientas de estado, listado y lectura acotada de archivos, búsqueda de texto, estado/historial Git y estado de servicios. No ofrece una consola shell arbitraria ni permite leer fuera del repositorio.
