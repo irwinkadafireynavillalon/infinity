@@ -24,6 +24,7 @@ from modulos.Seguridad.observability.log import get_observability_snapshot, reco
 from modulos.Infinity.audio_voz.transcribir_a_texto import transcribir as transcribir_audio
 from modulos.Infinity.audio_voz.texto_a_voz import sintetizar as sintetizar_voz
 from modulos.Memoria.vector_store.store import add_vector, list_vectors, search_vector, stats as vector_stats
+from modulos.Infinity.orchestrator import capability_status, plan_request
 
 app = FastAPI(title="Infinity UI")
 
@@ -50,13 +51,11 @@ _MODEL_SWITCH_LOCK = asyncio.Lock()
 MCP_SERVICES = {
     "taller": {"port": 4442, "label": "Taller"},
     "studio": {"port": 4443, "label": "Studio"},
-    "server": {"port": 4444, "label": "LLM (llama-server)"},
-    "ui": {"port": 4445, "label": "UI Principal"},
-    "api": {"port": 4446, "label": "Chatbot API"},
-    "media": {"port": 4447, "label": "Media (Imagen/Video)"},
-    "memory": {"port": 4448, "label": "Memoria FTS5"},
-    "mcp_catalog": {"port": 4451, "label": "MCP Catalog"},
-    "mcp": {"port": 8080, "label": "MCP (termux-mcp)"},
+    "server": {"port": 4444, "label": "Llama / Inferencia"},
+    "ui": {"port": 4445, "label": "Infinity / Cerebro"},
+    "media": {"port": 4447, "label": "Media (Imagen/Vídeo)"},
+    "mcp_catalog": {"port": 4451, "label": "Cliente y catálogo MCP"},
+    "mcp": {"port": 8080, "label": "termux-mcp (existente; no modificar)"},
 }
 
 
@@ -93,7 +92,7 @@ async def _ensure_model_loaded(target_filename: str):
                 "-m",
                 str(model_path),
                 "--host",
-                "0.0.0.0",
+                "127.0.0.1",
                 "--port",
                 "4444",
                 "-c",
@@ -561,6 +560,29 @@ async def media_files(filename: str):
     if resp.status_code != 200:
         raise HTTPException(status_code=resp.status_code, detail="Archivo no encontrado")
     return Response(content=resp.content, media_type=resp.headers.get("content-type", "application/octet-stream"))
+
+
+@app.get("/orchestrator/status")
+async def orchestrator_status():
+    """Estado real de las capacidades del cerebro unificado Infinity."""
+    snapshot = capability_status()
+    snapshot["loaded_model"] = await _current_loaded_model()
+    snapshot["embedding_model"] = select_embedding_model()
+    snapshot["vector_store"] = vector_stats()
+    snapshot["memory_count"] = count_documents()
+    return snapshot
+
+
+@app.post("/orchestrator/plan")
+async def orchestrator_plan(request: Request):
+    """Planifica el enrutamiento sin ejecutar herramientas ni cambios."""
+    body = await request.json()
+    prompt = str(body.get("prompt") or body.get("message") or "").strip()
+    if not prompt:
+        raise HTTPException(status_code=400, detail="Falta prompt")
+    plan = plan_request(prompt)
+    record_event("orchestrator", f"Plan: {plan['capability']}")
+    return plan
 
 
 @app.get("/health")
