@@ -57,3 +57,19 @@ Fecha de actualización: 2026-12-04
 - Interfaz móvil adaptable con accesos a GitHub, Google AI Studio, Expo, MCP, Supabase y Notion, búsqueda y estado de servicios.
 - URL local: `http://127.0.0.1:3333`.
 - Pendiente: prueba real en Termux/Android y verificación del workflow de GitHub Actions antes de fusionar.
+
+
+## Arquitectura vigente (2026-12-04) — prevalece sobre registros históricos anteriores
+
+La especificación definitiva y el historial maestro están en [docs/HISTORIAL_INFINITY.md](../docs/HISTORIAL_INFINITY.md). **Infinity y Definity son un único producto llamado Infinity.**
+
+- El cerebro/orquestador vive en 4445 y Llama/inferencia en 4444.
+- Memoria, RAG, embeddings, agentes, observabilidad, automatización y base vectorial se integran como capacidades internas del cerebro; Memoria ya no debe abrir el puerto 4448.
+- 4448 queda reservado a Seguridad; 4449 a Sistema; 4450 a Archivos; 4451 al cliente/catálogo MCP.
+- 8080 es `termux-mcp` externo y no se inicia, detiene ni modifica desde Infinity.
+- `Infinity()` arranca únicamente las dependencias del cerebro (4444, 4445 y 4451). Los módulos se conectarán bajo demanda desde la interfaz principal.
+- Se añadió `GET /orchestrator/status` y `POST /orchestrator/plan` a la API del chat; el chat incorpora el destino de capacidad a su contexto y metadatos.
+- Se retiró el listener independiente 4446. La API está integrada en 4445.
+- La lista de servicios del portal se actualizó a los puertos definitivos.
+
+**Pendiente de validar en Termux:** arranque real, salud de 4444/4445/4451, endpoint de estado/planificación, chat no-streaming/streaming y conexión de solo lectura con 8080. Las interfaces de Seguridad, Sistema y Archivos, y los botones de módulos bajo demanda, siguen pendientes. No interpretar los resultados históricos de arriba como estado vivo actual.
