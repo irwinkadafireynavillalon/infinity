@@ -199,26 +199,27 @@ async def chat(request: Request):
         for wh in _workspace_search(last_user_text, limit=3):
             rag_snippets.append(f"[Archivo:{wh['file']}] {wh['snippet']}")
 
-    # If llama 4444 is already healthy, use it directly without reloading/restarting
-    llama_ready = False
+    # Infinity administra su backend: verifica disponibilidad y modelo activo.
+    inference_health: dict[str, Any] = {}
     try:
         async with httpx.AsyncClient(timeout=2.0) as _hc:
             _hr = await _hc.get(f"{INFERENCE_URL}/health")
-            llama_ready = _hr.status_code == 200
+            if _hr.status_code == 200:
+                inference_health = _hr.json()
     except Exception:
-        llama_ready = False
+        inference_health = {}
 
-    if not llama_ready:
-        try:
-            # La carga de GGUF en Android puede tardar bastante; no cancelar a los 15 s.
-            await _ensure_model_loaded(selected_model)
-        except HTTPException:
-            raise
-        except Exception as exc:
-            raise HTTPException(status_code=503, detail=f"No se pudo preparar el modelo en el servidor de inferencia Infinity: {exc}")
+    if not inference_health.get("backend_available"):
+        raise HTTPException(
+            status_code=503,
+            detail="El servidor propio de inferencia está activo, pero falta llama-cpp-python. Instala un backend compatible con Termux; Infinity no ejecutará llama-server como sustituto.",
+        )
+
+    current_model = await _current_loaded_model()
+    if current_model != selected_model:
+        await _ensure_model_loaded(selected_model)
     else:
-        # No declarar un modelo distinto al que realmente está cargado en llama-server.
-        selected_model = await _current_loaded_model() or selected_model
+        selected_model = current_model or selected_model
 
     sys_prompt = body.get("system_prompt") or _SETTINGS["system_prompt"]
     sys_prompt += (
@@ -463,7 +464,7 @@ async def mcp_status():
     # 8080 se consulta solo como dependencia externa: nunca se controla desde Infinity.
     try:
         async with httpx.AsyncClient(timeout=1.5) as client:
-            r = await client.get("http://127.0.0.1:8080/health")
+            r = await client.get(service_url("mcp_catalog") .replace(":4451", ":8080") + "/health")
         results["termux_mcp"] = {"port": 8080, "label": "termux-mcp (externo, solo lectura)", "status": "online" if r.status_code in (200, 401) else f"http_{r.status_code}"}
     except Exception:
         results["termux_mcp"] = {"port": 8080, "label": "termux-mcp (externo, solo lectura)", "status": "offline"}
