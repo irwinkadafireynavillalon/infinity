@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
-# run_memory.sh - lanza Memoria (200 MB FTS5) en el puerto 4448
+# Memoria es una capacidad interna del cerebro Infinity; 4448 queda reservado a Seguridad.
+# Este lanzador legado se conserva para compatibilidad, pero no abre puertos ni inicia servicios.
 set -euo pipefail
-
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SRV_DIR="$(dirname "$DIR")"
-MOD_DIR="$(dirname "$SRV_DIR")"
-IA_DIR="$(dirname "$MOD_DIR")"
-
-export PYTHONPATH="${IA_DIR}:${PYTHONPATH:-}"
-exec python3 -m uvicorn modulos.Memoria.api:app --host 127.0.0.1 --port 4448 "$@"
+echo "Memoria ahora se integra dentro de Infinity (4445). El puerto 4448 está reservado para Seguridad."
+echo "No se inició ningún proceso."
+exit 2
