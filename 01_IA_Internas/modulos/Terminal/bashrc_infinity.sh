@@ -37,7 +37,7 @@ Infinity() {
 
   termux-wake-lock 2>/dev/null
 
-  local services=(server ui api memory taller studio media portal mcp_catalog mcp)
+  local services=(server ui mcp_catalog)
   local svc port ok max_wait i
   for svc in "${services[@]}"; do
     port="$(_inf_port_for "$svc")"
