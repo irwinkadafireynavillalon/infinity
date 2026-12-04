@@ -2,7 +2,6 @@ import asyncio
 import base64
 import json
 import os
-import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -25,6 +24,7 @@ from modulos.Infinity.audio_voz.transcribir_a_texto import transcribir as transc
 from modulos.Infinity.audio_voz.texto_a_voz import sintetizar as sintetizar_voz
 from modulos.Memoria.vector_store.store import add_vector, list_vectors, search_vector, stats as vector_stats
 from modulos.Infinity.orchestrator import capability_status, plan_request
+from modulos.Infinity.registry import REGISTRY, service_url
 
 app = FastAPI(title="Infinity UI")
 
@@ -48,24 +48,18 @@ _SETTINGS = {
 
 _MODEL_SWITCH_LOCK = asyncio.Lock()
 
-MCP_SERVICES = {
-    "taller": {"port": 4442, "label": "Taller"},
-    "studio": {"port": 4443, "label": "Studio"},
-    "server": {"port": 4444, "label": "Llama / Inferencia"},
-    "ui": {"port": 4445, "label": "Infinity / Cerebro"},
-    "media": {"port": 4447, "label": "Media (Imagen/Vídeo)"},
-    "mcp_catalog": {"port": 4451, "label": "Cliente y catálogo MCP"},
-}
+MCP_SERVICES = {key: {"port": int(spec["port"]), "label": spec["label"]} for key, spec in REGISTRY["services"].items() if spec.get("app")}
+INFERENCE_URL = service_url("inference")
 
 
 async def _current_loaded_model() -> str | None:
     try:
         async with httpx.AsyncClient(timeout=2.0) as client:
-            resp = await client.get("http://127.0.0.1:4444/v1/models")
+            resp = await client.get(f"{INFERENCE_URL}/v1/models")
         if resp.status_code == 200:
-            data = resp.json().get("data", [])
-            if data:
-                return Path(data[0].get("id", "")).name
+            active = resp.json().get("active")
+            if active:
+                return Path(active).name
     except Exception:
         pass
     return None
@@ -76,44 +70,19 @@ async def _ensure_model_loaded(target_filename: str):
         current = await _current_loaded_model()
         if current == target_filename:
             return
-
         model_path = MODELS_DIR / target_filename
         if not model_path.is_file():
             raise HTTPException(status_code=404, detail=f"Modelo no encontrado: {target_filename}")
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(connect=3.0, read=240.0, write=30.0, pool=5.0)) as client:
+                response = await client.post(f"{INFERENCE_URL}/admin/load", json={"model": target_filename})
+            response.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            detail = exc.response.text[:1000]
+            raise HTTPException(status_code=503, detail=f"El servidor de inferencia Infinity no pudo cargar el modelo: {detail}") from exc
+        except httpx.RequestError as exc:
+            raise HTTPException(status_code=503, detail=f"No se pudo conectar con el servidor de inferencia Infinity: {exc}") from exc
 
-        subprocess.run(["pkill", "-f", "llama-server.*4444"], check=False)
-        await asyncio.sleep(0.6)
-
-        log_file = open(LOG_DIR / "server.log", "ab")
-        subprocess.Popen(
-            [
-                "llama-server",
-                "-m",
-                str(model_path),
-                "--host",
-                "127.0.0.1",
-                "--port",
-                "4444",
-                "-c",
-                "2048",
-                "-t",
-                "4",
-            ],
-            stdout=log_file,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
-
-        async with httpx.AsyncClient(timeout=2.0) as client:
-            for _ in range(75):
-                await asyncio.sleep(1.0)
-                try:
-                    r = await client.get("http://127.0.0.1:4444/health")
-                    if r.status_code == 200:
-                        return
-                except Exception:
-                    pass
-        raise HTTPException(status_code=503, detail=f"Tiempo agotado cargando {target_filename}")
 
 
 def _workspace_search(query: str, limit: int = 5) -> list[dict]:
@@ -234,7 +203,7 @@ async def chat(request: Request):
     llama_ready = False
     try:
         async with httpx.AsyncClient(timeout=2.0) as _hc:
-            _hr = await _hc.get("http://127.0.0.1:4444/health")
+            _hr = await _hc.get(f"{INFERENCE_URL}/health")
             llama_ready = _hr.status_code == 200
     except Exception:
         llama_ready = False
@@ -246,7 +215,7 @@ async def chat(request: Request):
         except HTTPException:
             raise
         except Exception as exc:
-            raise HTTPException(status_code=503, detail=f"No se pudo preparar el modelo en 4444: {exc}")
+            raise HTTPException(status_code=503, detail=f"No se pudo preparar el modelo en el servidor de inferencia Infinity: {exc}")
     else:
         # No declarar un modelo distinto al que realmente está cargado en llama-server.
         selected_model = await _current_loaded_model() or selected_model
@@ -280,7 +249,7 @@ async def chat(request: Request):
         "stream": use_stream,
     }
 
-    url = os.getenv("LLAMA_CHAT_URL", "http://127.0.0.1:4444/v1/chat/completions")
+    url = os.getenv("INFINITY_CHAT_URL", f"{INFERENCE_URL}/v1/chat/completions")
     if use_stream:
         async def _stream_gen():
             try:
@@ -328,7 +297,7 @@ async def chat(request: Request):
         return result
     except httpx.RequestError as e:
         record_event("chat", f"Conexión fallida: {e}", model=selected_model, status="error")
-        raise HTTPException(status_code=503, detail=f"No se pudo conectar con llama-server (4444): {e}")
+        raise HTTPException(status_code=503, detail=f"No se pudo conectar con el servidor de inferencia Infinity: {e}")
 
 
 @app.post("/voice/transcribe")
