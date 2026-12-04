@@ -228,6 +228,10 @@ def apply_constructor_changes(changes: list[dict], summary: str = "Cambios del m
             message = "Infinity Constructor: actualización"
         _run_git("commit", "-m", message, timeout=45)
     except Exception:
+        try:
+            _run_git("reset", "--", *[str(path.relative_to(REPO_ROOT)) for path, _ in prepared])
+        except Exception:
+            pass
         for path, original in old_contents.items():
             if original is None:
                 path.unlink(missing_ok=True)
