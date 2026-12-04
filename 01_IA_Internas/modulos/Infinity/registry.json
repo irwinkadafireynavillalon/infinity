@@ -4,15 +4,94 @@
   "identity": "Infinity + Definity unificados",
   "modules_root": ".",
   "services": {
-    "taller": {"label": "Taller", "port": 4442, "kind": "asgi", "app": "modulos.Taller.server:app", "health": "/health", "autostart": false},
-    "studio": {"label": "Studio", "port": 4443, "kind": "asgi", "app": "modulos.Studio.server:app", "health": "/health", "autostart": false},
-    "inference": {"label": "Inferencia Infinity", "port": 4444, "kind": "asgi", "app": "modulos.Infinity.inference.server:app", "health": "/health", "autostart": true},
-    "infinity": {"label": "Infinity", "port": 4445, "kind": "asgi", "app": "modulos.Servidor.ui.app:app", "health": "/health", "autostart": true},
-    "media": {"label": "Media", "port": 4447, "kind": "asgi", "app": "modulos.Media.server:app", "health": "/health", "autostart": false},
-    "security": {"label": "Seguridad", "port": 4448, "kind": "asgi", "app": null, "health": "/health", "autostart": false, "status": "not_implemented"},
-    "system": {"label": "Sistema", "port": 4449, "kind": "asgi", "app": null, "health": "/health", "autostart": false, "status": "not_implemented"},
-    "files": {"label": "Archivos", "port": 4450, "kind": "asgi", "app": null, "health": "/health", "autostart": false, "status": "not_implemented"},
-    "mcp_catalog": {"label": "Cliente y catálogo MCP", "port": 4451, "kind": "asgi", "app": "modulos.MCP.server:app", "health": "/health", "autostart": true, "external_dependency": {"name": "termux-mcp", "port": 8080, "managed": false}}
+    "taller": {
+      "label": "Taller",
+      "port": 4442,
+      "kind": "asgi",
+      "app": "modulos.Taller.server:app",
+      "health": "/health",
+      "autostart": false
+    },
+    "studio": {
+      "label": "Studio",
+      "port": 4443,
+      "kind": "asgi",
+      "app": "modulos.Studio.server:app",
+      "health": "/health",
+      "autostart": false
+    },
+    "inference": {
+      "label": "Inferencia Infinity",
+      "port": 4444,
+      "kind": "asgi",
+      "app": "modulos.Infinity.inference.server:app",
+      "health": "/health",
+      "autostart": true
+    },
+    "infinity": {
+      "label": "Infinity",
+      "port": 4445,
+      "kind": "asgi",
+      "app": "modulos.Servidor.ui.app:app",
+      "health": "/health",
+      "autostart": true
+    },
+    "media": {
+      "label": "Media",
+      "port": 4447,
+      "kind": "asgi",
+      "app": "modulos.Media.server:app",
+      "health": "/health",
+      "autostart": false
+    },
+    "security": {
+      "label": "Seguridad",
+      "port": 4448,
+      "kind": "asgi",
+      "app": null,
+      "health": "/health",
+      "autostart": false,
+      "status": "not_implemented"
+    },
+    "system": {
+      "label": "Sistema",
+      "port": 4449,
+      "kind": "asgi",
+      "app": null,
+      "health": "/health",
+      "autostart": false,
+      "status": "not_implemented"
+    },
+    "files": {
+      "label": "Archivos",
+      "port": 4450,
+      "kind": "asgi",
+      "app": null,
+      "health": "/health",
+      "autostart": false,
+      "status": "not_implemented"
+    },
+    "mcp_catalog": {
+      "label": "Cliente y catálogo MCP",
+      "port": 4451,
+      "kind": "asgi",
+      "app": "modulos.MCP.server:app",
+      "health": "/health",
+      "autostart": true,
+      "external_dependency": {
+        "name": "termux-mcp",
+        "port": 8080,
+        "managed": false
+      }
+    },
+    "portal": {
+      "label": "Portal administrativo",
+      "port": 3333,
+      "kind": "asgi",
+      "app": "modulos.Servidor.portal.app:app",
+      "health": "/",
+      "autostart": false
+    }
   },
   "runtime": {
     "python": "python3",
