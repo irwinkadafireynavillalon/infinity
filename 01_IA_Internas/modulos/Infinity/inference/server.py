@@ -244,7 +244,8 @@ async def chat_completions(request: Request):
                 raise HTTPException(status_code=response.status_code, detail=response.text)
             return JSONResponse(response.json())
         if streaming:
-            requested = body.get('model')            if _MODEL is None or (requested not in (None, "", "auto", "default") and (_MODEL_PATH is None or Path(requested).name != _MODEL_PATH.name)):
+            requested = body.get('model')
+            if _MODEL is None or (requested not in (None, "", "auto", "default") and (_MODEL_PATH is None or Path(requested).name != _MODEL_PATH.name)):
                 await _load_async(requested)
             with _MODEL_LOCK:
                 iterator = _MODEL.create_chat_completion(
