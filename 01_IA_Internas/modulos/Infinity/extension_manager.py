@@ -89,7 +89,6 @@ def _discover()->tuple[dict[str,dict[str,Any]],list[dict[str,str]]]:
                     raise ValueError(f"El puerto {port} ya está ocupado o reservado por otro servicio.")
                 if any(other_id!=mid and int(other_port)==port for other_id,other_port in assigned_ports.items()):
                     raise ValueError(f"El puerto {port} ya fue asignado a otra extensión.")
-                declared_ports.add(port)
             caps=raw.get("capabilities",[])
             if not isinstance(caps,list):raise ValueError("capabilities debe ser una lista.")
             for cap in caps:
@@ -108,6 +107,8 @@ def _discover()->tuple[dict[str,dict[str,Any]],list[dict[str,str]]]:
                     raise ValueError(f"La ruta referencia una capacidad desconocida: {route_capability}")
                 if not isinstance(keywords,list) or not keywords or any(not isinstance(word,str) or not word.strip() or len(word)>100 for word in keywords):
                     raise ValueError(f"Las palabras clave de {route_capability} deben ser una lista de textos no vacíos.")
+            if port is not None:
+                declared_ports.add(port)
             out[mid]={"id":mid,"label":str(raw.get("label") or mid),"version":str(raw.get("version") or "0.0.0"),
                 "description":str(raw.get("description") or ""),"root":root,"core":False,"exists":True,
                 "status":"active" if mid in _overlay().get("active_modules",[]) else "discovered",
