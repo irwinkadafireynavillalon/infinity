@@ -148,3 +148,42 @@ Avances identificados en el árbol y archivos consultados (no equivalen por sí 
 - **Commit/SHA:**
 
 > **Regla de cierre:** marcar como terminado únicamente lo que haya sido integrado y verificado. Mantener pendientes explícitos para lo demás.
+
+
+### 2026-12-04 — Primera integración del cerebro y normalización de puertos
+
+**Cambios realizados directamente en `main`:**
+- Se añadió `01_IA_Internas/modulos/Infinity/orchestrator.py`: registro canónico de las 14 capacidades, comprobación de disponibilidad local y planificación de enrutamiento sin ejecutar herramientas por sorpresa.
+- Se integró en `Servidor/ui/app.py`:
+  - `GET /orchestrator/status`: estado de capacidades, modelo cargado, modelo de embeddings, estadísticas vectoriales y cantidad de memoria.
+  - `POST /orchestrator/plan`: plan de destino para una petición sin ejecutar acciones.
+  - El chat calcula la capacidad prevista y la incluye en el contexto y metadatos de respuesta; el streaming expone cabeceras de capacidad/modelo.
+- Se restringió el arranque dinámico de `llama-server` a `127.0.0.1`; los clientes internos de inferencia y RAG usan loopback y tiempos de espera explícitos.
+- `Infinity()` inicia ahora solo las dependencias del cerebro: Llama (4444), chat Infinity (4445) y catálogo MCP (4451). Los módulos especializados se iniciarán bajo demanda al integrarse sus controles.
+- El controlador MCP ya no inicia ni detiene `termux-mcp` en 8080. El puerto 8080 es una dependencia externa de solo lectura para Infinity.
+- Se retiró la escucha heredada de API 4446. Su lanzador informa que la API está integrada en 4445.
+- Memoria deja de escuchar en 4448 y se conserva como capacidad interna de Infinity; 4448 queda reservado para Seguridad.
+- El catálogo del portal se alineó con la tabla definitiva: 4442 Taller, 4443 Studio, 4444 Llama, 4445 Infinity, 4447 Media, 4448 Seguridad, 4449 Sistema, 4450 Archivos, 4451 MCP y 8080 termux-mcp. Se conserva 3333 como portal administrativo existente.
+- Las descripciones MCP de memoria ya no anuncian 4448.
+
+**Commits confirmados en GitHub:**
+- `59a55050ffbea2a9a524f207de82e58b4528dac6` — núcleo de orquestación.
+- `3db9c683f8c64612a1f322fc2472c3ca2220c08e`, `e95118d2fed6b9ddab1f5c691eb3a0948f4c6126`, `e4eb624064850a695da9ef76a6e9dad0be75a5bf` — endpoints y enrutamiento del chat.
+- `6799d73e1eda60d20428a53b84690b5f2dc65d62`, `f4c36b0b7cc73c7afe2e2a774fcc2db901c882f0`, `c2cd46e645f4f134955dcbf79f7162714c38cbaa`, `dedd265ffaae31de8a97ddf5640b1909c709dd16`, `2c0902df0a8f3f60003b98f52b9d66ecaa02b484` — arranque, puertos y retirada de listeners heredados.
+- `9330290dbdb71705897763cf3ce438d3ac684bb2` — 8080 de solo lectura desde el panel.
+- `8bbe2442f616112002150030f799a358a7ae51e7` — catálogo de puertos del portal.
+- `7446aca0e30beb80be6d5ca326ee862fe897fed0`, `6bbe5b70396d0432a2555c2ef219b60adf29ba55`, `c39f45bbd2d302b7286ddd48ba7a0d2dea2f63b6`, `1bcd2abfb9541325a191dcefaf409199b923d13b` — clientes de inferencia/RAG, catálogo MCP y limpieza del núcleo.
+
+**Verificación y límites de esta etapa:**
+- Confirmados los commits y lecturas posteriores de los archivos modificados en GitHub.
+- No se ha ejecutado Termux/Android desde esta sesión; por tanto, no se afirma que los procesos estén encendidos ni que el arranque en el teléfono ya esté probado.
+- El endpoint de planificación clasifica peticiones; todavía no ejecuta automáticamente herramientas externas. La ejecución de herramientas debe conectarse a permisos y confirmación antes de activar operaciones.
+- Aún pendientes: integrar las interfaces de Seguridad (4448), Sistema (4449) y Archivos (4450); implementar en la interfaz 4445 los controles/botones para abrir cada módulo bajo demanda; verificar todos los servicios y el chat en el teléfono; revisar y corregir pruebas/CI existentes.
+- La disponibilidad reportada por el registro del cerebro es una detección de archivos/modelos/puertos, no una certificación funcional completa.
+
+## 11. Próxima etapa de trabajo
+
+1. Validar el código de orquestación y el flujo de arranque en el entorno real Termux sin tocar 8080.
+2. Completar el contrato de capacidades: disponibilidad, permisos, ejecución, errores, resultados y trazabilidad.
+3. Terminar la interfaz del cerebro 4445 para mostrar capacidades y abrir módulos bajo demanda.
+4. Solo después, construir/terminar cada módulo y su interfaz por separado, respetando los puertos definitivos.
