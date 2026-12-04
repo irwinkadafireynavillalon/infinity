@@ -11,6 +11,7 @@ _inf_port_for() {
     media) echo 4447 ;;
     memory) echo 4448 ;;
     mcp_catalog) echo 4451 ;;
+    portal) echo 3333 ;;
     mcp) echo 8080 ;;
     *) return 1 ;;
   esac
@@ -36,7 +37,7 @@ Infinity() {
 
   termux-wake-lock 2>/dev/null
 
-  local services=(server ui api memory taller studio media mcp_catalog mcp)
+  local services=(server ui api memory taller studio media portal mcp_catalog mcp)
   local svc port ok max_wait i
   for svc in "${services[@]}"; do
     port="$(_inf_port_for "$svc")"
