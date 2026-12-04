@@ -242,6 +242,7 @@ def chatgpt_authorization_url()->dict[str,str]:
         "nonce":nonce,
         "redirect_uri":redirect_uri,
         "subject":existing.get("subject"),
+        "ext_agent_host_id":_chatgpt_host_id(),
     },time.time()+600)
     return {"authorization_url":CHATGPT_AUTHORIZE_URL+"?"+urlencode(params),"state":state}
 
