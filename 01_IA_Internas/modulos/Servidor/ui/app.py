@@ -210,6 +210,10 @@ async def chat(request: Request):
     except Exception:
         inference_health = {}
 
+    if not inference_health:
+        raise HTTPException(status_code=503, detail="El servidor de inferencia Infinity (4444) no está disponible. Ejecuta Infinity para iniciar el cerebro.")
+    if inference_health.get("service") != "infinity_inference":
+        raise HTTPException(status_code=503, detail="El puerto 4444 está ocupado por un servidor que no pertenece a Infinity. No se terminará automáticamente.")
     if not inference_health.get("backend_available"):
         raise HTTPException(
             status_code=503,
