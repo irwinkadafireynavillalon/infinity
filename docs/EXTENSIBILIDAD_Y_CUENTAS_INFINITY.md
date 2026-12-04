@@ -1,0 +1,48 @@
+# Infinity: extensiones, crecimiento y cuentas vinculadas
+
+Infinity desacopla sus capacidades de los módulos que las presentan. Los manifiestos amplían el catálogo sin reemplazar el cerebro. Una capacidad puede reasignarse a otro módulo sin reescribir el orquestador ni mover físicamente el código.
+
+## Agregar un módulo
+
+1. Crear Infinity/extensions/modules/<id>/.
+2. Copiar Infinity/extensions/module.template.json como module.json y cambiar id, label, version, root, capacidades y rutas.
+3. Para un módulo web ASGI, implementar server.py con app FastAPI y declarar su ruta importable en service.app.
+4. Pulsar Sincronizar módulos. El descubrimiento solo lee JSON; no instala paquetes ni ejecuta código.
+5. Asignar un puerto del bloque 4460-4499 desde la interfaz.
+6. Activar el módulo y, por separado, confirmar el inicio de su servicio.
+
+Los nuevos módulos permanecen en 127.0.0.1. Los puertos no se mantienen escuchando vacíos: solo se enlazan al iniciar el servicio. Esto evita exponer sockets sin uso y deja margen para crecer en el teléfono y después en una computadora.
+
+## Reasignar funciones
+
+En Extensiones y cuentas se selecciona el nuevo módulo propietario y se confirma Mover. Infinity guarda la asignación fuera del repositorio en ~/.config/infinity/extensions.json; el cerebro consulta esa asignación en cada planificación. No se mueve ni se borra el código original. Si el módulo nuevo todavía no implementa la capacidad, seguirá identificada como asignada pero no disponible.
+
+## Escalar del teléfono a una computadora
+
+La raíz modular se resuelve con INFINITY_MODULES_ROOT y los manifiestos usan rutas relativas. Para migrar, copiar repositorio, modelos, datos y configuración, preparar el entorno Python de la computadora y mantener los contratos de manifiesto. Tamaño de modelo, hilos, aceleración y servicios se ajustan por hardware sin cambiar los identificadores. Los datos privados y credenciales se migran por separado y cifrados; nunca copiar vault.key ni credenciales a GitHub.
+
+## Cuentas y proveedores
+
+- Google: OAuth 2.0 con PKCE y permiso inicial de identidad (openid email profile). Configura INFINITY_GOOGLE_CLIENT_ID y, opcionalmente, INFINITY_GOOGLE_REDIRECT_URI. Callback predeterminado: http://127.0.0.1:4445/integrations/google/oauth/callback.
+- GitHub: OAuth Device Flow. Registra una OAuth App, habilita Device Flow y configura INFINITY_GITHUB_CLIENT_ID. Se solicita inicialmente read:user; permisos de repositorio se añadirán solo cuando hagan falta.
+- OpenAI API: usa una clave de proyecto API. Una suscripción ChatGPT no entrega automáticamente acceso ni saldo de API.
+- Claude API: usa una clave de Claude Console. La suscripción Claude y su API tienen facturación separada.
+- Gemini API: usa una clave de Google AI Studio, independiente del permiso OAuth de Google.
+- Proveedor compatible: guarda una clave para una API compatible con OpenAI; INFINITY_CUSTOM_API_BASE_URL configura su URL base.
+- Supabase: la integración existente permanece intacta.
+
+Las claves API y tokens OAuth se cifran con AES-256-GCM en ~/.config/infinity/credentials.enc. La llave se crea localmente como ~/.config/infinity/vault.key; los archivos tienen permisos restrictivos y nunca se escriben en el repositorio. La dependencia opcional está en Servidor/config/requirements-integrations.txt. Si no está disponible, Infinity rechaza guardar secretos; nunca usa almacenamiento en texto plano. Desvincular elimina la credencial cifrada local; un token emitido puede requerir revocación en el portal del proveedor.
+
+Vincular una identidad no significa que todos los servicios del proveedor ya estén conectados al cerebro. Adaptadores para modelos, Drive/Calendar, repositorios y herramientas se incorporan como extensiones que consumen tokens con permiso mínimo. Cada integración debe pedir confirmación antes de cambios externos.
+
+## API local
+
+- GET /extensions/catalog y POST /extensions/sync: módulos, capacidades y sincronización segura.
+- GET /extensions/ports y POST /extensions/ports/allocate: reserva de puertos.
+- POST /extensions/reassign, /extensions/activate y /extensions/start: cambios que requieren confirmación.
+- GET /integrations/catalog: estado de proveedores sin exponer secretos.
+- POST /integrations/{provider}/credential y /disconnect: alta/baja local confirmada.
+- GET /integrations/google/oauth/start y callback PKCE.
+- POST /integrations/github/device/start y /poll.
+
+Todo se sirve desde 4445 en 127.0.0.1. No se crea otro MCP ni se toca termux-mcp 8080.
