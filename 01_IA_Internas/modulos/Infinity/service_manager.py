@@ -64,7 +64,7 @@ def _managed_pid(service_id: str) -> int | None:
             command = " ".join(psutil.Process(pid).cmdline())
         if "uvicorn" not in command or expected not in command:
             return None
-    except (OSError, ImportError, RuntimeError):
+    except Exception:
         return None
     return pid
 
