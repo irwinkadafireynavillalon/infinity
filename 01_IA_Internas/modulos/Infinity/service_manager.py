@@ -12,12 +12,19 @@ import urllib.request
 from pathlib import Path
 
 from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, SERVICES
+from modulos.Infinity.extension_manager import service_definitions
 
 STATE_ROOT = Path(os.getenv("INFINITY_STATE_DIR", Path.home() / ".cache" / "infinity"))
 PID_DIR = STATE_ROOT / "pids"
 LOG_DIR = STATE_ROOT / "logs"
 HOST = REGISTRY["runtime"].get("host", "127.0.0.1")
 PYTHON_ROOT = MODULES_ROOT.parent
+
+
+def _services() -> dict:
+    current = dict(SERVICES)
+    current.update(service_definitions())
+    return current
 
 
 def _pid_path(service_id: str) -> Path:
@@ -47,7 +54,7 @@ def _managed_pid(service_id: str) -> int | None:
         return None
     try:
         command = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\x00", b" ").decode("utf-8", "ignore")
-        expected = str(SERVICES[service_id].get("app") or "")
+        expected = str(_services()[service_id].get("app") or "")
         if "uvicorn" not in command or not expected or expected not in command:
             return None
     except OSError:
@@ -56,7 +63,7 @@ def _managed_pid(service_id: str) -> int | None:
 
 
 def status(service_id: str) -> dict:
-    spec = SERVICES[service_id]
+    spec = _services()[service_id]
     port = int(spec["port"])
     listening = False
     health_ok = False
@@ -105,9 +112,9 @@ def status(service_id: str) -> dict:
 
 
 def start(service_id: str) -> dict:
-    if service_id not in SERVICES:
+    if service_id not in _services():
         raise KeyError(f"Servicio desconocido: {service_id}")
-    spec = SERVICES[service_id]
+    spec = _services()[service_id]
     if not spec.get("app"):
         return {"status": "not_implemented", "service": service_id, "detail": "El servicio está registrado pero todavía no tiene interfaz implementada."}
     current = status(service_id)
@@ -149,7 +156,7 @@ def start(service_id: str) -> dict:
 
 
 def stop(service_id: str) -> dict:
-    if service_id not in SERVICES:
+    if service_id not in _services():
         raise KeyError(f"Servicio desconocido: {service_id}")
     pid = _managed_pid(service_id)
     if not pid:
@@ -169,11 +176,11 @@ def start_core() -> list[dict]:
 
 
 def stop_managed() -> list[dict]:
-    return [stop(service_id) for service_id in SERVICES if _read_pid(service_id)]
+    return [stop(service_id) for service_id in _services() if _read_pid(service_id)]
 
 
 def all_status() -> list[dict]:
-    return [status(service_id) for service_id in SERVICES]
+    return [status(service_id) for service_id in _services()]
 
 
 def main(argv: list[str] | None = None) -> int:
