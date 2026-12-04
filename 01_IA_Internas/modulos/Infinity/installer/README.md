@@ -58,6 +58,21 @@ El chatbot del servidor incorpora:
 
 Límites: adjuntos de hasta 15 MiB, texto extraído hasta 120.000 caracteres, páginas web hasta 4 MiB y descargas hasta 50 MiB. PDF escaneados como imagen requieren OCR y no se transcriben con extracción de texto normal. Los archivos binarios no compatibles se rechazan. Las URL locales/privadas se bloquean para evitar acceso a servicios internos.
 
+
+## Apariencia global KDF y voz
+
+La interfaz del chatbot integra el sistema visual compartido de KDF Studio/Lux:
+- 14 temas (Oro Imperial, Platino, Oro Rosa, Esmeralda, Zafiro, Rubí, OLED Noir, Cyberpunk, Neón Violeta, Fuego, Océano, Atardecer, Púrpura Real y Menta).
+- Fondos Aurora, Nebulosa, Malla tecnológica, Liso/OLED, URL HTTPS o imagen propia PNG/JPG/WEBP/GIF de hasta 3 MiB.
+- Las preferencias se guardan en `Servidor/data/ui_theme.json` y se sincronizan mediante `/ui/theme` entre chat, catálogo, Media y las demás interfaces que carguen `kdf-theme.css/js`. El archivo de preferencias y el fondo local están excluidos de Git.
+
+Voz:
+- En Chrome/Android se usa el reconocimiento de voz del navegador para dictado; una segunda pulsación detiene el reconocimiento.
+- Si el navegador no ofrece reconocimiento, Infinity usa MediaRecorder y el motor local Whisper configurado.
+- La reproducción usa la voz del navegador; si no inicia, intenta Piper/WAV o `termux-tts-speak`.
+- Para el fallback TTS del dispositivo, el instalador agrega el paquete `termux-api`; también debe estar instalada la aplicación Android Termux:API compatible con la misma distribución de Termux.
+- El permiso del micrófono debe concederse al navegador. La captura desde navegador requiere un contexto seguro (HTTPS o localhost).
+
 ## Herramientas MCP locales
 
 El MCP de Termux escucha solo en `127.0.0.1:8080`. Incluye herramientas de estado, listado y lectura acotada de archivos, búsqueda de texto, estado/historial Git y estado de servicios. No ofrece una consola shell arbitraria ni permite leer fuera del repositorio.
