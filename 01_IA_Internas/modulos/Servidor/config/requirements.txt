@@ -9,3 +9,4 @@ pyflakes==4.1.0
 
 # Servidor ASGI de todas las interfaces Infinity
 uvicorn>=0.30,<1.0
+psutil>=5.9,<8
