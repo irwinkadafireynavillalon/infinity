@@ -1,7 +1,77 @@
-const $=id=>document.getElementById(id);let allData=null;
+const $=id=>document.getElementById(id);
+let workspaceData=null,publishedApps=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const empty=t=>`<div class="empty">${esc(t)}</div>`;
-function card(item,type){let icon=type==="repo"?"◉":type==="project"?"▣":"📦";let href=type==="repo"?(item.github_url||""):"";let tag=type==="repo"?(item.remote?.provider||"Git local"):type==="project"?item.type:"APK";let meta=type==="app"?item.path+" · "+item.size:item.path;return `<a class="card" ${href?`href="${esc(href)}" target="_blank" rel="noopener"`:""}><div class="card-head"><span class="icon">${icon}</span><strong>${esc(item.name)}</strong><span class="tag">${esc(tag)}</span></div><div class="meta">${esc(meta)}</div><span class="open">${href?"Abrir repositorio ↗":type==="app"?"Archivo detectado":"Proyecto local"}</span></a>`;}
-function render(data){allData=data;$("workspace").textContent="Workspace: "+data.workspace;$("repo-count").textContent=data.counts.repositories;$("project-count").textContent=data.counts.projects;$("apk-count").textContent=data.counts.applications;$("repos").innerHTML=data.repositories.map(x=>card(x,"repo")).join("")||empty("No se encontraron carpetas Git dentro del espacio de trabajo.");$("projects").innerHTML=data.projects.map(x=>card(x,"project")).join("")||empty("No se detectaron proyectos con archivos de configuración.");$("apps-grid").innerHTML=data.applications.map(x=>card(x,"app")).join("")||empty("Todavía no hay archivos .apk en el espacio de trabajo.");let gh=data.repositories.find(x=>x.github_url);if(gh)$("github-link").href=gh.github_url;}
-async function refresh(){try{let [catalog,services]=await Promise.all([fetch("/api/catalog").then(r=>r.json()),fetch("/api/services").then(r=>r.json())]);render(catalog);$("services").innerHTML=services.services.map(s=>`<div class="service"><span>${esc(s.name)} · ${s.port}</span><span class="${s.status}">${s.status==="online"?"● En línea":"○ Apagado"}</span><a href="${s.url}" target="_blank">Abrir</a></div>`).join("");$("status").textContent="● Portal en línea";$("status").className="online";}catch(e){$("status").textContent="● Error de conexión";$("status").className="offline";}}
-$("refresh").addEventListener("click",refresh);$("search").addEventListener("input",()=>{if(!allData)return;let q=$("search").value.toLowerCase();for(const [key,id,type] of [["repositories","repos","repo"],["projects","projects","project"],["applications","apps-grid","app"]]){$(id).innerHTML=allData[key].filter(x=>(x.name+" "+x.path).toLowerCase().includes(q)).map(x=>card(x,type)).join("")||empty("Sin coincidencias.");}});refresh();setInterval(refresh,30000);
+const empty=t=>'<div class="empty">'+esc(t)+'</div>';
+function card(item,type){
+ const icon=type==="repo"?"◉":type==="project"?"▣":"📦";
+ const href=type==="repo"?(item.github_url||""):type==="app"?(item.download_url||""):"";
+ const tag=type==="repo"?(item.remote?.provider||"Git local"):type==="project"?item.type:(item.platforms||[]).join(", ")||item.format;
+ const meta=type==="app"?(item.version+" · "+item.size):item.path;
+ const action=type==="repo"?"Abrir repositorio ↗":type==="app"?"Descargar e instalar ↓":"Proyecto local";
+ return '<a class="card" '+(href?'href="'+esc(href)+'"':"")+(type==="app"?' download':type==="repo"?' target="_blank" rel="noopener"':"")+'>'+
+  '<div class="card-head"><span class="icon">'+icon+'</span><strong>'+esc(item.name)+'</strong><span class="tag">'+esc(tag)+'</span></div>'+
+  '<div class="meta">'+esc(meta)+'</div>'+(type==="app"&&item.description?'<p class="meta">'+esc(item.description)+'</p>':"")+
+  '<span class="open">'+action+'</span></a>';
+}
+function renderWorkspace(data){
+ workspaceData=data;
+ $("workspace").textContent="Workspace administrativo: "+data.workspace;
+ $("repo-count").textContent=(data.repositories||[]).length;
+ $("project-count").textContent=(data.projects||[]).length;
+ $("repos").innerHTML=(data.repositories||[]).map(x=>card(x,"repo")).join("")||empty("No se encontraron repositorios Git.");
+ $("projects").innerHTML=(data.projects||[]).map(x=>card(x,"project")).join("")||empty("No se detectaron proyectos.");
+ const gh=(data.repositories||[]).find(x=>x.github_url);
+ if(gh)$("github-link").href=gh.github_url;
+}
+function renderApps(){
+ $("apk-count").textContent=publishedApps.length;
+ const q=$("search").value.trim().toLowerCase();
+ const rows=publishedApps.filter(x=>(x.name+" "+x.version+" "+x.description+" "+(x.platforms||[]).join(" ")).toLowerCase().includes(q));
+ $("apps-grid").innerHTML=rows.map(x=>card(x,"app")).join("")||
+  empty(publishedApps.length?"No hay coincidencias.":"Todavía no hay aplicaciones publicadas y verificadas como listas para instalar.");
+}
+async function refresh(){
+ try{
+  const results=await Promise.all([
+   fetch("/api/catalog").then(r=>{if(!r.ok)throw new Error("Catálogo workspace");return r.json();}),
+   fetch("/api/services").then(r=>r.json()),
+   fetch("/api/apps").then(r=>r.json())
+  ]);
+  renderWorkspace(results[0]);publishedApps=results[2].apps||[];renderApps();
+  $("services").innerHTML=(results[1].services||[]).map(s=>{
+   const status=s.implemented===false?"not_available":s.status;
+   const label=status==="not_available"?"Pendiente":status==="online"?"En línea":"Apagado";
+   const open=s.implemented!==false&&status==="online"?'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">Abrir</a>':'<span class="sub">'+(s.implemented===false?"Interfaz pendiente":"Servicio apagado")+"</span>";
+   return '<div class="service"><span>'+esc(s.name)+' · '+s.port+'</span><span class="'+esc(status)+'">'+label+'</span>'+open+'</div>';
+  }).join("");
+  $("status").textContent="● Portal en línea";$("status").className="online";
+ }catch(e){$("status").textContent="● Error: "+e.message;$("status").className="offline";}
+}
+$("refresh").addEventListener("click",refresh);
+$("search").addEventListener("input",renderApps);
+$("support-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const result=$("support-result");result.textContent="Enviando solicitud…";
+ const body={
+  category:$("support-category").value,
+  name:$("support-name").value.trim(),
+  contact:$("support-contact").value.trim(),
+  subject:$("support-subject").value.trim(),
+  message:$("support-message").value.trim()
+ };
+ try{
+  const response=await fetch("/api/support/tickets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||"No se pudo crear la solicitud.");
+  result.textContent="Solicitud guardada. Folio: "+data.ticket_id+". "+data.message;
+  $("ticket-id").value=data.ticket_id;$("support-subject").value="";$("support-message").value="";
+ }catch(error){result.textContent="Error: "+error.message;}
+});
+$("ticket-check").addEventListener("click",async()=>{
+ const id=$("ticket-id").value.trim();if(!id){$("ticket-status").textContent="Escribe el folio de tu solicitud.";return;}
+ try{
+  const response=await fetch("/api/support/tickets/"+encodeURIComponent(id));const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||"Solicitud no encontrada.");
+  $("ticket-status").textContent="Folio "+data.ticket_id+" · "+data.status+" · "+data.subject+" · "+data.created_at;
+ }catch(error){$("ticket-status").textContent=error.message;}
+});
+refresh();setInterval(refresh,30000);
