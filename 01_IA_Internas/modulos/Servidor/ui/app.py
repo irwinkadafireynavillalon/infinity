@@ -27,7 +27,7 @@ from modulos.Memoria.vector_store.store import add_vector, list_vectors, search_
 from modulos.Infinity.orchestrator import capability_status, plan_request
 from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, service_url
 from modulos.Infinity.extension_manager import (extension_catalog, sync_extensions, reassign_capability, port_pool_status, allocate_port, activate_module, service_definitions)
-from modulos.Infinity.integrations import (provider_catalog, save_credential, remove_credential, google_authorization_url, put_pending, get_pending, clear_pending, VaultUnavailable)
+from modulos.Infinity.integrations import (provider_catalog, save_credential, remove_credential, put_pending, get_pending, clear_pending, VaultUnavailable)
 from modulos.Infinity.runtime.platform import detect_runtime
 from modulos.Infinity.service_manager import start as start_registered_service, stop as stop_registered_service, status as service_status
 
@@ -733,45 +733,86 @@ async def integrations_disconnect_endpoint(provider_id: str, request: Request):
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
-@app.get("/integrations/google/oauth/start")
-async def integrations_google_oauth_start():
+@app.post("/integrations/google/device/start")
+async def integrations_google_device_start():
+    client_id = os.getenv("INFINITY_GOOGLE_CLIENT_ID", "").strip()
+    if not client_id:
+        raise HTTPException(status_code=503, detail="Configura INFINITY_GOOGLE_CLIENT_ID desde un OAuth Client de tipo TVs y dispositivos de entrada limitada.")
     try:
-        return google_authorization_url()
-    except ValueError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.post(
+                "https://oauth2.googleapis.com/device/code",
+                data={"client_id": client_id, "scope": "openid email profile"},
+                headers={"Accept": "application/json", "User-Agent": "Infinity"},
+            )
+        response.raise_for_status()
+        payload = response.json()
+        if not payload.get("device_code"):
+            raise ValueError(payload.get("error_description") or payload.get("error") or "Google no emitió device_code.")
+        put_pending("google_device", {
+            "device_code": payload["device_code"], "client_id": client_id,
+            "interval": int(payload.get("interval", 5)), "last_poll": 0,
+        }, time.time() + int(payload.get("expires_in", 900)))
+        return {
+            "verification_url": payload.get("verification_url", "https://www.google.com/device"),
+            "user_code": payload.get("user_code"),
+            "expires_in": payload.get("expires_in"),
+            "interval": payload.get("interval", 5),
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="No se pudo iniciar OAuth de Google: " + str(exc)) from exc
 
 
-@app.get("/integrations/google/oauth/callback", response_class=HTMLResponse)
-async def integrations_google_oauth_callback(request: Request):
-    if request.query_params.get("error"):
-        return HTMLResponse("<h2>Infinity: autorización de Google cancelada.</h2><a href='/static/extensions.html'>Volver</a>", status_code=400)
-    state = request.query_params.get("state", "")
-    pending = get_pending("google:" + state) if state else None
-    code = request.query_params.get("code", "")
-    if not pending or not code:
-        raise HTTPException(status_code=400, detail="Estado OAuth inválido o expirado. Vuelve a iniciar la vinculación.")
-    clear_pending("google:" + state)
+@app.post("/integrations/google/device/poll")
+async def integrations_google_device_poll():
+    pending = get_pending("google_device")
+    if not pending:
+        raise HTTPException(status_code=410, detail="El código de Google expiró. Inicia otra vinculación.")
+    now = time.time()
+    interval = int(pending.get("interval", 5))
+    if now - float(pending.get("last_poll", 0)) < interval:
+        return {"status": "pending", "retry_after": max(1, interval - int(now - float(pending.get("last_poll", 0))))}
+    pending["last_poll"] = now
+    put_pending("google_device", pending, now + 600)
     form = {
         "client_id": pending["client_id"],
-        "code": code,
-        "code_verifier": pending["verifier"],
-        "grant_type": "authorization_code",
-        "redirect_uri": pending["redirect_uri"],
+        "device_code": pending["device_code"],
+        "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
     }
     client_secret = os.getenv("INFINITY_GOOGLE_CLIENT_SECRET", "").strip()
     if client_secret:
         form["client_secret"] = client_secret
     try:
-        async with httpx.AsyncClient(timeout=20.0) as client:
-            response = await client.post("https://oauth2.googleapis.com/token", data=form)
-        response.raise_for_status()
-        token_data = response.json()
-        if not token_data.get("access_token"):
-            raise ValueError("Google no devolvió un token de acceso.")
-        save_credential("google_account", json.dumps(token_data), kind="oauth_tokens")
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.post(
+                "https://oauth2.googleapis.com/token",
+                data=form,
+                headers={"Accept": "application/json", "User-Agent": "Infinity"},
+            )
+        payload = response.json()
+        error = payload.get("error")
+        if error == "authorization_pending":
+            return {"status": "pending", "message": "Autoriza Infinity en Google y vuelve a comprobar."}
+        if error == "slow_down":
+            pending["interval"] = interval + 5
+            put_pending("google_device", pending, now + 600)
+            return {"status": "pending", "message": "Google pidió espaciar las consultas.", "retry_after": pending["interval"]}
+        if error in ("access_denied", "expired_token"):
+            clear_pending("google_device")
+            return {"status": "denied" if error == "access_denied" else "expired", "message": payload.get("error_description", error)}
+        if response.status_code >= 400 or error:
+            raise HTTPException(status_code=502, detail=payload.get("error_description") or error or "Google rechazó la autorización.")
+        if not payload.get("access_token"):
+            raise HTTPException(status_code=502, detail="Google no devolvió access_token.")
+        save_credential("google_account", json.dumps(payload), kind="oauth_tokens")
+        clear_pending("google_device")
+        return {"status": "connected", "provider": "google_account", "scopes": payload.get("scope", "")}
+    except VaultUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=502, detail="No se pudo completar OAuth Google: " + str(exc)) from exc
-    return HTMLResponse("<h2>Cuenta Google vinculada.</h2><p>Tokens cifrados localmente.</p><a href='/static/extensions.html'>Volver</a>")
+        raise HTTPException(status_code=502, detail="No se pudo completar OAuth de Google: " + str(exc)) from exc
 
 
 @app.post("/integrations/github/device/start")
