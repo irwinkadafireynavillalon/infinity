@@ -92,7 +92,7 @@ def install_termux_system() -> dict:
 def install_core() -> dict:
     # NumPy/Pillow se instalan como paquetes nativos en Termux para evitar
     # reemplazar sus wheels optimizadas por builds pip incompatibles.
-    packages = ["fastapi", "uvicorn", "httpx", "pydantic"]
+    packages = ["fastapi", "uvicorn", "httpx", "pydantic", "pypdf"]
     code, output = run([sys.executable, "-m", "pip", "install", "--upgrade", *packages])
     return {"ok": code == 0, "packages": packages, "output": output[-5000:]}
 
