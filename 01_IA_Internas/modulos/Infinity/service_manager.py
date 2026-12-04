@@ -77,12 +77,12 @@ def status(service_id: str) -> dict:
         except Exception:
             pass
     managed_pid = _managed_pid(service_id)
-    if health_ok:
+    if not spec.get("app"):
+        current_status = "port_conflict" if listening else "not_implemented"
+    elif health_ok:
         current_status = "degraded" if service_id == "inference" and not health_data.get("backend_available") else "available"
     elif listening:
         current_status = "port_conflict"
-    elif not spec.get("app"):
-        current_status = "not_implemented"
     else:
         current_status = "offline"
     return {
