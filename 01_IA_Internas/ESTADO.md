@@ -100,3 +100,13 @@ GitHub Actions #64 terminó en fallo incluso tras reintentar el job. GitHub no e
 - **Limpieza:** se retiraron lanzadores y controladores sustituidos por el administrador central. Se conserva `Servidor/mcp/run_mcp.sh` para la instalación externa de 8080, sin invocarlo desde Infinity.
 - **Pendiente de verificación:** ejecutar en el Android/Termux real, comprobar `llama-cpp-python`, CI y el chat. Seguridad 4448, Sistema 4449 y Archivos 4450 permanecen registrados como no implementados.
 - Historial completo y commits: [docs/HISTORIAL_INFINITY.md](../docs/HISTORIAL_INFINITY.md).
+
+
+## Resultado del segundo ciclo
+- El servidor de inferencia de Infinity ya tiene API propia FastAPI/Uvicorn y usa `llama-cpp-python` como backend opcional; no usa el proceso `llama-server`.
+- Los scripts antiguos de arranque que fueron reemplazados por el registro y el administrador central se eliminaron. Se conserva el script externo `Servidor/mcp/run_mcp.sh` para no alterar la instalación de `termux-mcp` 8080.
+- La consola usa el chat principal 4445. El registro central define rutas, puertos, capacidades y aplicaciones.
+- **CI sin confirmar:** ejecución #129 y reintento fallaron sin entregar pasos/logs; no se declara validación aprobada.
+- **Pendiente indispensable:** probar en Termux y verificar/instalar manualmente, si la arquitectura lo permite, `llama-cpp-python`. Sin ese backend la API propia inicia en modo parcial, pero no produce inferencia local.
+- No se han iniciado ni modificado procesos del teléfono desde esta sesión.
+- Historial actualizado: [docs/HISTORIAL_INFINITY.md](../docs/HISTORIAL_INFINITY.md).
