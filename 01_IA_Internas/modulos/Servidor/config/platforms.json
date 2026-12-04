@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "product": "Infinity",
+  "platforms": {
+    "android-termux": {
+      "label": "Android · Termux",
+      "requirements": "requirements-android.txt",
+      "native_packages": [
+        "python",
+        "python-pip",
+        "python-numpy",
+        "python-pillow",
+        "ffmpeg",
+        "git"
+      ],
+      "native_server": true,
+      "browser_speech_fallback": true,
+      "local_inference": "optional-native"
+    },
+    "linux": {
+      "label": "Linux",
+      "requirements": "requirements-linux.txt",
+      "native_packages": [
+        "ffmpeg"
+      ],
+      "native_server": true
+    },
+    "windows": {
+      "label": "Windows",
+      "requirements": "requirements-windows.txt",
+      "native_packages": [
+        "FFmpeg (instalación independiente)"
+      ],
+      "native_server": true
+    },
+    "macos": {
+      "label": "macOS",
+      "requirements": "requirements-macos.txt",
+      "native_packages": [
+        "ffmpeg"
+      ],
+      "native_server": true
+    },
+    "ios-ipados": {
+      "label": "iPhone / iPad",
+      "native_server": false,
+      "client": "web browser connecting to an Infinity host",
+      "note": "El servidor Python principal requiere un equipo anfitrión compatible; Safari puede usar una interfaz web remota."
+    }
+  },
+  "optional": {
+    "local_inference": "requirements-inference.txt",
+    "account_vault": "requirements-integrations.txt",
+    "local_voice": "requirements-voice-optional.txt"
+  },
+  "principles": [
+    "Instalar solo el perfil del dispositivo actual",
+    "No compilar llama.cpp automáticamente",
+    "No instalar aceleradores GPU/NPU sin detección comprobada",
+    "Las interfaces web se adaptan a móvil, tablet y escritorio"
+  ]
+}
