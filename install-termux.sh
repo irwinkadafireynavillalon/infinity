@@ -16,13 +16,14 @@ fi
 
 echo "== Infinity: preparar Termux =="
 pkg update -y
-pkg install -y python python-pip python-numpy python-pillow ffmpeg git openssl curl openssh termux-api
+pkg upgrade -y
+pkg install -y python python-pip python-numpy python-pillow nodejs-lts ffmpeg sox libsndfile git openssl curl wget openssh termux-api termux-services jq ripgrep
 
 cd "$MODULES"
 export PYTHONPATH="$MODULES${PYTHONPATH:+:$PYTHONPATH}"
 
 echo
-echo "== Instalar dependencias Python y detectar motores =="
+echo "== Verificar runtimes Python/Node y herramientas de audio =="\npython --version\nnode --version\nnpm --version\nfor tool in termux-microphone-record termux-tts-speak ffmpeg sox; do command -v "$tool" || true; done\n\necho "== Instalar dependencias Python y detectar motores =="
 python -m modulos.Infinity.installer.bootstrap --repair --skip-system-packages
 
 echo
