@@ -968,6 +968,9 @@ def get_file(filename: str):
 
 @app.get("/", include_in_schema=False)
 def root():
+    interface = MEDIA_DIR / "interface.html"
+    if interface.is_file():
+        return FileResponse(interface)
     from fastapi.responses import RedirectResponse
     return RedirectResponse("/docs")
 
