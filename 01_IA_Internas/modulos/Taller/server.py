@@ -1,14 +1,18 @@
+from __future__ import annotations
+
 import os
 import shutil
 from pathlib import Path
-from fastapi import FastAPI
+
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-app = FastAPI(title="Infinity Taller")
+from .tools.diagnostico_dispositivos import run_diagnostics
 
-TALLER_TOOLS = ["adb", "fastboot", "python", "curl", "git", "ffmpeg"]
+app = FastAPI(title="Infinity Taller", version="2.0.0")
 TOOLS_DIR = Path(__file__).resolve().parent / "tools"
+TALLER_TOOLS = ["adb", "fastboot", "termux-usb", "python", "curl", "git", "ffmpeg"]
 
 
 class DeviceRequest(BaseModel):
@@ -16,49 +20,93 @@ class DeviceRequest(BaseModel):
     action: str = "info"
 
 
-@app.get("/", response_class=HTMLResponse)
-def home():
-    tools_status = "".join(
-        f"<li><span>{t}</span><span class='badge'>{'Disponible' if shutil.which(t) else 'No instalado'}</span></li>"
-        for t in TALLER_TOOLS
-    )
-    scripts = list(TOOLS_DIR.glob("*")) if TOOLS_DIR.exists() else []
-    return f"""<!DOCTYPE html>
+HTML = r"""<!doctype html>
 <html lang="es">
 <head>
-<meta charset="UTF-8"><title>Infinity Taller (4442)</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090a0f"><title>Infinity Taller</title>
 <style>
-body{{background:linear-gradient(135deg,#1d002b,#3a0057);color:#f0f0f0;font-family:Arial,sans-serif;margin:0;padding:24px;}}
-.card{{max-width:780px;margin:auto;background:#260038;border:2px solid #ffd700;border-radius:14px;padding:24px;box-shadow:0 0 20px rgba(255,215,0,.35);}}
-h1{{color:#ffd700;margin-top:0;}}
-ul{{list-style:none;padding:0;}}
-li{{display:flex;justify-content:space-between;padding:8px 12px;margin:6px 0;background:#180024;border:1px solid #c0c0c0;border-radius:8px;}}
-.badge{{color:#ffd700;font-weight:bold;}}
-.btn{{display:inline-block;margin-top:14px;padding:10px 16px;background:#ffd700;color:#260038;text-decoration:none;border-radius:8px;font-weight:bold;}}
-</style>
-</head>
-<body>
-<div class="card"><nav style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px;"><a class="btn" href="http://127.0.0.1:4445/">✦ Chat Infinity</a><a class="btn" href="http://127.0.0.1:4442/">🔧 Taller</a><a class="btn" href="http://127.0.0.1:4443/">📱 Studio</a><a class="btn" href="http://127.0.0.1:4447/">🎨 Media</a><a class="btn" href="http://127.0.0.1:4451/">🔌 MCP</a><a class="btn" href="http://127.0.0.1:3333/">🛍️ Servidor</a></nav>
-  <h1>Infinity Taller — Reparación, ADB &amp; Fastboot (Puerto 4442)</h1>
-  <p>Modo actual: <strong>{os.getenv("KDF_AI_MODE", "offline")}</strong> | Scripts en carpeta tools: <strong>{len(scripts)}</strong></p>
-  <h3>Herramientas de reparación detectadas en este dispositivo:</h3>
-  <ul>{tools_status}</ul>
-  <a class="btn" href="http://localhost:4445">← Volver al Chatbot Infinity (4445)</a>
-  <a class="btn" style="background:#c0c0c0" href="http://localhost:4443">Ir a Studio (4443)</a>
-</div>
-</body></html>"""
+:root{color-scheme:dark;--bg:#090a0f;--panel:#15141d;--gold:#e5c158;--gold2:#ffdf73;--silver:#c8cdd6;--muted:#9ba2b2;--purple:#9d4edd;--border:#40354d;--green:#2bd67b;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top left,#26143b 0,#090a0f 44%);color:#f5f4f8;font:15px system-ui,Segoe UI,sans-serif}
+header{padding:22px max(16px,calc((100% - 1080px)/2));background:#090a0fdc;border-bottom:1px solid var(--border)}
+.brand{font-size:1.35rem;font-weight:850;color:var(--gold2)}.sub{color:var(--muted);font-size:.88rem;margin-top:4px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}nav a{color:var(--silver);text-decoration:none;padding:8px 11px;border:1px solid var(--border);border-radius:9px}
+main{max-width:1080px;margin:24px auto;padding:0 16px 40px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{background:linear-gradient(145deg,#171520,#101018);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 12px 28px #0005}.wide{grid-column:1/-1}
+h1{font-size:1.35rem;color:var(--gold2);margin:0 0 8px}h2{font-size:1rem;color:var(--silver);margin:0 0 12px}p{color:var(--muted);line-height:1.55}
+button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a440);color:#15121a;font-weight:800;padding:11px 15px;border-radius:10px;cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+.status{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0b12;border:1px solid #332b40;border-radius:10px;padding:12px;color:var(--silver);min-height:45px}
+.notice{border-left:3px solid var(--gold);padding:12px;background:#201b13;color:#f2dfad;border-radius:8px}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tool{padding:10px;border:1px solid #30293a;background:#0e0d15;border-radius:9px;display:flex;justify-content:space-between;gap:8px}
+.good{color:var(--green)}.bad{color:var(--red)}.small{color:var(--muted);font-size:.82rem}
+@media(max-width:700px){.grid,.tools{grid-template-columns:1fr}.wide{grid-column:auto}}
+</style></head>
+<body><header><div class="brand">∞ INFINITY TALLER / TOOLS</div><div class="sub">Diagnóstico y mantenimiento autorizado · Puerto 4442</div>
+<nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4443/">Studio</a><a href="http://127.0.0.1:4447/">Media</a><a href="http://127.0.0.1:4451/">MCP · Skills</a><a href="http://127.0.0.1:3333/">Catálogo</a></nav></header>
+<main><div class="grid">
+<section class="card wide"><h1>Diagnóstico del dispositivo</h1><p>Comprueba herramientas, conexión USB, dispositivos ADB/Fastboot y red local. Estas comprobaciones son de solo lectura.</p>
+<div class="notice">Taller no reportará un flasheo como listo si no se ha ejecutado. El borrado, desbloqueo del bootloader y escritura de firmware no están habilitados en esta interfaz.</div></section>
+<section class="card"><h2>Herramientas instaladas</h2><div id="tools" class="tools">Consultando…</div></section>
+<section class="card"><h2>Diagnóstico actual</h2><div id="summary" class="status">Esperando consulta…</div><button id="scan" type="button" style="margin-top:12px">Buscar dispositivos y diagnosticar</button></section>
+<section class="card wide"><h2>Resultados detallados</h2><div id="details" class="status">Todavía no hay diagnóstico.</div></section>
+</div></main>
+<script>
+const $=id=>document.getElementById(id);
+async function scan(){
+ $("scan").disabled=true;$("summary").textContent="Ejecutando comprobaciones de solo lectura…";
+ try{
+  const r=await fetch("/diagnostics");const d=await r.json();if(!r.ok)throw new Error(d.detail||"HTTP "+r.status);
+  $("summary").textContent="Plataforma: "+d.platform+" · Arquitectura: "+d.architecture+"\nModo: "+d.operations;
+  $("details").textContent=JSON.stringify(d.checks,null,2)+"\n\n"+d.warning;
+  $("tools").replaceChildren();
+  for(const [name,item] of Object.entries(d.tools||{})){const row=document.createElement("div");row.className="tool";const label=document.createElement("span");label.textContent=name;const state=document.createElement("strong");state.className=item.available?"good":"bad";state.textContent=item.available?"Disponible":"No instalado";row.append(label,state);$("tools").appendChild(row);}
+ }catch(e){$("summary").textContent="Error: "+e.message;}
+ finally{$("scan").disabled=false;}
+}
+$("scan").onclick=scan;scan();
+</script></body></html>"""
+
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return HTML
 
 
 @app.get("/tools")
 def list_tools():
-    return {t: bool(shutil.which(t)) for t in TALLER_TOOLS}
+    return {
+        name: {"available": bool(shutil.which(name)), "path": shutil.which(name)}
+        for name in TALLER_TOOLS
+    }
+
+
+@app.get("/diagnostics")
+@app.get("/devices")
+def diagnostics():
+    return run_diagnostics()
 
 
 @app.post("/flash-device")
-async def flash_device(req: DeviceRequest):
-    return {"status": "ready", "device_id": req.device_id, "action": req.action}
+def flash_device(req: DeviceRequest):
+    action = req.action.strip().lower()
+    if action not in {"info", "diagnostics"}:
+        raise HTTPException(
+            status_code=501,
+            detail="La operación solicitada no está implementada. Taller solo ofrece diagnósticos de lectura; no flashea ni borra dispositivos.",
+        )
+    return {
+        "status": "diagnostics_only",
+        "device_id": req.device_id,
+        "diagnostics": run_diagnostics(),
+    }
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "mode": os.getenv("KDF_AI_MODE", "offline")}
+    return {
+        "status": "ok",
+        "service": "taller",
+        "mode": os.getenv("KDF_AI_MODE", "offline"),
+        "operations": "read_only",
+        "tools_available": sum(bool(shutil.which(name)) for name in TALLER_TOOLS),
+    }
