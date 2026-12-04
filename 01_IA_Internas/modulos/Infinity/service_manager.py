@@ -52,15 +52,21 @@ def _managed_pid(service_id: str) -> int | None:
     pid = _read_pid(service_id)
     if not _alive(pid):
         return None
+    expected = str(_services()[service_id].get("app") or "")
+    if not expected:
+        return None
     try:
-        command = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\x00", b" ").decode("utf-8", "ignore")
-        expected = str(_services()[service_id].get("app") or "")
-        if "uvicorn" not in command or not expected or expected not in command:
+        proc_cmd = Path(f"/proc/{pid}/cmdline")
+        if proc_cmd.is_file():
+            command = proc_cmd.read_bytes().replace(bytes([0]), b" ").decode("utf-8", "ignore")
+        else:
+            import psutil
+            command = " ".join(psutil.Process(pid).cmdline())
+        if "uvicorn" not in command or expected not in command:
             return None
-    except OSError:
+    except (OSError, ImportError, RuntimeError):
         return None
     return pid
-
 
 def status(service_id: str) -> dict:
     spec = _services()[service_id]
@@ -132,16 +138,20 @@ def start(service_id: str) -> dict:
         sys.executable, "-m", "uvicorn", spec["app"],
         "--host", HOST, "--port", str(int(spec["port"])),
     ]
-    process = subprocess.Popen(
-        command,
-        cwd=str(PYTHON_ROOT),
-        env=env,
-        stdin=subprocess.DEVNULL,
-        stdout=log,
-        stderr=subprocess.STDOUT,
-        start_new_session=True,
-        close_fds=True,
-    )
+    process_options = {
+        "cwd": str(PYTHON_ROOT),
+        "env": env,
+        "stdin": subprocess.DEVNULL,
+        "stdout": log,
+        "stderr": subprocess.STDOUT,
+        "close_fds": True,
+    }
+    if os.name == "nt":
+        process_options["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    else:
+        process_options["start_new_session"] = True
+    process = subprocess.Popen(command, **process_options)
+    log.close()
     _pid_path(service_id).write_text(str(process.pid), encoding="ascii")
     deadline = time.monotonic() + float(os.getenv("INFINITY_SERVICE_START_TIMEOUT", "12"))
     while time.monotonic() < deadline:
@@ -163,8 +173,18 @@ def stop(service_id: str) -> dict:
         _pid_path(service_id).unlink(missing_ok=True)
         return {"status": "not_managed_or_stopped", "service": service_id}
     try:
-        os.killpg(pid, signal.SIGTERM)
-    except ProcessLookupError:
+        if os.name == "nt":
+            try:
+                import psutil
+                process = psutil.Process(pid)
+                for child in process.children(recursive=True):
+                    child.terminate()
+                process.terminate()
+            except ImportError:
+                os.kill(pid, signal.SIGTERM)
+        else:
+            os.killpg(pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
         pass
     _pid_path(service_id).unlink(missing_ok=True)
     return {"status": "stopped", "service": service_id, "pid": pid}
