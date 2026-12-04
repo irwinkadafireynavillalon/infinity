@@ -27,7 +27,7 @@ from modulos.Memoria.vector_store.store import add_vector, list_vectors, search_
 from modulos.Infinity.orchestrator import capability_status, plan_request
 from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, service_url
 from modulos.Infinity.extension_manager import (extension_catalog, sync_extensions, reassign_capability, port_pool_status, allocate_port, activate_module, service_definitions)
-from modulos.Infinity.integrations import (provider_catalog, save_credential, remove_credential, put_pending, get_pending, clear_pending, VaultUnavailable)
+from modulos.Infinity.integrations import (provider_catalog, save_credential, remove_credential, put_pending, get_pending, clear_pending, VaultUnavailable, chatgpt_authorization_url, save_chatgpt_profile, get_chatgpt_access_token, load_chatgpt_profile)
 from modulos.Infinity.runtime.platform import detect_runtime
 from modulos.Infinity.service_manager import start as start_registered_service, stop as stop_registered_service, status as service_status
 
@@ -731,6 +731,149 @@ async def integrations_disconnect_endpoint(provider_id: str, request: Request):
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except VaultUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+
+
+@app.post("/integrations/chatgpt/signin")
+async def integrations_chatgpt_signin():
+    try:
+        return chatgpt_authorization_url()
+    except VaultUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/auth/callback", response_class=HTMLResponse)
+async def chatgpt_oauth_callback(request: Request):
+    state = request.query_params.get("state", "")
+    pending = get_pending("chatgpt:" + state) if state else None
+    if not pending:
+        raise HTTPException(status_code=400, detail="El estado de autorización de ChatGPT es inválido o expiró. Inicia de nuevo.")
+    error = request.query_params.get("error")
+    if error:
+        clear_pending("chatgpt:" + state)
+        return HTMLResponse(
+            "<h2>Infinity: autorización de ChatGPT cancelada.</h2><p>No se guardó una sesión.</p><a href='/'>Volver al chat</a>",
+            status_code=400,
+        )
+    code = request.query_params.get("code", "")
+    if not code:
+        clear_pending("chatgpt:" + state)
+        raise HTTPException(status_code=400, detail="OpenAI no devolvió un código de autorización.")
+    callback_client_id = request.query_params.get("client_id", "")
+    expected_client_id = str(pending.get("client_id", ""))
+    if pending.get("is_new"):
+        if not callback_client_id or callback_client_id == "dynamic_agent_client":
+            clear_pending("chatgpt:" + state)
+            raise HTTPException(status_code=400, detail="OpenAI no devolvió el client_id emitido para Infinity.")
+        issued_client_id = callback_client_id
+    else:
+        issued_client_id = expected_client_id
+        if callback_client_id and callback_client_id != expected_client_id:
+            clear_pending("chatgpt:" + state)
+            raise HTTPException(status_code=400, detail="El client_id devuelto no coincide con la cuenta ChatGPT seleccionada.")
+    form = {
+        "grant_type": "authorization_code",
+        "client_id": issued_client_id,
+        "code": code,
+        "code_verifier": pending["verifier"],
+        "redirect_uri": pending["redirect_uri"],
+        "resource": "https://api.openai.com/v1",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=25.0) as client:
+            response = await client.post(
+                "https://auth.openai.com/api/accounts/oauth/token",
+                data=form,
+                headers={"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"},
+            )
+        response.raise_for_status()
+        token_data = response.json()
+        id_token = token_data.get("id_token")
+        if not id_token:
+            raise ValueError("OpenAI no devolvió un ID token verificable.")
+        def _verify_id_token():
+            import jwt
+            jwks = jwt.PyJWKClient("https://auth.openai.com/.well-known/jwks.json")
+            key = jwks.get_signing_key_from_jwt(id_token)
+            header = jwt.get_unverified_header(id_token)
+            algorithm = header.get("alg")
+            if algorithm not in ("RS256", "ES256"):
+                raise ValueError("El algoritmo de firma del ID token no está permitido.")
+            return jwt.decode(
+                id_token,
+                key.key,
+                algorithms=[algorithm],
+                audience=issued_client_id,
+                issuer="https://auth.openai.com",
+                options={"require": ["exp", "iat", "sub", "iss", "aud"]},
+            )
+        claims = await asyncio.to_thread(_verify_id_token)
+        if claims.get("nonce") != pending.get("nonce"):
+            raise ValueError("El nonce del ID token no coincide con esta autorización.")
+        old_subject = pending.get("subject")
+        if old_subject and claims.get("sub") != old_subject:
+            raise ValueError("La cuenta ChatGPT autorizada no coincide con el perfil que se intentaba renovar.")
+        access_token = token_data.get("access_token")
+        refresh_token = token_data.get("refresh_token")
+        if not access_token or not refresh_token:
+            raise ValueError("OpenAI no devolvió access_token y refresh_token. Vuelve a autorizar e incluye offline_access.")
+        scopes = str(token_data.get("scope", "")).split()
+        profile = {
+            "issuer": "https://auth.openai.com",
+            "subject": claims["sub"],
+            "email": claims.get("email", ""),
+            "name": claims.get("name", ""),
+            "client_id": issued_client_id,
+            "ext_agent_host_id": __import__("pathlib").Path.home().joinpath(".config", "infinity", "chatgpt_host_id").read_text(encoding="utf-8").strip(),
+            "id_token": id_token,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": token_data.get("token_type", "Bearer"),
+            "scopes": scopes,
+            "expires_at": time.time() + int(token_data.get("expires_in", 3600)),
+            "saved_at": time.time(),
+            "needs_reauthorization": False,
+        }
+        save_chatgpt_profile(profile)
+        clear_pending("chatgpt:" + state)
+        usage = "El uso de tu plan ChatGPT quedó autorizado." if "chatgpt.tokens.use.direct" in scopes else "La cuenta quedó vinculada, pero no autorizaste el permiso para usar tu plan ChatGPT."
+        return HTMLResponse(
+            "<h2>Cuenta ChatGPT vinculada a Infinity.</h2><p>" + usage +
+            "</p><p>El token se guardó cifrado en este dispositivo. No se accedió a tus conversaciones de ChatGPT.</p><a href='/'>Volver al chat</a>",
+            status_code=200,
+        )
+    except Exception as exc:
+        clear_pending("chatgpt:" + state)
+        detail = str(exc)
+        if isinstance(exc, httpx.HTTPStatusError):
+            detail = "OpenAI rechazó el intercambio del código OAuth: " + exc.response.text[:500]
+        raise HTTPException(status_code=502, detail="No se pudo completar Sign in with ChatGPT: " + detail) from exc
+
+
+@app.get("/integrations/chatgpt/models")
+async def integrations_chatgpt_models():
+    try:
+        token = await asyncio.to_thread(get_chatgpt_access_token)
+    except (ValueError, PermissionError, VaultUnavailable) as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            response = await client.get(
+                "https://api.openai.com/v1/models",
+                headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
+            )
+        response.raise_for_status()
+        payload = response.json()
+        models = [
+            {"slug": item.get("slug"), "display_name": item.get("display_name") or item.get("slug")}
+            for item in payload.get("models", [])
+            if item.get("visibility") == "list" and item.get("slug")
+        ]
+        return {"models": models, "total": len(models), "provider": "chatgpt_account"}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="No se pudo consultar el catálogo de modelos ChatGPT: " + str(exc)) from exc
+
 
 
 @app.post("/integrations/google/device/start")
