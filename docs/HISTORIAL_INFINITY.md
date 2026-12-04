@@ -367,3 +367,13 @@ Se eliminaron los lanzadores/controladores cuyas funciones pasaron al registro y
 - docs/EXTENSIBILIDAD_Y_CUENTAS_INFINITY.md
 - docs/PLATAFORMAS_Y_DEPENDENCIAS_INFINITY.md
 - Servidor/portal/catalog/README.md
+
+### 2026-12-04 — Ajuste de propiedad de capacidades y estado CI
+
+- Se completó la propiedad canónica de las 14 capacidades en registry.json y se añadió al catálogo de módulos la lista de capacidades que cada módulo núcleo declara implementar.
+- extension_manager.py devuelve `implemented` por capacidad y módulo destino. Reasignar una capacidad cambia el propietario que devuelve el planificador, pero no mueve código ni crea automáticamente el adaptador que ejecuta la función.
+- orchestrator.py muestra `not_implemented` si se reasigna una función a un módulo que no la declara. El panel Extensiones y cuentas presenta el estado pendiente y advierte al confirmar el movimiento.
+- Se mejoró la verificación SHA-256 de los paquetes publicados para leer archivos en bloques, evitando cargar APK/AAB grandes completos en memoria.
+- El workflow CI incluye comprobaciones de propiedad canónica, soporte de capacidades por módulo y estado pendiente tras reasignación.
+- Las ejecuciones 47429202948 y 47429360051 terminaron con fallo sin ejecutar pasos (`steps: []`, `runner_id: 0`). La ejecución 47429364229, sobre el commit 2a466428b6dee3a7a31482ede2c8453e30c3e30e, estaba en cola al consultar GitHub. No se marca CI como aprobada ni se atribuye el fallo al código sin logs.
+- No se inició ninguna instalación ni servicio en el dispositivo Android del usuario desde esta sesión.
