@@ -225,8 +225,8 @@ async def chat(request: Request):
             rag_snippets.append("[Aviso de búsqueda web] " + rag_warning)
 
     download_info: dict | None = None
-    download_match = re.search(r"\\b(descarga|descargar|descárgame|baja|bájame)\\b", last_user_text, re.I)
-    url_match = re.search(r"https?://[^\\s<>]+", last_user_text)
+    download_match = re.search(r"\b(descarga|descargar|descárgame|baja|bájame)\b", last_user_text, re.I)
+    url_match = re.search(r"https?://[^\s<>]+", last_user_text)
     if download_match and url_match:
         source_url = url_match.group(0).rstrip(").,;]")
         try:
@@ -242,7 +242,7 @@ async def chat(request: Request):
             }
             rag_snippets.append(
                 "[ARCHIVO DESCARGADO] " + item["filename"]
-                + "\\nEnlace local para descargarlo: " + download_info["url"]
+                + "\nEnlace local para descargarlo: " + download_info["url"]
             )
             record_event("web_download", item["filename"], source=source_url, bytes=len(item["data"]))
         except Exception as exc:
