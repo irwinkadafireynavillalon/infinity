@@ -38,7 +38,7 @@ from modulos.Servidor.ui.web_tools import search_web, fetch_webpage, read_docume
 app = FastAPI(title="Infinity UI")
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"^https?://(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|172\\.(1[6-9]|2[0-9]|3[01])\\.\\d{1,3}\\.\\d{1,3})(:\\d+)?$",
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|0\.0\.0\.0|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$",
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
@@ -593,9 +593,9 @@ async def save_global_theme(request: Request):
             raise HTTPException(status_code=400, detail="Imagen de fondo inválida.") from exc
         if not raw or len(raw) > 3 * 1024 * 1024:
             raise HTTPException(status_code=413, detail="El fondo debe pesar como máximo 3 MiB.")
-        if raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        if raw.startswith(b"\x89PNG\r\n\x1a\n"):
             suffix = "png"
-        elif raw.startswith(b"\\xff\\xd8\\xff"):
+        elif raw.startswith(b"\xff\xd8\xff"):
             suffix = "jpg"
         elif raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
             suffix = "webp"
