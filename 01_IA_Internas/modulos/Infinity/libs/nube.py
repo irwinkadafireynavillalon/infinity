@@ -3,12 +3,12 @@ import json
 import os
 import urllib.parse
 import urllib.request
-from pathlib import Path
+from modulos.Infinity.registry import MODULES_ROOT, module_path
 
-IA_DIR = Path(__file__).resolve().parents[3]
-MODULOS_DIR = IA_DIR / "modulos"
+MODULOS_DIR = MODULES_ROOT
+IA_DIR = MODULES_ROOT.parent
 ENV_CANDIDATES = [
-    MODULOS_DIR / "Servidor" / "config" / ".env",
+    module_path("Servidor", "config", ".env"),
     IA_DIR / ".env",
     IA_DIR.parent / ".env",
     Path.home() / ".env",
