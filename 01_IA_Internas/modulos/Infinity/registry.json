@@ -224,7 +224,18 @@
         "bug",
         "apk",
         "gradle",
-        "script"
+        "script",
+        "constructor",
+        "interfaz",
+        "interface",
+        "modifica",
+        "modificar",
+        "construye",
+        "construir",
+        "implementa",
+        "implement",
+        "frontend",
+        "front-end"
       ]
     },
     {
