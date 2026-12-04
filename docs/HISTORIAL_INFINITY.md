@@ -389,3 +389,14 @@ Se eliminaron los lanzadores/controladores cuyas funciones pasaron al registro y
 - La opción Loquendo de Playbook depende de un endpoint HTTP externo configurable; no se encontró un motor Loquendo autónomo incluido en la aplicación. Las pruebas de compilación y dispositivo siguen pendientes.
 - No se borraron repositorios completos: la conexión GitHub disponible no expone una operación de borrado de repositorios. Los repositorios origen se conservan hasta extraer sus funciones y disponer de esa operación.
 
+### 2026-12-04 — Primeras implementaciones reales de Studio y Taller
+
+- Studio (4443) dejó de responder que un proyecto estaba "preparado" sin escribir archivos. Ahora inspecciona el entorno, crea un esqueleto real de proyecto Android Kotlin/Java en el workspace de usuario, lista proyectos y declara explícitamente que no está compilado/instalado. Se adaptó una interfaz web responsiva inspirada en el sistema visual de KDF-STUDIO-TOOLS/KDF-Tools.
+- Taller (4442) dejó de responder `ready` a un flasheo no ejecutado. Ahora ofrece diagnóstico ADB/Fastboot/USB/red de solo lectura, estados reales de herramientas y bloquea con HTTP 501 las operaciones de escritura no implementadas.
+- Nuevos archivos: `modulos/Studio/tools/inspeccionar_entorno.py`, `modulos/Taller/tools/diagnostico_dispositivos.py` y sus `__init__.py`.
+- Se corrigió el selector de plantilla Java vacía en Studio para que genere MainActivity.java, en lugar de caer a Kotlin.
+- El workflow `.github/workflows/kdf-validate.yml` incorpora ambos scripts auxiliares a `py_compile`.
+- Commits: Studio scaffold `c50562286d5477138cef5cf9d454185901886db1`; Taller diagnostics `00f2b2ee913678d6a18aeadd801824e1ae5300a4`; selector Java `e40a85f26e793b7f6035fb15c008dff7a3d120fc`; CI utility syntax checks `0dada447b300ba7db86faba6a827195a7cf7b2c6`; roadmap `5ff3b45dcbc7479fe9849bcbabbe483bffe1ebfe`.
+- Estado: código integrado en main; compilación Python/CI, arranque del servicio, generación de proyecto y diagnóstico físico aún no confirmados. No presentar estos módulos como terminados hasta ejecutar esas verificaciones.
+
+
