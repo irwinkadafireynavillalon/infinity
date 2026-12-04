@@ -167,6 +167,8 @@ Aporta Explorer, búsqueda, comandos de voz, lector web, limpieza de URL, navega
 - El resultado indica explícitamente build_status=not_built: aún no compila, firma ni instala el APK.
 - Nueva utilidad: 01_IA_Internas/modulos/Studio/tools/inspeccionar_entorno.py.
 
+- POST /build ejecuta Gradle con --no-daemon --offline y timeout acotado, solo sobre un proyecto del workspace creado por Studio. Comprueba JDK, Gradle y SDK; devuelve el APK y los logs si realmente existe, o informa del fallo sin marcarlo como compilado.
+
 ### Taller / Tools (4442)
 - Reemplazada la respuesta ficticia de flash-device status=ready por un endpoint seguro de diagnóstico de solo lectura.
 - GET /diagnostics y /devices consultan adb devices, fastboot devices, termux-usb y la interfaz de red con timeout.
