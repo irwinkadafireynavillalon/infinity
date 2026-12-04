@@ -1,0 +1,3 @@
+# Termux: instala primero paquetes nativos indicados por install_dependencies.py.
+# NumPy, Pillow y FFmpeg se instalan preferentemente con pkg en Android.
+-r requirements-core.txt
