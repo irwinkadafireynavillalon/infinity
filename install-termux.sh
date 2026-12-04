@@ -16,14 +16,14 @@ fi
 
 echo "== Infinity: preparar Termux =="
 pkg update -y
-pkg install -y python python-pip python-numpy python-pillow ffmpeg git openssl curl
+pkg install -y python python-pip python-numpy python-pillow ffmpeg git openssl curl openssh
 
 cd "$MODULES"
 export PYTHONPATH="$MODULES${PYTHONPATH:+:$PYTHONPATH}"
 
 echo
 echo "== Instalar dependencias Python y detectar motores =="
-python -m modulos.Infinity.installer.bootstrap --repair
+python -m modulos.Infinity.installer.bootstrap --repair --skip-system-packages
 
 echo
 echo "== Iniciar MCP local (8080) =="
