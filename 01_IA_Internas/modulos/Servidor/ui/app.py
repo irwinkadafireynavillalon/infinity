@@ -217,7 +217,7 @@ async def chat(request: Request):
             for item in web_results:
                 rag_snippets.append(
                     "[WEB] " + item.get("title", "") + "\n"
-                    + item.get("snippet", "") + "\\nURL: " + item.get("url", "")
+                    + item.get("snippet", "") + "\nURL: " + item.get("url", "")
                 )
         except Exception as exc:
             rag_warning = (rag_warning + "; " if rag_warning else "") + "Búsqueda web no disponible: " + str(exc)
