@@ -100,7 +100,8 @@
     "model_backend": "llama-cpp-python",
     "model_dir": "models/Modelos_GGUF",
     "default_context": 2048,
-    "default_threads": 4
+    "default_threads": 4,
+    "platform_profiles": "Servidor/config/platforms.json"
   },
   "entrypoints": {
     "terminal": "Terminal/terminal.py",
@@ -268,5 +269,16 @@
         "organiza"
       ]
     }
-  ]
+  ],
+  "extensions": {
+    "catalog": "Infinity/extensions/catalog.json",
+    "manifests": "Infinity/extensions/modules",
+    "runtime_overrides": "~/.config/infinity/extensions.json",
+    "port_pool": {
+      "host": "127.0.0.1",
+      "start": 4460,
+      "end": 4499,
+      "bind_on_demand": true
+    }
+  }
 }
