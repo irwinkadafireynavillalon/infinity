@@ -1081,9 +1081,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!userText && attachedFiles.length === 0) return;
 
         const promptText     = userText || 'Procesar archivo adjunto';
-        const constructorVerbs = /\\b(construye|construir|modifica|modificar|edita|editar|implementa|implementar|corrige|corregir|actualiza|actualizar|programa|programar)\\b/i;
-        const constructorTargets = /\\b(interfaz|interface|c[oó]digo|archivo|m[oó]dulo|bot[oó]n|botones|html|css|javascript|python|kotlin|servidor|puerto|repositorio|github|termux|script|funci[oó]n|api|aplicaci[oó]n)\\b/i;
-        const promptIsConstructor = constructorMode || /\\b(modo constructor|constructor)\\b/i.test(promptText) || (constructorVerbs.test(promptText) && constructorTargets.test(promptText));
+        const constructorVerbs = /\b(construye|construir|modifica|modificar|edita|editar|implementa|implementar|corrige|corregir|actualiza|actualizar|programa|programar)\b/i;
+        const constructorTargets = /\b(interfaz|interface|c[oó]digo|archivo|m[oó]dulo|bot[oó]n|botones|html|css|javascript|python|kotlin|servidor|puerto|repositorio|github|termux|script|funci[oó]n|api|aplicaci[oó]n)\b/i;
+        const promptIsConstructor = constructorMode || /\b(modo constructor|constructor)\b/i.test(promptText) || (constructorVerbs.test(promptText) && constructorTargets.test(promptText));
         const selectedAttachments = attachedFiles.slice();
         const hasFile        = selectedAttachments.length > 0;
         const fileType       = selectedAttachments[0]?.file.type || '';
@@ -1277,7 +1277,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (promptIsConstructor) {
                 let patch = null;
                 try {
-                    const fenced = botReply.match(/```(?:json)?\\s*([\\s\\S]*?)```/i);
+                    const fenced = botReply.match(/```(?:json)?\s*([\s\S]*?)```/i);
                     let rawPatch = fenced?.[1] || '';
                     if (!rawPatch) {
                         const firstBrace = botReply.indexOf('{');
