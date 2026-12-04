@@ -1,0 +1,54 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Instalador de primer arranque de Infinity para Android/Termux.
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MODULES="$ROOT/01_IA_Internas"
+STATE="$HOME/.cache/infinity"
+LOGS="$STATE/logs"
+mkdir -p "$LOGS"
+
+if ! command -v pkg >/dev/null 2>&1; then
+  echo "ERROR: este instalador es para Termux en Android."
+  echo "En otros sistemas usa el perfil de modulos/Servidor/config."
+  exit 2
+fi
+
+echo "== Infinity: preparar Termux =="
+pkg update -y
+pkg install -y python python-pip python-numpy python-pillow ffmpeg git openssl curl
+
+cd "$MODULES"
+export PYTHONPATH="$MODULES${PYTHONPATH:+:$PYTHONPATH}"
+
+echo
+echo "== Instalar dependencias Python y detectar motores =="
+python -m modulos.Infinity.installer.bootstrap --repair
+
+echo
+echo "== Iniciar MCP local (8080) =="
+if ! curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then
+  nohup python "$MODULES/modulos/Servidor/mcp/mcp_server_fallback.py" \
+    >>"$LOGS/mcp.log" 2>&1 </dev/null &
+  for _ in $(seq 1 20); do
+    if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then break; fi
+    sleep 0.5
+  done
+fi
+curl -fsS http://127.0.0.1:8080/health || {
+  echo "ERROR: MCP no respondió. Revisa $LOGS/mcp.log"
+  exit 1
+}
+
+echo
+echo "== Iniciar servicios principales de Infinity =="
+python -m modulos.Infinity.service_manager start-core
+
+echo
+echo "== Diagnóstico final =="
+python -m modulos.Infinity.service_manager status
+echo
+echo "Infinity terminó la preparación inicial."
+echo "Chat: http://127.0.0.1:4445/"
+echo "MCP local: http://127.0.0.1:8080/health"
+echo "Registros: $LOGS"
