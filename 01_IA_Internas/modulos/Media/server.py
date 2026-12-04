@@ -876,6 +876,27 @@ def root():
     return RedirectResponse("/docs")
 
 
+@app.get("/providers")
+async def providers():
+    """Estado de motores multimedia; nunca devuelve claves ni secretos."""
+    result = [
+        {"id": "gemini", "kind": "image", "configured": bool(_google_keys()), "mode": "cloud"},
+        {"id": "openai", "kind": "image", "configured": bool(_openai_key()), "mode": "cloud"},
+        {"id": "stable_diffusion", "kind": "image", "configured": False, "mode": "local"},
+        {"id": "veo", "kind": "video", "configured": bool(os.getenv("GOOGLE_CLOUD_PROJECT") and os.getenv("GOOGLE_CLOUD_STORAGE_BUCKET") and shutil.which("gcloud")), "mode": "cloud"},
+    ]
+    base = os.getenv("STABLE_DIFFUSION_URL", "http://127.0.0.1:7860").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            response = await client.get(base + "/sdapi/v1/sd-models")
+        result[2]["configured"] = response.status_code == 200
+        if response.status_code == 200:
+            result[2]["models"] = [m.get("model_name", "") for m in response.json()[:20]]
+    except Exception:
+        pass
+    return {"providers": result}
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "mode": os.getenv("KDF_AI_MODE", "offline")}
