@@ -1,3 +1,5 @@
 # Bóveda de credenciales cifrada AES-256-GCM (opcional).
 # Instalar solo al vincular cuentas; no bloquea el arranque de Infinity.
 cryptography>=44,<47
+# Verificación criptográfica del ID token OIDC de Sign in with ChatGPT.
+PyJWT[crypto]>=2.10,<3
