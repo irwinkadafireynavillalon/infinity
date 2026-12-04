@@ -58,7 +58,8 @@ async function act(action){
    width:Number($("size").value)||512,height:Number($("size").value)||512
   })});
   const data=await response.json();if(!response.ok)throw new Error(data.detail||data.error||"Error "+response.status);
-  $("status").textContent=data.analysis||("✅ "+(data.type||"resultado")+" · "+(data.model||"motor disponible")+" · "+(data.operations||[]).join(", "));
+  const summary=(data.type==="video"&&data.ai_generated===false?"⚠️ Vídeo procedural de respaldo (no IA)":"✅ "+(data.type||"resultado")+" · "+(data.model||"motor disponible"));
+  $("status").textContent=data.analysis||(summary+" · "+(data.operations||[]).join(", "));
   if(data.url){
    const url=data.url;
    if(data.type==="video"){const v=document.createElement("video");v.src=url;v.controls=true;$("result").appendChild(v);}
