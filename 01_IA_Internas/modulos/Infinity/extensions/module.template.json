@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "mi_modulo",
+  "label": "Mi módulo nuevo",
+  "version": "1.0.0",
+  "description": "Describe qué hace y qué capacidades añade.",
+  "root": "Infinity/extensions/modules/mi_modulo",
+  "service": {
+    "app": "modulos.Infinity.extensions.modules.mi_modulo.server:app",
+    "health": "/health",
+    "port": null
+  },
+  "capabilities": [],
+  "routes": []
+}
