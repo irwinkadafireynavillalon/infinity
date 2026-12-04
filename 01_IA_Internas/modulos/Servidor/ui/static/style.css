@@ -650,3 +650,30 @@ video.inline-media { max-height: 280px; }
 @media (max-height: 640px) {
     .module-shortcuts { max-height: 32vh; }
 }
+
+
+/* Explicit model provider selection in the main chat composer */
+.chat-provider-wrap {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    margin: 0 4px;
+}
+.chat-provider-select {
+    width: auto;
+    max-width: 150px;
+    min-width: 112px;
+    border: 1px solid var(--border-gold);
+    border-radius: var(--radius-sm);
+    background: var(--bg-panel, #16121d);
+    color: var(--text-main);
+    padding: 8px 7px;
+    font-size: .76rem;
+}
+.chat-provider-select:disabled {
+    opacity: .5;
+}
+@media(max-width:560px) {
+    .chat-provider-wrap { margin: 0 2px; }
+    .chat-provider-select { max-width: 116px; min-width: 96px; font-size: .7rem; }
+}
