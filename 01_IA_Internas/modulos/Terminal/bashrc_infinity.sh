@@ -1,101 +1,88 @@
 # >>> infinity
-unalias off 2>/dev/null
-
-_inf_port_for() {
-  case "$1" in
-    taller) echo 4442 ;;
-    studio) echo 4443 ;;
-    server|llama) echo 4444 ;;
-    ui) echo 4445 ;;
-    media) echo 4447 ;;
-    mcp_catalog) echo 4451 ;;
-    *) return 1 ;;
-  esac
+# Punto de entrada único. La ubicación del repositorio se descubre por registro.
+_inf_find_modules_root() {
+  if [[ -n "${INFINITY_MODULES_ROOT:-}" && -f "${INFINITY_MODULES_ROOT}/Infinity/registry.json" ]]; then
+    printf '%s\n' "$INFINITY_MODULES_ROOT"
+    return 0
+  fi
+  local d="$PWD"
+  while [[ "$d" != "/" ]]; do
+    if [[ -f "$d/01_IA_Internas/modulos/Infinity/registry.json" ]]; then
+      printf '%s\n' "$d/01_IA_Internas/modulos"
+      return 0
+    fi
+    if [[ -f "$d/Infinity/registry.json" && -d "$d/Servidor" ]]; then
+      printf '%s\n' "$d"
+      return 0
+    fi
+    d="$(dirname "$d")"
+  done
+  if [[ -d "$HOME" ]]; then
+    local found
+    found="$(find "$HOME" -maxdepth 9 -type f -path '*/Infinity/registry.json' -print -quit 2>/dev/null || true)"
+    if [[ -n "$found" ]]; then
+      dirname "$(dirname "$found")"
+      return 0
+    fi
+  fi
+  return 1
 }
 
-_inf_check_health() {
-  local port code
-  port="$(_inf_port_for "$1")" || return 1
-  curl -sf --max-time 2 "http://127.0.0.1:${port}/health" >/dev/null 2>&1
+_inf_prepare() {
+  local root
+  root="$(_inf_find_modules_root)" || {
+    echo "No localicé Infinity/registry.json. Define INFINITY_MODULES_ROOT con la carpeta modulos."
+    return 1
+  }
+  export INFINITY_MODULES_ROOT="$root"
+  export PYTHONPATH="$(dirname "$root")${PYTHONPATH:+:$PYTHONPATH}"
 }
 
 Infinity() {
-  local MOD="$HOME/KDF-LX-AO/01_IA_Internas/modulos"
-  local CTRL="$MOD/Servidor/mcp/mcp_controller.sh"
-  local STATE_FILE="$HOME/.kdf/infinity_started_services"
-  mkdir -p "$HOME/.kdf"
-  : > "$STATE_FILE"
-
-  termux-wake-lock 2>/dev/null
-
-  local services=(server ui mcp_catalog)
-  local svc port ok max_wait i
-  for svc in "${services[@]}"; do
-    port="$(_inf_port_for "$svc")"
-    if _inf_check_health "$svc"; then
-      echo "✅ $svc ($port) ya encendido"
-    else
-      bash "$CTRL" start "$svc" >/dev/null 2>&1
-      ok=0
-      max_wait="${INFINITY_WAIT_DEFAULT:-45}"
-      if [[ "$svc" == "server" ]]; then
-        max_wait="${INFINITY_WAIT_LLM:-90}"
-      fi
-      for ((i=1; i<=max_wait; i++)); do
-        sleep 1
-        if _inf_check_health "$svc"; then
-          ok=1
-          break
-        fi
-      done
-      if [[ "$ok" -eq 1 ]]; then
-        echo "✅ $svc ($port)"
-        grep -qxF "$svc" "$STATE_FILE" 2>/dev/null || echo "$svc" >> "$STATE_FILE"
-      else
-        echo "❌ $svc ($port) — revisa $MOD/Servidor/logs/${svc}.log"
-      fi
-    fi
-  done
-
-  trap 'off; trap - INT TERM; return 130' INT TERM
-  python3 "$MOD/Terminal/terminal.py"
-  trap - INT TERM
-  off
+  _inf_prepare || return 1
+  termux-wake-lock 2>/dev/null || true
+  echo "Iniciando el cerebro Infinity desde su registro central..."
+  python3 -m modulos.Infinity.service_manager start-core
+  local result=$?
+  if [[ $result -ne 0 ]]; then
+    echo "No se pudo iniciar el núcleo Infinity."
+    termux-wake-unlock 2>/dev/null || true
+    return "$result"
+  fi
+  echo "Abriendo la consola de Infinity. La interfaz web está en http://127.0.0.1:4445"
+  if command -v termux-open-url >/dev/null 2>&1; then
+    termux-open-url "http://127.0.0.1:4445" >/dev/null 2>&1 || true
+  fi
+  python3 -m modulos.Terminal.terminal
+  local terminal_status=$?
+  if [[ $terminal_status -ne 0 ]]; then
+    echo "La consola terminó con código $terminal_status; los servicios permanecen activos."
+  fi
+  termux-wake-unlock 2>/dev/null || true
+  return "$terminal_status"
 }
 
 off() {
-  local MOD="$HOME/KDF-LX-AO/01_IA_Internas/modulos"
-  local CTRL="$MOD/Servidor/mcp/mcp_controller.sh"
-  local STATE_FILE="$HOME/.kdf/infinity_started_services"
-  local svc
-
-  if [[ -f "$STATE_FILE" ]]; then
-    while IFS= read -r svc; do
-      if [[ -n "$svc" ]]; then
-        bash "$CTRL" stop "$svc" >/dev/null 2>&1
-        echo "Detenido por Infinity: $svc"
-      fi
-    done < "$STATE_FILE"
-    rm -f "$STATE_FILE"
-  fi
-
-  termux-wake-unlock 2>/dev/null
-  echo "Infinity cerrado."
+  _inf_prepare || return 1
+  echo "Deteniendo únicamente los procesos iniciados y registrados por Infinity..."
+  python3 -m modulos.Infinity.service_manager stop-managed
+  termux-wake-unlock 2>/dev/null || true
 }
 
 _inf_archivos() {
-  find ~/KDF-LX-AO/01_IA_Internas/modulos -type f \( -name '*.py' -o -name '*.sh' -o -name '*.yaml' -o -name '*.md' -o -name '*.txt' \) \
-    -not -path '*/logs/*' -not -path '*/Memoria/*' -not -path '*/apk/*' -not -path '*/__pycache__/*' "$@"
+  _inf_prepare || return 1
+  find "$INFINITY_MODULES_ROOT" -type f \( -name '*.py' -o -name '*.sh' -o -name '*.yaml' -o -name '*.md' -o -name '*.txt' \) \
+    -not -path '*/logs/*' -not -path '*/apk/*' -not -path '*/__pycache__/*' "$@"
 }
 inf-lock() {
-  local MOD=~/KDF-LX-AO/01_IA_Internas/modulos
+  _inf_prepare || return 1
   _inf_archivos -exec chmod a-w {} + 2>/dev/null
-  chmod a-w "$MOD" "$MOD/Servidor" "$MOD/Servidor/mcp" "$MOD/Infinity" 2>/dev/null
+  chmod a-w "$INFINITY_MODULES_ROOT" "$INFINITY_MODULES_ROOT/Infinity" 2>/dev/null
   echo "Infinity bloqueado"
 }
 inf-unlock() {
-  local MOD=~/KDF-LX-AO/01_IA_Internas/modulos
-  chmod u+w "$MOD" "$MOD/Servidor" "$MOD/Servidor/mcp" "$MOD/Infinity" 2>/dev/null
+  _inf_prepare || return 1
+  chmod u+w "$INFINITY_MODULES_ROOT" "$INFINITY_MODULES_ROOT/Infinity" 2>/dev/null
   _inf_archivos -exec chmod u+w {} + 2>/dev/null
   echo "Infinity desbloqueado: usa inf-lock al terminar"
 }
@@ -104,7 +91,6 @@ cambiar-config() {
   chmod u+w "$1"
   ${EDITOR:-nano} "$1"
   chmod a-w "$1"
-  echo "bloqueado de nuevo: $1"
-  python3 ~/KDF-LX-AO/01_IA_Internas/modulos/Terminal/terminal.py --guardar
+  _inf_prepare && python3 -m modulos.Terminal.terminal --guardar
 }
 # <<< infinity
