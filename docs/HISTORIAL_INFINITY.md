@@ -425,3 +425,13 @@ Se eliminaron los lanzadores/controladores cuyas funciones pasaron al registro y
 - La interfaz Media identifica explícitamente el respaldo como «Vídeo procedural de respaldo (no IA)» y conserva la descripción de las operaciones realizadas.
 - Commits: `1fe1a9c7e0088b3499bad55c8f3dd7cb95fce262` y `0a876bd6fcf0710bc4f923c0c3f667d495f0438d`.
 - Pendiente: implementar/validar edición real de archivos de vídeo de entrada; el flujo actual de edición usa una imagen de referencia, no un vídeo cargado. También falta validar Veo con credenciales/proyecto/bucket reales y probar reproducción en Android y escritorio.
+
+
+### 2026-12-04 — Edición de clips de vídeo cargados
+
+- Infinity Media acepta ahora un archivo de vídeo original desde su interfaz (MP4, MOV, WEBM, MKV o AVI; límite de 80 MB) y lo envía a `POST /edit-video`.
+- El servidor procesa el clip real con FFmpeg, limita la duración solicitada, conserva audio cuando existe y admite instrucciones básicas de blanco y negro, brillo y contraste. La salida se guarda como MP4 reproducible/descargable.
+- El resultado se identifica como edición local FFmpeg, no como edición por IA. La ruta de imagen a vídeo con Veo continúa separada y su respaldo procedural también se identifica honestamente.
+- El endpoint `/providers` expone el estado del motor local `ffmpeg_video_edit`.
+- Commits: `30b0b6832ae203d371964929f57c071802598b6a`, `ff1a518c19a92c463055f8b13e698a8cf3c42080` y el registro del motor local en el siguiente commit.
+- Para probarlo en Android/Termux se requiere que FFmpeg esté instalado en el mismo entorno donde corre el servidor Media. La prueba real del dispositivo y la compatibilidad de códecs siguen pendientes.
