@@ -14,7 +14,7 @@
     if(!["aurora","nebula","grid","plain","custom"].includes(state.background))state.background=defaults.background;
     root.dataset.kdfTheme=state.theme;root.dataset.kdfBackground=state.background;
     root.style.setProperty("--kdf-overlay","rgba(7,7,11,"+Math.max(.12,Math.min(.92,Number(state.background_opacity)||.78))+")");
-    const image=safeUrl(state.background_url);
+    const image=state.background==="custom"?safeUrl(state.background_url):"";
     if(image)root.style.setProperty("--theme-background-image",'url("'+image.replace(/["\\)]/g,"")+'")');else root.style.removeProperty("--theme-background-image");
     document.querySelectorAll("[data-kdf-theme-select]").forEach(el=>el.value=state.theme);
     document.querySelectorAll("[data-kdf-background-select]").forEach(el=>el.value=state.background);
