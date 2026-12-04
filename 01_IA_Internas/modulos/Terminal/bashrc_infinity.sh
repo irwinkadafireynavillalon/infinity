@@ -58,7 +58,7 @@ Infinity() {
   if [[ $terminal_status -ne 0 ]]; then
     echo "La consola terminó con código $terminal_status; los servicios permanecen activos."
   fi
-  termux-wake-unlock 2>/dev/null || true
+  echo "Los servicios siguen activos en segundo plano. Usa off para detenerlos y liberar el wakelock."
   return "$terminal_status"
 }
 
