@@ -31,6 +31,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const sysPrmpt       = document.getElementById('system-prompt');
     const historyList    = document.getElementById('history-list');
     const statusDot      = document.getElementById('status-dot');
+    const chatProviderSelect = document.getElementById('chat-provider');
 
     // ── State ─────────────────────────────────────────────
     let chatHistory      = [];   // [{role, content, ts}]
@@ -92,6 +93,50 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
     checkStatus();
     setInterval(checkStatus, 15000);
+
+    const refreshChatProvider = async () => {
+        if (!chatProviderSelect) return;
+        const option = chatProviderSelect.querySelector('option[value="chatgpt_account"]');
+        if (!option) return;
+        try {
+            const response = await fetch('/integrations/catalog', { signal: AbortSignal.timeout(4000) });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const data = await response.json();
+            const account = (data.providers || []).find(item => item.id === 'chatgpt_account');
+            const available = Boolean(account?.connected && account?.direct_enabled);
+            option.disabled = !available;
+            if (available) {
+                option.textContent = account.email
+                    ? 'ChatGPT · ' + account.email
+                    : 'Plan ChatGPT';
+                if (chatProviderSelect.value === 'chatgpt_account') {
+                    chatProviderSelect.title = 'Los mensajes seleccionados se procesarán usando el consumo de tu plan ChatGPT.';
+                }
+            } else if (account?.connected) {
+                option.textContent = 'ChatGPT · autoriza uso del plan';
+            } else {
+                option.textContent = 'ChatGPT · vincula primero';
+            }
+            if (!available && chatProviderSelect.value === 'chatgpt_account') {
+                chatProviderSelect.value = 'local';
+            }
+        } catch (_) {
+            option.disabled = true;
+            option.textContent = 'ChatGPT · estado no disponible';
+        }
+    };
+    refreshChatProvider();
+    setInterval(refreshChatProvider, 30000);
+    if (chatProviderSelect) {
+        chatProviderSelect.addEventListener('change', () => {
+            const selected = chatProviderSelect.value;
+            if (selected === 'chatgpt_account') {
+                addMessage('Este mensaje usará la autorización y el consumo elegible de tu plan ChatGPT. Puedes volver a Local Infinity en cualquier momento.', 'bot');
+            }
+        });
+    }
+
+
 
     // ── Unified brain capability overview ─────────────────
     const capabilityPanel = document.getElementById('brain-capabilities');
@@ -716,7 +761,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                     temperature: parseFloat(tempInput.value) || 0.7,
                     max_tokens:  parseInt(tokensInput.value, 10) || 512,
                     system_prompt: sysPrmpt.value,
-                    stream: true
+                    stream: true,
+                    provider: chatProviderSelect?.value || 'local'
                 })
             });
             removeEl(loader);
@@ -728,7 +774,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             const ts = now();
             let botReply = '';
-            const msgEl = addMessage('', 'bot', null, { selected_model: 'local (stream)' }, ts);
+            const activeProvider = chatProviderSelect?.value || 'local';
+            const msgEl = addMessage('', 'bot', null, { selected_model: activeProvider === 'chatgpt_account' ? 'ChatGPT plan' : 'Local Infinity' }, ts);
             const contentEl = msgEl ? (msgEl.querySelector('.msg-content, .bubble-text, p') || msgEl) : null;
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
