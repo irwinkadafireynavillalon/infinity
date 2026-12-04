@@ -1,6 +1,6 @@
 """Servidor de inferencia propio de Infinity con API compatible con OpenAI.
 
-Backend: llama-cpp-python (biblioteca). No requiere ejecutar llama-server.
+Backends: llama-cpp-python o llama-server nativo. En Termux se prefiere el ejecutable nativo cuando falta la biblioteca Python.
 """
 from __future__ import annotations
 
@@ -152,7 +152,7 @@ def load_model(requested: str | None = None) -> str:
         except ImportError as exc:
             raise HTTPException(
                 status_code=503,
-                detail="Falta llama-cpp-python. Instala/compila el backend compatible con Termux; Infinity no iniciará llama-server como sustituto.",
+                detail="No se encontró un backend local compatible. Instala llama-cpp-python o configura el ejecutable llama-server.",
             ) from exc
         context = int(os.getenv("INFINITY_N_CTX", REGISTRY["runtime"].get("default_context", 2048)))
         threads = int(os.getenv("INFINITY_THREADS", REGISTRY["runtime"].get("default_threads", 4)))
