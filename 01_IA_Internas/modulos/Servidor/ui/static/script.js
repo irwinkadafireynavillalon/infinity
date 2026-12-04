@@ -40,6 +40,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let currentSessionId = null;
     let attachedFile     = null;
     let attachedBase64   = null;
+    let attachedExtractedText = null;
     let threadImageB64   = null;
     let isRecording      = false;
 
@@ -522,7 +523,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // ── File attachment ───────────────────────────────────
     const clearAttachment = () => {
-        attachedFile = null; attachedBase64 = null;
+        attachedFile = null; attachedBase64 = null; attachedExtractedText = null;
         promptFile.value = '';
         attachBar.classList.add('hidden');
         attachThumb.style.display = 'none';
@@ -535,7 +536,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     promptFile.addEventListener('change', async () => {
         const file = promptFile.files?.[0]; if (!file) return;
-        attachedFile   = file;
+        attachedFile = file;
+        attachedExtractedText = null;
         attachedBase64 = await readB64(file);
         attachName.textContent = file.name;
         if (file.type.startsWith('image/')) {
@@ -545,6 +547,25 @@ document.addEventListener('DOMContentLoaded', async () => {
             attachThumb.style.display = 'none';
         }
         attachBar.classList.remove('hidden');
+        const isMedia = file.type.startsWith('image/') || file.type.startsWith('video/');
+        if (!isMedia) {
+            attachName.textContent = file.name + ' · leyendo documento…';
+            try {
+                const response = await fetch('/documents/read', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: file.name, content_base64: attachedBase64 })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.detail || 'No se pudo leer el documento');
+                attachedExtractedText = result.text || '';
+                attachName.textContent = file.name + ' · documento leído (' + result.characters + ' caracteres)';
+                if (result.truncated) attachName.textContent += ' · texto parcial';
+            } catch (error) {
+                attachName.textContent = file.name + ' · error de lectura';
+                addMessage('⚠️ No pude leer el documento: ' + String(error.message || error), 'bot');
+            }
+        }
     });
 
     const readB64 = file => new Promise(res => {
@@ -741,11 +762,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         // User bubble
         const userMedia = hasFile ? { preview: currentB64, type: filePreviewType, name: fileName } : null;
         addMessage(promptText, 'user', userMedia);
-        chatHistory.push({ role: 'user', content: promptText, ts: now() });
+        const modelPromptText = attachedExtractedText
+            ? promptText + '\\n\\n[Contenido extraído del documento ' + fileName + ']\\n' + attachedExtractedText
+            : promptText;
+        chatHistory.push({ role: 'user', content: modelPromptText, ts: now() });
         userInput.value = ''; autoResize(); clearAttachment();
         sendBtn.disabled = true;
 
-        const mediaIntent = detectMedia(promptText, hasFile, Boolean(threadImageB64));
+        const mediaIntent = (fileType.startsWith('image/') || fileType.startsWith('video/'))
+            ? detectMedia(promptText, hasFile, Boolean(threadImageB64)) : null;
         const activeImageB64 = currentB64 || (mediaIntent?.useThreadImage ? threadImageB64 : null);
 
         if (mediaIntent) {
