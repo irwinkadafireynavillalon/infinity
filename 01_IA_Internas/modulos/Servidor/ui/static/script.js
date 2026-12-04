@@ -1051,6 +1051,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const sendMessage = async () => {
         if (isRecording && recognition) recognition.stop();
         const userText = userInput.value.trim();
+        if (attachedFiles.some(item => item.loading)) { addMessage('⏳ Estoy preparando los archivos adjuntos. Espera a que todos aparezcan como listos.', 'bot'); return; }
         if (!userText && attachedFiles.length === 0) return;
 
         const promptText     = userText || 'Procesar archivo adjunto';
@@ -1070,10 +1071,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         // User bubble
         const userMedia = hasFile ? { preview: currentB64, type: filePreviewType, name: attachedFiles.map(item => item.file.name).join(', '), attachments: attachedFiles.map(item => ({name:item.file.name,type:item.file.type,preview:item.file.type.startsWith('image/')?item.base64:null})) } : null;
         addMessage(promptText, 'user', userMedia);
-        const extractedAttachments = selectedAttachments.filter(item => item.extractedText).map(item => '[Archivo: ' + item.file.name + ']\\n' + item.extractedText).join('\\n\\n');
+        const extractedAttachments = selectedAttachments.filter(item => item.extractedText).map(item => '[Archivo: ' + item.file.name + ']\n' + item.extractedText).join('\n\n');
         const modelPromptText = extractedAttachments
-            ? promptText + '\\n\\n[CONTENIDO DE LOS DOCUMENTOS ADJUNTOS]\\n' + extractedAttachments
-            : promptText + (hasFile ? '\\n\\n[Archivos adjuntos: ' + selectedAttachments.map(item => item.file.name).join(', ') + ']' : '');
+            ? promptText + '\n\n[CONTENIDO DE LOS DOCUMENTOS ADJUNTOS]\n' + extractedAttachments
+            : promptText + (hasFile ? '\n\n[Archivos adjuntos: ' + selectedAttachments.map(item => item.file.name).join(', ') + ']' : '');
         chatHistory.push({ role: 'user', content: modelPromptText, ts: now() });
         userInput.value = ''; autoResize(); clearAttachment();
         sendBtn.disabled = true;
@@ -1098,10 +1099,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                         });
                         const result = await response.json().catch(() => ({}));
                         if (!response.ok) throw new Error(item.file.name + ': ' + (result.detail || 'falló el análisis'));
-                        reports.push('### ' + item.file.name + '\\n' + (result.analysis || 'No se obtuvo descripción.'));
+                        reports.push('### ' + item.file.name + '\n' + (result.analysis || 'No se obtuvo descripción.'));
                     }
                     removeEl(loader);
-                    const reportText = '👁️ **Análisis de ' + reports.length + ' imágenes adjuntas:**\\n\\n' + reports.join('\\n\\n');
+                    const reportText = '👁️ **Análisis de ' + reports.length + ' imágenes adjuntas:**\n\n' + reports.join('\n\n');
                     addMessage(reportText, 'bot', null, { selected_model: 'Infinity Vision' });
                     chatHistory.push({ role: 'assistant', content: reportText, ts: now() });
                     sendBtn.disabled = false;
