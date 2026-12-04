@@ -37,10 +37,10 @@ li{{display:flex;justify-content:space-between;padding:8px 12px;margin:6px 0;bac
 </style>
 </head>
 <body>
-<div class="card">
+<div class="card"><nav style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px;"><a class="btn" href="http://127.0.0.1:4445/">✦ Chat Infinity</a><a class="btn" href="http://127.0.0.1:4442/">🔧 Taller</a><a class="btn" href="http://127.0.0.1:4443/">📱 Studio</a><a class="btn" href="http://127.0.0.1:4447/">🎨 Media</a><a class="btn" href="http://127.0.0.1:4451/">🔌 MCP</a><a class="btn" href="http://127.0.0.1:3333/">🛍️ Servidor</a></nav>
   <h1>Infinity Studio — Desarrollo Android &amp; CLIs (Puerto 4443)</h1>
   <p>Modo actual: <strong>{os.getenv("KDF_AI_MODE", "offline")}</strong></p>
-  <h3>Herramientas detectadas en Termux:</h3>
+  <h3>Herramientas detectadas en este dispositivo:</h3>
   <ul>{tools_status}</ul>
   <a class="btn" href="http://localhost:4445">← Volver al Chatbot Infinity (4445)</a>
   <a class="btn" style="background:#c0c0c0" href="http://localhost:4442">Ir a Taller (4442)</a>
