@@ -1,8 +1,9 @@
 """Proveedores externos y bóveda local cifrada; nunca devuelve credenciales."""
 from __future__ import annotations
-import base64,json,os,secrets,tempfile,threading,time
+import base64,json,os,secrets,tempfile,threading,time,uuid
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 VAULT_DIR=Path(os.getenv("INFINITY_VAULT_DIR",Path.home()/".config"/"infinity")).expanduser()
 VAULT_FILE=VAULT_DIR/"credentials.enc";KEY_FILE=VAULT_DIR/"vault.key"
@@ -12,6 +13,8 @@ PROVIDERS=[
   "setup_env":["INFINITY_GOOGLE_CLIENT_ID"],"note":"El permiso inicial solo cubre identidad. Drive, Gmail, Calendar y Gemini requieren conectores o permisos separados."},
  {"id":"github_account","name":"GitHub","auth_method":"device_oauth","summary":"Vincula GitHub mediante OAuth Device Flow.",
   "setup_env":["INFINITY_GITHUB_CLIENT_ID"],"note":"Empieza con read:user; permisos a repositorios se solicitarán cuando hagan falta."},
+ {"id":"chatgpt_account","name":"Cuenta ChatGPT","auth_method":"oauth_pkce_plan","summary":"Vincula tu cuenta ChatGPT y, si lo autorizas, permite que Infinity use el consumo elegible de tu plan.",
+  "setup_env":[],"note":"OpenAI autoriza por OAuth y PKCE. El uso del plan es opcional y requiere el permiso chatgpt.tokens.use.direct."},
  {"id":"openai_api","name":"OpenAI API","auth_method":"api_key","summary":"Clave de proyecto para usar la API de OpenAI.",
   "setup_env":[],"note":"ChatGPT y API tienen facturación separada. Algunas suscripciones Pro/Business elegibles pueden reclamar créditos para una organización API; este conector requiere una clave de proyecto."},
  {"id":"anthropic_api","name":"Anthropic API (Claude)","auth_method":"api_key","summary":"Clave de desarrollador de Claude Console.",
@@ -138,8 +141,166 @@ def provider_catalog()->dict[str,Any]:
     for item in PROVIDERS:
         pid=item["id"];connected=pid in vault or env.get(pid,False)
         if pid=="google_account":connected=pid in vault
+        if pid=="chatgpt_account":connected=pid in vault
+        extra={}
+        if pid=="chatgpt_account" and pid in vault:
+            try:
+                profile=json.loads(vault[pid].get("secret","{}"))
+                extra={"email":profile.get("email"),"direct_enabled":CHATGPT_DIRECT_SCOPE in profile.get("scopes",[]),
+                       "needs_reauthorization":bool(profile.get("needs_reauthorization",False))}
+            except Exception:extra={"direct_enabled":False}
         rows.append({**item,"connected":connected,"configured":all(bool(os.getenv(k)) for k in item.get("setup_env",[])),
           "vault_available":vault_available if item["auth_method"]!="environment" else True,
-          "credential_source":"local_vault" if pid in vault else ("environment" if env.get(pid) else None)})
+          "credential_source":"local_vault" if pid in vault else ("environment" if env.get(pid) else None),**extra})
     return {"providers":rows,"vault":{"available":vault_available,"encrypted":True,"location":str(VAULT_FILE),"secrets_returned":False},
       "security":{"loopback_only":True,"never_store_in_repository":True}}
+
+
+CHATGPT_HOST_FILE=VAULT_DIR/"chatgpt_host_id"
+CHATGPT_ISSUER="https://auth.openai.com"
+CHATGPT_RESOURCE="https://api.openai.com/v1"
+CHATGPT_AUTHORIZE_URL=CHATGPT_ISSUER+"/api/accounts/authorize"
+CHATGPT_TOKEN_URL=CHATGPT_ISSUER+"/api/accounts/oauth/token"
+CHATGPT_JWKS_URL=CHATGPT_ISSUER+"/.well-known/jwks.json"
+CHATGPT_DIRECT_SCOPE="chatgpt.tokens.use.direct"
+
+
+def _chatgpt_host_id()->str:
+    VAULT_DIR.mkdir(parents=True,exist_ok=True)
+    try:VAULT_DIR.chmod(0o700)
+    except OSError:pass
+    if CHATGPT_HOST_FILE.exists():
+        value=CHATGPT_HOST_FILE.read_text(encoding="utf-8").strip()
+        if value.startswith("urn:uuid:"):
+            return value
+    value="urn:uuid:"+str(uuid.uuid4())
+    fd=os.open(CHATGPT_HOST_FILE,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+    with os.fdopen(fd,"w",encoding="utf-8") as stream:
+        stream.write(value+"\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    return value
+
+
+def chatgpt_profile()->dict[str,Any]:
+    try:
+        raw=get_credential("chatgpt_account")
+        profile=json.loads(raw) if raw else {}
+    except (ValueError,TypeError,VaultUnavailable):
+        profile={}
+    scopes=profile.get("scopes",[]) if isinstance(profile,dict) else []
+    return {
+        "connected":bool(profile.get("client_id") and profile.get("refresh_token")),
+        "email":profile.get("email"),
+        "direct_enabled":CHATGPT_DIRECT_SCOPE in scopes,
+        "scopes":scopes,
+        "expires_at":profile.get("expires_at"),
+        "needs_reauthorization":bool(profile.get("needs_reauthorization",False)),
+        "host_id":_chatgpt_host_id(),
+    }
+
+
+def chatgpt_authorization_url()->dict[str,str]:
+    if not _aesgcm():
+        # We require encrypted persistent storage before allowing the user to authorize.
+        raise VaultUnavailable("Instala cryptography para proteger las credenciales de ChatGPT.")
+    existing_raw=get_credential("chatgpt_account")
+    existing={}
+    try:
+        existing=json.loads(existing_raw) if existing_raw else {}
+    except (ValueError,TypeError):
+        existing={}
+    is_new=not bool(existing.get("client_id"))
+    client_id="dynamic_agent_client" if is_new else str(existing["client_id"])
+    state=secrets.token_urlsafe(32)
+    nonce=secrets.token_urlsafe(32)
+    verifier=secrets.token_urlsafe(64)
+    challenge=base64.urlsafe_b64encode(__import__("hashlib").sha256(verifier.encode("ascii")).digest()).decode("ascii").rstrip("=")
+    redirect_uri="http://127.0.0.1:4445/auth/callback"
+    params={
+        "client_id":client_id,
+        "response_type":"code",
+        "redirect_uri":redirect_uri,
+        "scope":"openid profile email offline_access resource.invoke chatgpt.tokens.use.direct",
+        "resource":CHATGPT_RESOURCE,
+        "state":state,
+        "nonce":nonce,
+        "code_challenge_method":"S256",
+        "code_challenge":challenge,
+    }
+    if is_new:
+        params["agent_name_hint"]="Infinity"
+    else:
+        if existing.get("id_token"):
+            params["id_token_hint"]=existing["id_token"]
+        if existing.get("email"):
+            params["login_hint"]=existing["email"]
+    put_pending("chatgpt:"+state,{
+        "client_id":client_id,
+        "is_new":is_new,
+        "verifier":verifier,
+        "nonce":nonce,
+        "redirect_uri":redirect_uri,
+        "subject":existing.get("subject"),
+    },time.time()+600)
+    return {"authorization_url":CHATGPT_AUTHORIZE_URL+"?"+urlencode(params),"state":state}
+
+
+def save_chatgpt_profile(profile:dict[str,Any])->dict[str,Any]:
+    required=("client_id","subject","id_token","access_token","refresh_token","scopes","expires_at")
+    if any(not profile.get(key) for key in required):
+        raise ValueError("El perfil de ChatGPT no incluye todos los datos OAuth necesarios.")
+    save_credential("chatgpt_account",json.dumps(profile,ensure_ascii=False),kind="chatgpt_oauth_profile")
+    return {"provider":"chatgpt_account","connected":True,"direct_enabled":CHATGPT_DIRECT_SCOPE in profile["scopes"]}
+
+
+def load_chatgpt_profile()->dict[str,Any]:
+    raw=get_credential("chatgpt_account")
+    if not raw:
+        raise ValueError("Primero vincula tu cuenta ChatGPT.")
+    try:
+        profile=json.loads(raw)
+    except (TypeError,ValueError) as exc:
+        raise VaultUnavailable("El perfil cifrado de ChatGPT no tiene un formato válido.") from exc
+    if not isinstance(profile,dict):
+        raise VaultUnavailable("El perfil cifrado de ChatGPT no tiene un formato válido.")
+    return profile
+
+
+def get_chatgpt_access_token()->str:
+    """Refreshes and rotates OAuth credentials before they expire."""
+    with _LOCK:
+        profile=load_chatgpt_profile()
+        if CHATGPT_DIRECT_SCOPE not in profile.get("scopes",[]):
+            raise PermissionError("La cuenta está vinculada, pero no autorizaste el uso de tu plan ChatGPT.")
+        if float(profile.get("expires_at",0))>time.time()+120 and profile.get("access_token"):
+            return str(profile["access_token"])
+        refresh=str(profile.get("refresh_token") or "")
+        client_id=str(profile.get("client_id") or "")
+        if not refresh or not client_id:
+            raise PermissionError("La sesión ChatGPT requiere volver a vincularse.")
+        import urllib.parse
+        import urllib.request
+        body=urllib.parse.urlencode({
+            "grant_type":"refresh_token",
+            "client_id":client_id,
+            "refresh_token":refresh,
+            "resource":CHATGPT_RESOURCE,
+        }).encode("utf-8")
+        request=urllib.request.Request(CHATGPT_TOKEN_URL,data=body,headers={"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},method="POST")
+        try:
+            with urllib.request.urlopen(request,timeout=20) as response:
+                result=json.loads(response.read().decode("utf-8"))
+        except Exception as exc:
+            raise PermissionError("No se pudo renovar la sesión ChatGPT; vuelve a vincular tu cuenta si el token expiró.") from exc
+        replacement=result.get("refresh_token")
+        access=result.get("access_token")
+        if not access or not replacement:
+            raise PermissionError("OpenAI no devolvió tokens renovados. Vuelve a vincular la cuenta ChatGPT.")
+        profile["access_token"]=access
+        profile["refresh_token"]=replacement
+        profile["expires_at"]=time.time()+int(result.get("expires_in",3600))
+        profile["scopes"]=str(result.get("scope"," ".join(profile.get("scopes",[])))).split()
+        profile["token_type"]=result.get("token_type","Bearer")
+        save_chatgpt_profile(profile)
+        return str(access)
