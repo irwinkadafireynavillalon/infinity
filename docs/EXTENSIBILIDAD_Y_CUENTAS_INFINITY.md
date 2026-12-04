@@ -15,7 +15,7 @@ Los nuevos módulos permanecen en 127.0.0.1. Los puertos no se mantienen escucha
 
 ## Reasignar funciones
 
-En Extensiones y cuentas se selecciona el nuevo módulo propietario y se confirma Mover. Infinity guarda la asignación fuera del repositorio en ~/.config/infinity/extensions.json; el cerebro consulta esa asignación en cada planificación. No se mueve ni se borra el código original. Si el módulo nuevo todavía no implementa la capacidad, seguirá identificada como asignada pero no disponible.
+En Extensiones y cuentas se selecciona el nuevo módulo propietario y se confirma Mover. Infinity guarda la asignación fuera del repositorio en ~/.config/infinity/extensions.json y plan_request devuelve el nuevo módulo como destino. No se mueve ni se borra el código original. El módulo destino debe declarar esa capacidad en su catálogo/manifiesto para que se marque como implementada; si no la declara, aparecerá como pendiente y no se presentará como disponible. El cambio de propietario es enrutamiento de planificación, no transfiere automáticamente el código ni crea un adaptador de ejecución: ese adaptador debe formar parte del módulo destino.
 
 ## Escalar del teléfono a una computadora
 
