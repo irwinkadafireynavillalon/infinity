@@ -3,6 +3,7 @@ import json
 import os
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from modulos.Infinity.registry import MODULES_ROOT, module_path
 
 MODULOS_DIR = MODULES_ROOT
