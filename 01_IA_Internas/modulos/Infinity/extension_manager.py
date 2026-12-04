@@ -89,6 +89,16 @@ def _discover()->tuple[dict[str,dict[str,Any]],list[dict[str,str]]]:
                 if cap.get("path"):_safe_root(str(cap["path"]))
             routes=raw.get("routes",[])
             if not isinstance(routes,list):raise ValueError("routes debe ser una lista.")
+            known_capabilities=set(REGISTRY.get("capabilities",{})) | {str(item.get("id")) for item in caps}
+            for route in routes:
+                if not isinstance(route,dict):
+                    raise ValueError("Cada ruta debe ser un objeto.")
+                route_capability=str(route.get("capability",""))
+                keywords=route.get("keywords")
+                if route_capability not in known_capabilities:
+                    raise ValueError(f"La ruta referencia una capacidad desconocida: {route_capability}")
+                if not isinstance(keywords,list) or not keywords or any(not isinstance(word,str) or not word.strip() or len(word)>100 for word in keywords):
+                    raise ValueError(f"Las palabras clave de {route_capability} deben ser una lista de textos no vacíos.")
             out[mid]={"id":mid,"label":str(raw.get("label") or mid),"version":str(raw.get("version") or "0.0.0"),
                 "description":str(raw.get("description") or ""),"root":root,"core":False,"exists":True,
                 "status":"active" if mid in _overlay().get("active_modules",[]) else "discovered",
@@ -155,8 +165,16 @@ def _revision(overlay:dict[str,Any])->int:return int(overlay.get("revision",0))
 def port_pool_status()->dict[str,Any]:
     pool=_base().get("port_pool",{"start":4460,"end":4499})
     start,end=int(pool.get("start",4460)),int(pool.get("end",4499))
-    used={int(s["port"]) for s in REGISTRY.get("services",{}).values() if s.get("port")}
-    used.update(int(p) for p in _overlay().get("ports",{}).values() if p)
+    overlay=_overlay()
+    used={int(spec["port"]) for spec in REGISTRY.get("services",{}).values() if spec.get("port")}
+    modules,_=_modules()
+    for mid,module in modules.items():
+        if module.get("core"):
+            continue
+        service=module.get("service") or {}
+        assigned=overlay.get("ports",{}).get(mid) or service.get("port")
+        if assigned:
+            used.add(int(assigned))
     free=[];occupied=[]
     for port in range(start,end+1):
         if port in used:occupied.append(port);continue
