@@ -597,3 +597,27 @@ video.inline-media { max-height: 280px; }
 .hub-badge-ok { color: #52ffa8; font-weight: 600; }
 .hub-badge-off { color: #ff6b81; font-weight: 600; }
 .sep { width: 100%; height: 24px; }
+
+
+/* Resumen vivo de capacidades del cerebro Infinity */
+.capability-overview {
+    margin: 12px 0 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--border, #30363d);
+    border-radius: 12px;
+    background: var(--panel, #161b22);
+}
+.capability-overview > strong { display: block; margin-bottom: 4px; }
+.capability-overview p { margin: 4px 0 10px; font-size: .85rem; opacity: .8; }
+.capability-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 6px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.capability-list li { display: flex; justify-content: space-between; gap: 12px; font-size: .84rem; }
+.capability-state { font-weight: 600; white-space: nowrap; }
+.capability-state.available { color: #3fb950; }
+.capability-state.offline, .capability-state.not_available { color: #d29922; }
