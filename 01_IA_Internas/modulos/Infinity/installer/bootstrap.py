@@ -14,6 +14,8 @@ import platform
 import shutil
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, module_path
@@ -21,6 +23,20 @@ from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, module_path
 ROOT = MODULES_ROOT.parent
 STATE_DIR = Path.home() / ".config" / "infinity"
 STATE_FILE = STATE_DIR / "installation.json"
+
+# Modelo conversacional compacto y cuantizado. No se descargan modelos de visión,
+# embeddings ni multimedia como si fueran modelos de chat.
+DEFAULT_CHAT_MODEL = {
+    "filename": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "minimum_bytes": 500_000_000,
+}
+CHAT_MODELS = {
+    "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+    "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+    "gemma-2-2b-it-Q4_K_M.gguf",
+}
 
 
 def detect() -> dict:
@@ -83,10 +99,68 @@ def install_backend(family: str) -> dict:
     }
 
 
+def prepare_chat_model(models_dir: Path, allow_download: bool = True) -> dict:
+    """Conserva modelos existentes y descarga un chat GGUF solo si falta."""
+    models_dir.mkdir(parents=True, exist_ok=True)
+    existing = [
+        p for p in models_dir.glob("*.gguf")
+        if p.is_file() and p.name in CHAT_MODELS and p.stat().st_size >= 100_000_000
+    ]
+    if existing:
+        return {"ok": True, "state": "already-present",
+                "model": sorted(existing, key=lambda p: p.name)[0].name}
+    if not allow_download:
+        return {"ok": False, "state": "download-disabled",
+                "detail": "No se encontró un modelo de conversación y la descarga está desactivada."}
+
+    spec = DEFAULT_CHAT_MODEL
+    target = models_dir / spec["filename"]
+    partial = target.with_name(target.name + ".part")
+    free = shutil.disk_usage(models_dir).free
+    # Evita iniciar una descarga grande si no hay espacio holgado.
+    if free < spec["minimum_bytes"] + 200_000_000:
+        return {"ok": False, "state": "insufficient-storage",
+                "required_at_least_bytes": spec["minimum_bytes"] + 200_000_000,
+                "available_bytes": free}
+    offset = partial.stat().st_size if partial.exists() else 0
+    request = urllib.request.Request(spec["url"], headers={"User-Agent": "Infinity-Bootstrap/1.0"})
+    if offset:
+        request.add_header("Range", f"bytes={offset}-")
+    try:
+        with urllib.request.urlopen(request, timeout=45) as response:
+            status = getattr(response, "status", 200)
+            resume = bool(offset and status == 206)
+            if offset and not resume:
+                offset = 0
+            length = response.headers.get("Content-Length")
+            expected = (int(length) + offset) if length and str(length).isdigit() else None
+            content_type = (response.headers.get("Content-Type") or "").lower()
+            if "text/html" in content_type:
+                raise ValueError("El servidor devolvió HTML en lugar del archivo GGUF.")
+            with partial.open("ab" if resume else "wb") as output:
+                shutil.copyfileobj(response, output, 1024 * 1024)
+        size = partial.stat().st_size
+        if expected is not None and size != expected:
+            return {"ok": False, "state": "incomplete-download",
+                    "bytes": size, "expected_bytes": expected,
+                    "partial_file": str(partial)}
+        if size < spec["minimum_bytes"]:
+            return {"ok": False, "state": "invalid-download",
+                    "bytes": size, "detail": "El archivo es demasiado pequeño para ser el modelo esperado.",
+                    "partial_file": str(partial)}
+        # El nombre final solo aparece después de validar el tamaño.
+        partial.replace(target)
+        return {"ok": True, "state": "downloaded", "model": target.name, "bytes": size}
+    except (urllib.error.URLError, OSError, TimeoutError, ValueError) as exc:
+        return {"ok": False, "state": "download-failed", "detail": str(exc),
+                "partial_file": str(partial) if partial.exists() else None}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Instalador y reparador de Infinity")
     parser.add_argument("--repair", action="store_true", help="reinstala/actualiza dependencias base")
     parser.add_argument("--install-backend", action="store_true", help="intenta instalar backend local solo con wheel compatible")
+    parser.add_argument("--no-model-download", action="store_true", help="no descargar modelos GGUF automáticamente")
     args = parser.parse_args()
     report = detect()
     if not report["python_supported"]:
@@ -105,6 +179,8 @@ def main() -> int:
         p.name for p in models.glob("*.gguf")
         if p.is_file() and p.stat().st_size > 1024 * 1024
     ) if models.is_dir() else []
+    report["chat_model"] = prepare_chat_model(models, allow_download=not args.no_model_download)
+    report["models"] = sorted(p.name for p in models.glob("*.gguf") if p.is_file() and p.stat().st_size > 1024 * 1024) if models.is_dir() else []
     report["backend_ready"] = importlib.util.find_spec("llama_cpp") is not None
     report["state_file"] = str(STATE_FILE)
 
