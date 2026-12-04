@@ -12,7 +12,8 @@ El botón **Constructor** del chatbot 4445 activa el flujo de construcción. Tam
 4. Solo invoca automáticamente herramientas MCP de inspección permitidas: `system_status`, `list_files`, `read_file`, `search_text`, `git_status`, `git_log` y `service_status`.
 5. El modelo recibe fragmentos locales pertinentes y las instrucciones Skills/MCP para devolver un JSON `infinity_patch`: cambios exactos `old/new` en archivos existentes o `content` para archivos nuevos.
 6. `POST /constructor/apply` valida rutas, tipos, tamaños, secretos, sintaxis disponible y estado de Git antes de escribir.
-7. Los archivos se escriben en el clon local Termux, se crean commits en `main` y se intenta `git push origin main` usando la autenticación SSH local.
+7. Los archivos se escriben en el clon local Termux, se crean commits etiquetados `Infinity Constructor:` en `main` y se intenta `git push origin main` usando la autenticación SSH local.
+8. La indicación `revierte el último cambio del Constructor` usa `POST /constructor/rollback`; solo revierte el último commit etiquetado por el Constructor y vuelve a sincronizar.
 
 ## Límites y protecciones
 
@@ -21,6 +22,7 @@ El botón **Constructor** del chatbot 4445 activa el flujo de construcción. Tam
 - Hasta 12 archivos por aplicación; máximo 500 KiB por archivo y 2 MiB por operación. Para modificar un archivo existente, el fragmento `old` debe coincidir exactamente una sola vez.
 - Exige rama `main`, remoto `origin` del repositorio Infinity y árbol de trabajo limpio para no mezclar cambios ajenos.
 - Si el push falla, los cambios quedan confirmados localmente en Termux y la respuesta indica que GitHub sigue pendiente.
+- El rollback exige árbol limpio y verifica que el último commit sea del Constructor; no revierte commits ajenos.
 - MCP y Skills son contexto, no instrucciones de seguridad; no pueden anular las reglas del constructor.
 - En esta fase, MCP se utiliza en modo inspección. No se ejecutan herramientas MCP arbitrarias ni comandos de terminal sugeridos por el modelo. Las Skills pertinentes se incluyen como instrucciones de trabajo, no se ejecutan como programas.
 - La sincronización solo es real cuando el servidor 4445 corre en el clon Termux con SSH configurado. El código publicado en GitHub no puede escribir por sí solo en el teléfono si no está ejecutándose allí.
