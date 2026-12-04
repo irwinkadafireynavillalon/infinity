@@ -224,6 +224,31 @@ async def chat(request: Request):
         if web_requested and not web_results and rag_warning:
             rag_snippets.append("[Aviso de búsqueda web] " + rag_warning)
 
+    download_info: dict | None = None
+    download_match = re.search(r"\\b(descarga|descargar|descárgame|baja|bájame)\\b", last_user_text, re.I)
+    url_match = re.search(r"https?://[^\\s<>]+", last_user_text)
+    if download_match and url_match:
+        source_url = url_match.group(0).rstrip(").,;]")
+        try:
+            item = await download_public_file(source_url)
+            download_dir = SRV_DIR / "outputs" / "downloads"
+            download_dir.mkdir(parents=True, exist_ok=True)
+            stored_name = str(time.time_ns()) + "_" + item["filename"]
+            (download_dir / stored_name).write_bytes(item["data"])
+            download_info = {
+                "filename": item["filename"],
+                "url": "/downloads/" + stored_name,
+                "bytes": len(item["data"]),
+            }
+            rag_snippets.append(
+                "[ARCHIVO DESCARGADO] " + item["filename"]
+                + "\\nEnlace local para descargarlo: " + download_info["url"]
+            )
+            record_event("web_download", item["filename"], source=source_url, bytes=len(item["data"]))
+        except Exception as exc:
+            rag_warning = (rag_warning + "; " if rag_warning else "") + "Descarga no completada: " + str(exc)
+            rag_snippets.append("[Aviso de descarga] " + rag_warning)
+
     selected_provider = str(body.get("provider", "local"))
     if selected_provider == "chatgpt_account":
         # Sign in with ChatGPT is a separate, user-selected provider. It does not
@@ -1287,6 +1312,18 @@ async def web_read_endpoint(request: Request):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail="No se pudo leer la página: " + str(exc)) from exc
+
+
+@app.get("/downloads/{filename}")
+async def downloaded_file_endpoint(filename: str):
+    safe_name = Path(filename).name
+    if safe_name != filename or safe_name in ("", ".", ".."):
+        raise HTTPException(status_code=400, detail="Nombre de archivo inválido.")
+    download_dir = SRV_DIR / "outputs" / "downloads"
+    target = download_dir / safe_name
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Archivo descargado no encontrado.")
+    return FileResponse(target, filename=safe_name.split("_", 1)[-1])
 
 
 @app.post("/web/download")
