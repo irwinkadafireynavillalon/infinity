@@ -32,6 +32,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const historyList    = document.getElementById('history-list');
     const statusDot      = document.getElementById('status-dot');
     const chatProviderSelect = document.getElementById('chat-provider');
+    const chatModelSelect = document.getElementById('chat-model');
 
     // ── State ─────────────────────────────────────────────
     let chatHistory      = [];   // [{role, content, ts}]
@@ -94,6 +95,44 @@ document.addEventListener('DOMContentLoaded', async () => {
     checkStatus();
     setInterval(checkStatus, 15000);
 
+    const refreshChatModels = async () => {
+        if (!chatModelSelect) return;
+        const provider = chatProviderSelect?.value || 'local';
+        const endpoint = provider === 'chatgpt_account' ? '/integrations/chatgpt/models' : '/models';
+        const previous = chatModelSelect.value;
+        chatModelSelect.replaceChildren();
+        const automatic = document.createElement('option');
+        automatic.value = 'auto';
+        automatic.textContent = 'Modelo automático';
+        chatModelSelect.appendChild(automatic);
+        try {
+            const response = await fetch(endpoint, { signal: AbortSignal.timeout(12000) });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const data = await response.json();
+            const items = provider === 'chatgpt_account'
+                ? (data.models || []).map(item => ({ value: item.slug, label: item.display_name || item.slug }))
+                : (data.models || []).filter(name => name !== 'auto').map(name => ({ value: name, label: name }));
+            items.forEach(item => {
+                const option = document.createElement('option');
+                option.value = item.value;
+                option.textContent = item.label;
+                chatModelSelect.appendChild(option);
+            });
+            if ([...chatModelSelect.options].some(option => option.value === previous)) {
+                chatModelSelect.value = previous;
+            } else {
+                chatModelSelect.value = 'auto';
+            }
+        } catch (error) {
+            chatModelSelect.value = 'auto';
+            const fallback = document.createElement('option');
+            fallback.value = 'unavailable';
+            fallback.textContent = 'Modelos no disponibles';
+            fallback.disabled = true;
+            chatModelSelect.appendChild(fallback);
+        }
+    };
+
     const refreshChatProvider = async () => {
         if (!chatProviderSelect) return;
         const option = chatProviderSelect.querySelector('option[value="chatgpt_account"]');
@@ -126,9 +165,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     };
     refreshChatProvider();
+    refreshChatModels();
     setInterval(refreshChatProvider, 30000);
     if (chatProviderSelect) {
         chatProviderSelect.addEventListener('change', () => {
+            refreshChatModels();
             const selected = chatProviderSelect.value;
             if (selected === 'chatgpt_account') {
                 addMessage('Este mensaje usará la autorización y el consumo elegible de tu plan ChatGPT. Puedes volver a Local Infinity en cualquier momento.', 'bot');
@@ -756,7 +797,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    model: 'auto',
+                    model: chatModelSelect?.value || 'auto',
                     messages: chatHistory.map(m => ({ role: m.role, content: m.content })),
                     temperature: parseFloat(tempInput.value) || 0.7,
                     max_tokens:  parseInt(tokensInput.value, 10) || 512,
@@ -775,7 +816,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             const ts = now();
             let botReply = '';
             const activeProvider = chatProviderSelect?.value || 'local';
-            const msgEl = addMessage('', 'bot', null, { selected_model: activeProvider === 'chatgpt_account' ? 'ChatGPT plan' : 'Local Infinity' }, ts);
+            const activeModelLabel = chatModelSelect?.selectedOptions?.[0]?.textContent || 'Modelo automático';
+            const msgEl = addMessage('', 'bot', null, { selected_model: (activeProvider === 'chatgpt_account' ? 'ChatGPT · ' : 'Local · ') + activeModelLabel }, ts);
             const contentEl = msgEl ? (msgEl.querySelector('.msg-content, .bubble-text, p') || msgEl) : null;
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
