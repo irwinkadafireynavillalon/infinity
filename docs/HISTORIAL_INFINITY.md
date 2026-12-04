@@ -206,3 +206,11 @@ Avances identificados en el árbol y archivos consultados (no equivalen por sí 
 - Commits: `82d98fd4243e5191ae6f7652348bc7f008708e34`, `45d6abf6a51e5d1bef8d4cb4c27e7a2823e62c89`, `66d64e56824e4e42ed407002dc0462b9bfee1907`, `fb08acca13af5e2ec1b0e7be473c9fd686e56a75`, `9c4477f3e9ec96cdb80ebc462c18e0b98ae9ac26`.
 
 **Estado:** se completó la primera capa de registro, inventario de capacidades, planificación de rutas, estado visual y protección de acciones destructivas. La ejecución real de herramientas y el control de módulos por botones todavía son trabajo pendiente; no se deben marcar como terminados hasta integrar y comprobar cada uno.
+
+
+### 2026-12-04 — Resultado de validación automática
+- GitHub Actions, workflow `KDF-LX-AO validation`, ejecución #64 asociada al commit `1bfa48fed62123f4a372e91fbff80d1a0d8a01f5`: **failure**.
+- Se reintentó el job fallido; el segundo intento también terminó en **failure**.
+- GitHub reporta una anotación de fallo, pero los endpoints de logs y pasos no entregaron contenido (BlobNotFound / lista vacía). Por ello no es posible atribuir con certeza el fallo a un archivo concreto.
+- La validación existente comprueba sintaxis de `Servidor/ui/app.py`, `Media/server.py`, tres módulos de voz, `static/script.js`, `bashrc_infinity.sh` y `mcp_controller.sh`. No incluye todavía todos los archivos nuevos del núcleo (`Infinity/orchestrator.py`, `Sistema/automation/engine.py` y `Servidor/portal/app.py`).
+- **No se declara validación aprobada.** Próximo paso: obtener diagnóstico de CI accesible y validar también los nuevos archivos del cerebro; después comprobar arranque real en Termux.
