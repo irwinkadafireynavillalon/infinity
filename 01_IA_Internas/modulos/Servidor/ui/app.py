@@ -32,7 +32,7 @@ from modulos.Infinity.extension_manager import (extension_catalog, sync_extensio
 from modulos.Infinity.integrations import (provider_catalog, save_credential, remove_credential, put_pending, get_pending, clear_pending, VaultUnavailable, chatgpt_authorization_url, save_chatgpt_profile, get_chatgpt_access_token, load_chatgpt_profile)
 from modulos.Infinity.runtime.platform import detect_runtime
 from modulos.Infinity.service_manager import start as start_registered_service, stop as stop_registered_service, status as service_status
-from modulos.Servidor.ui.web_tools import search_web, fetch_webpage, read_document
+from modulos.Servidor.ui.web_tools import search_web, fetch_webpage, read_document, download_public_file
 
 app = FastAPI(title="Infinity UI")
 
@@ -221,6 +221,8 @@ async def chat(request: Request):
                 )
         except Exception as exc:
             rag_warning = (rag_warning + "; " if rag_warning else "") + "Búsqueda web no disponible: " + str(exc)
+        if web_requested and not web_results and rag_warning:
+            rag_snippets.append("[Aviso de búsqueda web] " + rag_warning)
 
     selected_provider = str(body.get("provider", "local"))
     if selected_provider == "chatgpt_account":
@@ -1285,6 +1287,28 @@ async def web_read_endpoint(request: Request):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail="No se pudo leer la página: " + str(exc)) from exc
+
+
+@app.post("/web/download")
+async def web_download_endpoint(request: Request):
+    body = await request.json()
+    try:
+        item = await download_public_file(str(body.get("url") or ""))
+        download_dir = SRV_DIR / "outputs" / "downloads"
+        download_dir.mkdir(parents=True, exist_ok=True)
+        stored_path = download_dir / (str(time.time_ns()) + "_" + item["filename"])
+        stored_path.write_bytes(item["data"])
+        record_event("web_download", item["filename"], source=item["source_url"], bytes=len(item["data"]))
+        return FileResponse(
+            stored_path,
+            media_type=item["content_type"],
+            filename=item["filename"],
+            headers={"X-Infinity-Source": item["source_url"]},
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="No se pudo descargar el archivo: " + str(exc)) from exc
 
 
 @app.post("/documents/read")
