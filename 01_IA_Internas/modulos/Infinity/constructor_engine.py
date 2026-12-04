@@ -261,7 +261,24 @@ def apply_constructor_changes(changes: list[dict], summary: str = "Cambios del m
         if target in seen:
             raise ValueError(f"Ruta repetida: {item.get('path')}")
         seen.add(target)
-        text = item.get("content")
+        if "content" in item:
+            text = item.get("content")
+        elif "old" in item and "new" in item:
+            if not target.is_file():
+                raise ValueError(f"No existe el archivo que se quiere modificar: {item.get('path')}")
+            current = target.read_text(encoding="utf-8")
+            old_fragment = item.get("old")
+            new_fragment = item.get("new")
+            if not isinstance(old_fragment, str) or not old_fragment:
+                raise ValueError("El fragmento 'old' debe ser texto no vacío.")
+            if not isinstance(new_fragment, str):
+                raise ValueError("El fragmento 'new' debe ser texto.")
+            occurrences = current.count(old_fragment)
+            if occurrences != 1:
+                raise ValueError(f"El fragmento de {item.get('path')} aparece {occurrences} veces; se exige una coincidencia exacta.")
+            text = current.replace(old_fragment, new_fragment, 1)
+        else:
+            raise ValueError("Cada cambio requiere 'content' o el par exacto 'old'/'new'.")
         _validate_content(target, text)
         total += len(text.encode("utf-8"))
         if total > MAX_TOTAL_BYTES:
