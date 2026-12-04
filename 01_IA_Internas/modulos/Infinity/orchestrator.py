@@ -10,7 +10,7 @@ import socket
 import urllib.request
 from typing import Any
 
-from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, module_path
+from modulos.Infinity.registry import REGISTRY, module_path
 
 MODELS_DIR = module_path(*REGISTRY["runtime"]["model_dir"].split("/"))
 
@@ -57,10 +57,10 @@ def capability_status() -> dict[str, Any]:
                 status = "available" if online else "offline"
         elif kind == "models":
             status = "available" if models else "not_available"
-        elif kind == "code":
+        elif kind in ("code", "agent"):
             status = "available" if _path_exists(str(spec["path"])) else "not_available"
         else:
-            status = "available" if _path_exists("chatbot/agents") else "not_available"
+            status = "not_available"
         items.append({
             "id": key,
             "name": spec["label"],
