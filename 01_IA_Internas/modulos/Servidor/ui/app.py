@@ -49,7 +49,7 @@ _SETTINGS = {
 
 _MODEL_SWITCH_LOCK = asyncio.Lock()
 
-MCP_SERVICES = {key: {"port": int(spec["port"]), "label": spec["label"]} for key, spec in REGISTRY["services"].items() if spec.get("app")}
+MCP_SERVICES = {key: {"port": int(spec["port"]), "label": spec["label"], "health": spec.get("health", "/health")} for key, spec in REGISTRY["services"].items() if spec.get("app")}
 INFERENCE_URL = service_url("inference")
 
 
@@ -458,7 +458,7 @@ async def mcp_status():
         for name, info in MCP_SERVICES.items():
             port = info["port"]
             try:
-                r = await client.get(f"http://127.0.0.1:{port}/health")
+                r = await client.get(f"http://127.0.0.1:{port}{info['health']}")
                 results[name] = {**info, "status": "online" if r.status_code == 200 else f"http_{r.status_code}"}
             except Exception:
                 results[name] = {**info, "status": "offline"}
