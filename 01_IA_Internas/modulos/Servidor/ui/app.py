@@ -203,6 +203,171 @@ async def chat(request: Request):
         for wh in _workspace_search(last_user_text, limit=3):
             rag_snippets.append(f"[Archivo:{wh['file']}] {wh['snippet']}")
 
+    selected_provider = str(body.get("provider", "local"))
+    if selected_provider == "chatgpt_account":
+        # Sign in with ChatGPT is a separate, user-selected provider. It does not
+        # read ChatGPT conversations and does not require the local GGUF backend.
+        sys_prompt = body.get("system_prompt") or _SETTINGS["system_prompt"]
+        sys_prompt += (
+            "\n\nPlan de Infinity: capacidad=" + routing_plan["capability"]
+            + "; destino=" + routing_plan["label"]
+            + ". Usa solo capacidades realmente disponibles y no afirmes que una herramienta se ejecutó si no fue invocada."
+        )
+        if rag_snippets:
+            sys_prompt += "\n\nContexto local recuperado (RAG/Memoria):\n" + "\n".join(rag_snippets[:5])
+        if messages and messages[0].get("role") == "system":
+            messages[0]["content"] = str(messages[0].get("content") or "") + "\n\n" + sys_prompt
+        else:
+            messages.insert(0, {"role": "system", "content": sys_prompt})
+        if len(messages) > 7:
+            messages = [messages[0], *messages[-6:]]
+
+        try:
+            access_token = await asyncio.to_thread(get_chatgpt_access_token)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except (ValueError, VaultUnavailable) as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+        # Discover the user's currently visible models using the same token used for inference.
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                model_response = await client.get(
+                    "https://api.openai.com/v1/models",
+                    headers={"Authorization": "Bearer " + access_token, "Accept": "application/json"},
+                )
+            model_response.raise_for_status()
+            model_items = [
+                item for item in model_response.json().get("models", [])
+                if item.get("visibility") == "list" and item.get("slug")
+            ]
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail="No se pudo consultar el catálogo de modelos de tu cuenta ChatGPT: " + str(exc)) from exc
+        if not model_items:
+            raise HTTPException(status_code=503, detail="OpenAI no devolvió modelos visibles para esta cuenta.")
+        model_lookup = {str(item["slug"]): item for item in model_items}
+        if requested_model in ("auto", "default"):
+            selected_model = str(model_items[0]["slug"])
+        elif requested_model not in model_lookup:
+            raise HTTPException(status_code=400, detail="El modelo elegido no está disponible en el catálogo de esta cuenta ChatGPT.")
+        else:
+            selected_model = str(requested_model)
+
+        remote_payload = {
+            "model": selected_model,
+            "input": [
+                {"role": str(message.get("role", "user")), "content": str(message.get("content", ""))}
+                for message in messages
+                if message.get("role") in ("system", "developer", "user", "assistant")
+            ],
+            "store": False,
+            "stream": True,
+        }
+        if body.get("max_tokens") is not None:
+            remote_payload["max_output_tokens"] = max(64, min(int(body.get("max_tokens", 512)), 32768))
+
+        async def _chatgpt_openai_compatible_stream():
+            completed = False
+            try:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=180.0, write=30.0, pool=5.0)) as client:
+                    async with client.stream(
+                        "POST",
+                        "https://api.openai.com/v1/responses",
+                        json=remote_payload,
+                        headers={"Authorization": "Bearer " + access_token, "Accept": "text/event-stream"},
+                    ) as response:
+                        if response.status_code != 200:
+                            detail = (await response.aread()).decode("utf-8", "replace")[:2000]
+                            yield "data: " + json.dumps({"error": detail}, ensure_ascii=False) + "\n\n"
+                            yield "data: [DONE]\n\n"
+                            return
+                        async for line in response.aiter_lines():
+                            if not line.startswith("data:"):
+                                continue
+                            raw = line[5:].strip()
+                            if not raw or raw == "[DONE]":
+                                continue
+                            try:
+                                event = json.loads(raw)
+                            except json.JSONDecodeError:
+                                continue
+                            event_type = event.get("type", "")
+                            if event_type == "response.output_text.delta":
+                                delta = event.get("delta", "")
+                                if delta:
+                                    compatible = {"choices": [{"delta": {"content": delta}}]}
+                                    yield "data: " + json.dumps(compatible, ensure_ascii=False) + "\n\n"
+                            elif event_type == "response.completed":
+                                completed = True
+                            elif event_type in ("response.failed", "response.incomplete", "error"):
+                                details = event.get("response", {}).get("error") or event.get("error") or {}
+                                message = details.get("message") or details.get("code") or event_type
+                                yield "data: " + json.dumps({"error": str(message)}, ensure_ascii=False) + "\n\n"
+                if not completed:
+                    yield "data: " + json.dumps({"error": "La transmisión de ChatGPT terminó sin response.completed."}, ensure_ascii=False) + "\n\n"
+                yield "data: [DONE]\n\n"
+            except httpx.RequestError as exc:
+                yield "data: " + json.dumps({"error": "Conexión con ChatGPT interrumpida: " + str(exc)}, ensure_ascii=False) + "\n\n"
+                yield "data: [DONE]\n\n"
+
+        record_event(
+            "chat",
+            "ChatGPT plan | capability=" + routing_plan["capability"],
+            model=selected_model,
+            latency_ms=(time.time() - t0) * 1000,
+        )
+        if bool(body.get("stream", False)):
+            return StreamingResponse(
+                _chatgpt_openai_compatible_stream(),
+                media_type="text/event-stream",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "X-Accel-Buffering": "no",
+                    "X-Infinity-Provider": "chatgpt_account",
+                    "X-Infinity-Capability": routing_plan["capability"],
+                    "X-Infinity-Model": selected_model,
+                },
+            )
+
+        collected = []
+        stream_error = None
+        async for chunk in _chatgpt_openai_compatible_stream():
+            if not chunk.startswith("data:"):
+                continue
+            raw = chunk[5:].strip()
+            if raw == "[DONE]":
+                continue
+            try:
+                parsed = json.loads(raw)
+                if parsed.get("error"):
+                    stream_error = parsed["error"]
+                    break
+                delta = parsed.get("choices", [{}])[0].get("delta", {}).get("content", "")
+                if delta:
+                    collected.append(delta)
+            except (ValueError, IndexError, TypeError):
+                continue
+        if stream_error:
+            raise HTTPException(status_code=502, detail=str(stream_error))
+        reply = "".join(collected)
+        return {
+            "choices": [{"message": {"role": "assistant", "content": reply}}],
+            "model": selected_model,
+            "orchestrator": {
+                "selected_model": selected_model,
+                "reason": "ChatGPT plan autorizado",
+                "capability": routing_plan["capability"],
+                "capability_label": routing_plan["label"],
+                "routing_reason": routing_plan["reason"],
+                "provider": "chatgpt_account",
+                "rag_hits": len(rag_snippets),
+                "rag_warning": rag_warning,
+            },
+        }
+
+    if selected_provider != "local":
+        raise HTTPException(status_code=400, detail="Proveedor de chat no reconocido.")
+
     # Infinity administra su backend: verifica disponibilidad y modelo activo.
     inference_health: dict[str, Any] = {}
     try:
