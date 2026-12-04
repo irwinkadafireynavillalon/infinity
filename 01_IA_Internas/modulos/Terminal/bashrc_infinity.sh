@@ -32,7 +32,7 @@ Infinity() {
   local CTRL="$MOD/Servidor/mcp/mcp_controller.sh"
   local STATE_FILE="$HOME/.kdf/infinity_started_services"
   mkdir -p "$HOME/.kdf"
-  touch "$STATE_FILE"
+  : > "$STATE_FILE"
 
   termux-wake-lock 2>/dev/null
 
