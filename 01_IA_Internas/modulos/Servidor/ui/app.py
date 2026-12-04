@@ -34,7 +34,7 @@ from modulos.Infinity.integrations import (provider_catalog, save_credential, re
 from modulos.Infinity.runtime.platform import detect_runtime
 from modulos.Infinity.service_manager import start as start_registered_service, stop as stop_registered_service, status as service_status
 from modulos.Servidor.ui.web_tools import search_web, fetch_webpage, read_document, download_public_file
-from modulos.Infinity.constructor_engine import build_constructor_context, apply_constructor_changes
+from modulos.Infinity.constructor_engine import build_constructor_context, apply_constructor_changes, rollback_last_constructor_commit
 
 app = FastAPI(title="Infinity UI")
 app.add_middleware(
@@ -1000,6 +1000,19 @@ async def constructor_apply(request: Request):
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"El Constructor no pudo guardar los cambios: {exc}") from exc
     record_event("constructor", summary[:160] + " | " + ", ".join(result.get("files", [])))
+    return result
+
+
+@app.post("/constructor/rollback")
+async def constructor_rollback():
+    """Revierte el último commit del Constructor en Termux y sincroniza la reversión."""
+    try:
+        result = await asyncio.to_thread(rollback_last_constructor_commit)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"No se pudo revertir el último cambio del Constructor: {exc}") from exc
+    record_event("constructor", "rollback | " + str(result.get("reverted_commit", "")))
     return result
 
 
