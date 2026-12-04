@@ -121,6 +121,7 @@ def catalog_page():
 </style>
 </head>
 <body>
+<nav style="display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;"><a href="http://127.0.0.1:4445/">✦ Chat Infinity</a><a href="http://127.0.0.1:4442/">🔧 Taller</a><a href="http://127.0.0.1:4443/">📱 Studio</a><a href="http://127.0.0.1:4447/">🎨 Media</a><a href="http://127.0.0.1:3333/">🛍️ Servidor</a></nav>
   <h1>Catálogo Único MCP · Skills &amp; Tools (4451)</h1>
   <table>
     <thead><tr><th>Nombre</th><th>Origen</th><th>Estado</th></tr></thead>
