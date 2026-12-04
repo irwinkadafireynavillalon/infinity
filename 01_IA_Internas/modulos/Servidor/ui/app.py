@@ -253,7 +253,7 @@ async def chat(request: Request):
 
     sys_prompt = body.get("system_prompt") or _SETTINGS["system_prompt"]
     sys_prompt += (
-        "\\n\\nPlan de Infinity: capacidad=" + routing_plan["capability"]
+        "\n\nPlan de Infinity: capacidad=" + routing_plan["capability"]
         + "; destino=" + routing_plan["label"]
         + ". Usa solo capacidades realmente disponibles y no afirmes que una herramienta se ejecutó si no fue invocada."
     )
