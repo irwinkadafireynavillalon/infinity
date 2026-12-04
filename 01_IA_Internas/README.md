@@ -2,6 +2,30 @@
 
 Motor principal: **LLaMA** (`llama-server` / `llama-cpp-python`) + **Python** (FastAPI / Uvicorn / biblioteca estándar).
 
+## Instalación rápida en Android / Termux
+
+Desde la raíz del repositorio:
+
+```bash
+bash install-termux.sh
+```
+
+Para preparar una identidad SSH local de GitHub (la clave privada no se sube al repositorio):
+
+```bash
+bash setup-github-ssh.sh
+```
+
+Añade la clave pública mostrada en GitHub → Settings → SSH and GPG keys. Después puedes clonar el repositorio privado con:
+
+```bash
+git clone git@github.com:irwinkadafireynavillalon/infinity.git
+cd infinity
+bash install-termux.sh
+```
+
+El instalador prepara paquetes nativos, librerías Python, MCP local y servicios principales. No instala ni publica claves privadas.
+
 ## Estructura principal
 
 ```text
