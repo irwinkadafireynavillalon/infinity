@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import tempfile
+import shutil
 import time
 from pathlib import Path
 
@@ -13,15 +14,11 @@ import httpx
 import numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 from pydantic import BaseModel
 
 app = FastAPI(title="Infinity Media Server")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 MEDIA_DIR = Path(__file__).resolve().parent
@@ -29,6 +26,34 @@ IA_DIR = MEDIA_DIR.parents[1]
 OUTPUT_DIR = MEDIA_DIR / "outputs"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 MODELS_DIR = IA_DIR / "models" / "Modelos_GGUF"
+
+
+def _load_env_files():
+    """Carga claves locales desde .env sin sobrescribir variables ya exportadas."""
+    candidates = (
+        IA_DIR / "modulos" / "Servidor" / "config" / ".env",
+        IA_DIR / ".env",
+        IA_DIR.parent / ".env",
+        Path.home() / ".env",
+    )
+    for env_path in candidates:
+        if not env_path.is_file():
+            continue
+        try:
+            for line in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key = key.strip()
+                value = value.strip().strip('"').strip("'")
+                if key:
+                    os.environ.setdefault(key, value)
+        except OSError as exc:
+            print(f"[media-env] no se pudo leer {env_path}: {exc}", flush=True)
+
+
+_load_env_files()
 VISION_MODEL = MODELS_DIR / "SmolVLM-256M-Instruct-Q8_0.gguf"
 VISION_MMPROJ = MODELS_DIR / "mmproj-SmolVLM-256M-Instruct-Q8_0.gguf"
 
@@ -357,6 +382,66 @@ def _openai_key() -> str:
     return ""
 
 
+async def _stable_diffusion_generate(prompt: str, width: int = 512, height: int = 512):
+    """Local Stable Diffusion WebUI API adapter, based on KDF-Tools media integration."""
+    base = os.getenv("STABLE_DIFFUSION_URL", "http://127.0.0.1:7860").rstrip("/")
+    payload = {
+        "prompt": prompt,
+        "steps": max(1, min(int(os.getenv("SD_STEPS", "20")), 40)),
+        "cfg_scale": float(os.getenv("SD_CFG_SCALE", "7")),
+        "width": max(256, min(int(width), 1024)) // 8 * 8,
+        "height": max(256, min(int(height), 1024)) // 8 * 8,
+        "sampler_name": os.getenv("SD_SAMPLER", "Euler a"),
+    }
+    try:
+        async with httpx.AsyncClient(timeout=float(os.getenv("SD_TIMEOUT", "180"))) as client:
+            response = await client.post(base + "/sdapi/v1/txt2img", json=payload)
+        if response.status_code != 200:
+            print(f"[stable-diffusion] txt2img HTTP {response.status_code}: {response.text[:240]}", flush=True)
+            return None
+        images = response.json().get("images") or []
+        if not images:
+            return None
+        raw = images[0].split(",", 1)[-1]
+        return Image.open(io.BytesIO(base64.b64decode(raw))).convert("RGB")
+    except Exception as exc:
+        print(f"[stable-diffusion] txt2img no disponible: {exc}", flush=True)
+        return None
+
+
+async def _stable_diffusion_edit(src: Image.Image, prompt: str):
+    """Local image-to-image editing through Stable Diffusion WebUI."""
+    base = os.getenv("STABLE_DIFFUSION_URL", "http://127.0.0.1:7860").rstrip("/")
+    image = src.copy()
+    image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    image.save(buf, format="PNG")
+    payload = {
+        "init_images": [base64.b64encode(buf.getvalue()).decode("ascii")],
+        "prompt": prompt,
+        "steps": max(1, min(int(os.getenv("SD_STEPS", "20")), 40)),
+        "cfg_scale": float(os.getenv("SD_CFG_SCALE", "7")),
+        "denoising_strength": float(os.getenv("SD_DENOISING_STRENGTH", "0.55")),
+        "width": image.width // 8 * 8,
+        "height": image.height // 8 * 8,
+        "sampler_name": os.getenv("SD_SAMPLER", "Euler a"),
+    }
+    try:
+        async with httpx.AsyncClient(timeout=float(os.getenv("SD_TIMEOUT", "180"))) as client:
+            response = await client.post(base + "/sdapi/v1/img2img", json=payload)
+        if response.status_code != 200:
+            print(f"[stable-diffusion] img2img HTTP {response.status_code}: {response.text[:240]}", flush=True)
+            return None
+        images = response.json().get("images") or []
+        if not images:
+            return None
+        raw = images[0].split(",", 1)[-1]
+        return Image.open(io.BytesIO(base64.b64decode(raw))).convert("RGB")
+    except Exception as exc:
+        print(f"[stable-diffusion] img2img no disponible: {exc}", flush=True)
+        return None
+
+
 async def _gemini_edit(src: Image.Image, prompt: str):
     keys = _google_keys()
     if not keys:
@@ -418,6 +503,64 @@ async def _openai_edit(src: Image.Image, prompt: str):
     return None
 
 
+
+async def _gemini_generate(prompt: str):
+    """Generación real de imagen con Gemini; devuelve None si no está disponible."""
+    keys = _google_keys()
+    if not keys:
+        return None
+    model = os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
+    body = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
+    }
+    for key in keys:
+        if key.startswith("AQ."):
+            url = f"https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent"
+        else:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(url, headers={"x-goog-api-key": key}, json=body)
+            if response.status_code != 200:
+                print(f"[gemini-image] HTTP {response.status_code}: {response.text[:240]}", flush=True)
+                continue
+            parts = response.json()["candidates"][0]["content"]["parts"]
+            for part in parts:
+                data = part.get("inlineData") or part.get("inline_data")
+                if data and data.get("data"):
+                    return Image.open(io.BytesIO(base64.b64decode(data["data"]))).convert("RGB")
+        except Exception as exc:
+            print(f"[gemini-image] error: {exc}", flush=True)
+    return None
+
+
+async def _openai_generate(prompt: str):
+    """Generación real de imagen con OpenAI; None cuando no hay clave o falla."""
+    key = _openai_key()
+    if not key:
+        return None
+    model = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-1.5")
+    try:
+        async with httpx.AsyncClient(timeout=180.0) as client:
+            response = await client.post(
+                "https://api.openai.com/v1/images/generations",
+                headers={"Authorization": f"Bearer {key}"},
+                json={"model": model, "prompt": prompt, "size": "1024x1024"},
+            )
+        if response.status_code != 200:
+            print(f"[openai-image] HTTP {response.status_code}: {response.text[:240]}", flush=True)
+            return None
+        item = response.json()["data"][0]
+        encoded = item.get("b64_json")
+        if encoded:
+            return Image.open(io.BytesIO(base64.b64decode(encoded))).convert("RGB")
+        print("[openai-image] respuesta sin b64_json", flush=True)
+    except Exception as exc:
+        print(f"[openai-image] error: {exc}", flush=True)
+    return None
+
+
 def _save_png(img: Image.Image, action: str) -> str:
     filename = f"{action}_{int(time.time() * 1000)}.png"
     out_path = OUTPUT_DIR / filename
@@ -430,11 +573,36 @@ async def generate_image(req: MediaRequest):
     ops: list[str] = []
     if req.image_base64:
         src = _decode_base64_image(req.image_base64)
-        extra = await _plan_ops_with_llm(req.prompt)
-        img, ops = _apply_prompt_edits(src, req.prompt, mode="create", width=req.width, height=req.height, extra_tags=extra)
+        img = await _gemini_edit(src, req.prompt)
+        if img is not None:
+            ops.append("generación/transformación con IA Gemini")
+        else:
+            img = await _openai_edit(src, req.prompt)
+            if img is not None:
+                ops.append("generación/transformación con IA OpenAI")
+            else:
+                img = await _stable_diffusion_edit(src, req.prompt)
+                if img is not None:
+                    ops.append("edición IA local Stable Diffusion (img2img)")
+                else:
+                    extra = await _plan_ops_with_llm(req.prompt)
+                    img, ops = _apply_prompt_edits(src, req.prompt, mode="create", width=req.width, height=req.height, extra_tags=extra)
+                    ops.append("respaldo local por filtros; no se ejecutó generación IA")
     else:
-        img = _generate_from_scratch(req.prompt, req.width, height=req.height)
-        ops.append("generación Canvas procedural")
+        img = await _gemini_generate(req.prompt)
+        if img is not None:
+            ops.append("generación IA Gemini")
+        else:
+            img = await _openai_generate(req.prompt)
+            if img is not None:
+                ops.append("generación IA OpenAI")
+            else:
+                img = await _stable_diffusion_generate(req.prompt, req.width, req.height)
+                if img is not None:
+                    ops.append("generación IA local Stable Diffusion (txt2img)")
+                else:
+                    img = _generate_from_scratch(req.prompt, req.width, height=req.height)
+                    ops.append("respaldo procedural local; configura Gemini, OpenAI o Stable Diffusion para generación IA")
 
     filename = _save_png(img, "gen_img")
     return {
@@ -459,10 +627,17 @@ async def edit_image(req: MediaRequest):
         if img is not None:
             ops = ["edición IA (Gemini)"]
         else:
-            extra = await _plan_ops_with_llm(req.prompt)
-            img, ops = _apply_prompt_edits(src, req.prompt, mode="edit", width=req.width, height=req.height, extra_tags=extra)
-            if _google_keys() or _openai_key():
-                ops.append("⚠️ Ninguna API de IA funcionó (ver log del Media); se usaron filtros locales")
+            img = await _openai_edit(src, req.prompt)
+            if img is not None:
+                ops = ["edición IA (OpenAI)"]
+            else:
+                img = await _stable_diffusion_edit(src, req.prompt)
+                if img is not None:
+                    ops = ["edición IA local Stable Diffusion (img2img)"]
+                else:
+                    extra = await _plan_ops_with_llm(req.prompt)
+                    img, ops = _apply_prompt_edits(src, req.prompt, mode="edit", width=req.width, height=req.height, extra_tags=extra)
+                    ops.append("respaldo local por filtros; ninguna API de IA completó la edición")
     else:
         img = _generate_from_scratch(req.prompt, req.width, req.height)
         ops = ["generación sin imagen base"]
@@ -557,17 +732,95 @@ async def analyze_image(req: MediaRequest):
         tmp_img.unlink(missing_ok=True)
 
 
+
+async def _veo_generate(prompt: str, image: Image.Image | None = None):
+    """Genera video con Veo en Vertex AI si proyecto, bucket y gcloud están configurados."""
+    project = os.getenv("GOOGLE_CLOUD_PROJECT", "").strip()
+    bucket = os.getenv("GOOGLE_CLOUD_STORAGE_BUCKET", "").strip()
+    model = os.getenv("VEO_MODEL", "veo-3.1-fast-generate-001").strip()
+    gcloud = shutil.which("gcloud")
+    if not project or not bucket or not gcloud:
+        return None, "Veo requiere GOOGLE_CLOUD_PROJECT, GOOGLE_CLOUD_STORAGE_BUCKET y gcloud autenticado."
+    try:
+        token_proc = await asyncio.to_thread(
+            subprocess.run, [gcloud, "auth", "print-access-token"],
+            capture_output=True, text=True, timeout=20, check=False
+        )
+        token = (token_proc.stdout or "").strip()
+        if token_proc.returncode != 0 or not token:
+            return None, "No hay sesión de Google Cloud activa; ejecuta gcloud auth login en el entorno."
+        instance = {"prompt": prompt}
+        if image is not None:
+            buf = io.BytesIO()
+            image.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+            image.save(buf, format="PNG")
+            instance["image"] = {
+                "bytesBase64Encoded": base64.b64encode(buf.getvalue()).decode("ascii"),
+                "mimeType": "image/png",
+            }
+        base_url = f"https://us-central1-aiplatform.googleapis.com/v1/projects/{project}/locations/us-central1/publishers/google/models/{model}"
+        headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        payload = {
+            "instances": [instance],
+            "parameters": {"storageUri": f"gs://{bucket.rstrip('/')}/infinity-generated/", "sampleCount": 1, "aspectRatio": "16:9"},
+        }
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.post(base_url + ":predictLongRunning", headers=headers, json=payload)
+            if response.status_code >= 400:
+                return None, f"Veo HTTP {response.status_code}: {response.text[:500]}"
+            operation = response.json().get("name")
+            if not operation:
+                return None, "Veo no devolvió el nombre de operación."
+            deadline = time.monotonic() + 900
+            while time.monotonic() < deadline:
+                await asyncio.sleep(10)
+                poll = await client.post(base_url + ":fetchPredictOperation", headers=headers, json={"operationName": operation})
+                if poll.status_code >= 400:
+                    return None, f"Error consultando Veo HTTP {poll.status_code}: {poll.text[:400]}"
+                status = poll.json()
+                if not status.get("done"):
+                    continue
+                if status.get("error"):
+                    return None, f"Veo terminó con error: {status['error']}"
+                response_data = status.get("response") or {}
+                videos = response_data.get("videos") or response_data.get("generatedVideos") or []
+                uri = ""
+                if videos:
+                    first = videos[0]
+                    uri = first.get("gcsUri") or (first.get("video") or {}).get("uri") or ""
+                if not uri.startswith("gs://"):
+                    return None, "Veo terminó, pero no devolvió una URI de video en Cloud Storage."
+                filename = f"veo_{int(time.time() * 1000)}.mp4"
+                target = OUTPUT_DIR / filename
+                cp = await asyncio.to_thread(
+                    subprocess.run, [gcloud, "storage", "cp", uri, str(target)],
+                    capture_output=True, text=True, timeout=180, check=False
+                )
+                if cp.returncode != 0 or not target.is_file():
+                    return None, "Veo generó el video, pero no se pudo descargar: " + (cp.stderr or "")[-400:]
+                return filename, None
+        return None, "Veo superó el tiempo máximo de espera de 15 minutos."
+    except Exception as exc:
+        return None, f"Fallo de integración Veo: {exc}"
+
+
+
 @app.post("/generate-video")
 async def generate_video(req: MediaRequest):
-    if req.image_base64:
-        src = _decode_base64_image(req.image_base64)
-        extra = await _plan_ops_with_llm(req.prompt)
-        base_img, ops = _apply_prompt_edits(src, req.prompt, mode="create", width=req.width, height=req.height, extra_tags=extra)
+    source = _decode_base64_image(req.image_base64) if req.image_base64 else None
+    filename, veo_error = await _veo_generate(req.prompt, source)
+    if filename:
+        ops = ["generación de video IA con Google Veo (Vertex AI)"]
     else:
-        base_img = _generate_from_scratch(req.prompt, req.width, req.height)
-        ops = ["generación de video procedural"]
-
-    filename = _render_mp4_from_image(base_img, "gen_vid", duration=req.duration)
+        if source is not None:
+            extra = await _plan_ops_with_llm(req.prompt)
+            base_img, ops = _apply_prompt_edits(source, req.prompt, mode="create", width=req.width, height=req.height, extra_tags=extra)
+        else:
+            base_img = _generate_from_scratch(req.prompt, req.width, req.height)
+            ops = ["generación de video procedural; Veo no disponible"]
+        if veo_error:
+            ops.append(veo_error)
+        filename = _render_mp4_from_image(base_img, "gen_vid", duration=req.duration)
     return {
         "status": "ok",
         "type": "video",
@@ -582,15 +835,20 @@ async def generate_video(req: MediaRequest):
 
 @app.post("/edit-video")
 async def edit_video(req: MediaRequest):
-    if req.image_base64:
-        src = _decode_base64_image(req.image_base64)
-        extra = await _plan_ops_with_llm(req.prompt)
-        base_img, ops = _apply_prompt_edits(src, req.prompt, mode="edit", width=req.width, height=req.height, extra_tags=extra)
+    source = _decode_base64_image(req.image_base64) if req.image_base64 else None
+    filename, veo_error = await _veo_generate(req.prompt, source)
+    if filename:
+        ops = ["generación de video IA con imagen de referencia mediante Google Veo (Vertex AI)"]
     else:
-        base_img = _generate_from_scratch(req.prompt, req.width, req.height)
-        ops = ["edición de video procedural"]
-
-    filename = _render_mp4_from_image(base_img, "edit_vid", duration=req.duration)
+        if source is not None:
+            extra = await _plan_ops_with_llm(req.prompt)
+            base_img, ops = _apply_prompt_edits(source, req.prompt, mode="edit", width=req.width, height=req.height, extra_tags=extra)
+        else:
+            base_img = _generate_from_scratch(req.prompt, req.width, req.height)
+            ops = ["edición procedural; Veo no disponible"]
+        if veo_error:
+            ops.append(veo_error)
+        filename = _render_mp4_from_image(base_img, "edit_vid", duration=req.duration)
     return {
         "status": "ok",
         "type": "video",
@@ -616,6 +874,27 @@ def get_file(filename: str):
 def root():
     from fastapi.responses import RedirectResponse
     return RedirectResponse("/docs")
+
+
+@app.get("/providers")
+async def providers():
+    """Estado de motores multimedia; nunca devuelve claves ni secretos."""
+    result = [
+        {"id": "gemini", "kind": "image", "configured": bool(_google_keys()), "mode": "cloud"},
+        {"id": "openai", "kind": "image", "configured": bool(_openai_key()), "mode": "cloud"},
+        {"id": "stable_diffusion", "kind": "image", "configured": False, "mode": "local"},
+        {"id": "veo", "kind": "video", "configured": bool(os.getenv("GOOGLE_CLOUD_PROJECT") and os.getenv("GOOGLE_CLOUD_STORAGE_BUCKET") and shutil.which("gcloud")), "mode": "cloud"},
+    ]
+    base = os.getenv("STABLE_DIFFUSION_URL", "http://127.0.0.1:7860").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            response = await client.get(base + "/sdapi/v1/sd-models")
+        result[2]["configured"] = response.status_code == 200
+        if response.status_code == 200:
+            result[2]["models"] = [m.get("model_name", "") for m in response.json()[:20]]
+    except Exception:
+        pass
+    return {"providers": result}
 
 
 @app.get("/health")

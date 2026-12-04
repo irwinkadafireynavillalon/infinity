@@ -11,6 +11,7 @@ _inf_port_for() {
     media) echo 4447 ;;
     memory) echo 4448 ;;
     mcp_catalog) echo 4451 ;;
+    portal) echo 3333 ;;
     mcp) echo 8080 ;;
     *) return 1 ;;
   esac
@@ -36,7 +37,7 @@ Infinity() {
 
   termux-wake-lock 2>/dev/null
 
-  local services=(server ui api memory taller studio media mcp_catalog mcp)
+  local services=(server ui api memory taller studio media portal mcp_catalog mcp)
   local svc port ok max_wait i
   for svc in "${services[@]}"; do
     port="$(_inf_port_for "$svc")"
@@ -49,9 +50,9 @@ Infinity() {
         bash "$CTRL" start "$svc" >/dev/null 2>&1
       fi
       ok=0
-      max_wait=10
+      max_wait="${INFINITY_WAIT_DEFAULT:-45}"
       if [[ "$svc" == "server" ]]; then
-        max_wait=20
+        max_wait="${INFINITY_WAIT_LLM:-90}"
       fi
       for ((i=1; i<=max_wait; i++)); do
         sleep 1
@@ -62,9 +63,9 @@ Infinity() {
       done
       if [[ "$ok" -eq 1 ]]; then
         echo "✅ $svc ($port)"
-        echo "$svc" >> "$STATE_FILE"
+        grep -qxF "$svc" "$STATE_FILE" 2>/dev/null || echo "$svc" >> "$STATE_FILE"
       else
-        echo "❌ $svc ($port)"
+        echo "❌ $svc ($port) — revisa $MOD/Servidor/logs/${svc}.log"
       fi
     fi
   done

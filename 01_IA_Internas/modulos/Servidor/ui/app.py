@@ -1,6 +1,9 @@
 import asyncio
+import base64
+import json
 import os
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -18,6 +21,8 @@ from modulos.Infinity.libs.orchestrator_router import (
 )
 from modulos.Memoria.memory import add_document, count_documents, list_documents, search as memory_search
 from modulos.Seguridad.observability.log import get_observability_snapshot, record_event
+from modulos.Infinity.audio_voz.transcribir_a_texto import transcribir as transcribir_audio
+from modulos.Infinity.audio_voz.texto_a_voz import sintetizar as sintetizar_voz
 from modulos.Memoria.vector_store.store import add_vector, list_vectors, search_vector, stats as vector_stats
 
 app = FastAPI(title="Infinity UI")
@@ -50,6 +55,7 @@ MCP_SERVICES = {
     "api": {"port": 4446, "label": "Chatbot API"},
     "media": {"port": 4447, "label": "Media (Imagen/Video)"},
     "memory": {"port": 4448, "label": "Memoria FTS5"},
+    "mcp_catalog": {"port": 4451, "label": "MCP Catalog"},
     "mcp": {"port": 8080, "label": "MCP (termux-mcp)"},
 }
 
@@ -101,7 +107,7 @@ async def _ensure_model_loaded(target_filename: str):
         )
 
         async with httpx.AsyncClient(timeout=2.0) as client:
-            for _ in range(30):
+            for _ in range(75):
                 await asyncio.sleep(1.0)
                 try:
                     r = await client.get("http://127.0.0.1:4444/health")
@@ -235,9 +241,15 @@ async def chat(request: Request):
 
     if not llama_ready:
         try:
-            await asyncio.wait_for(_ensure_model_loaded(selected_model), timeout=15.0)
-        except asyncio.TimeoutError:
-            raise HTTPException(status_code=503, detail="Timeout esperando carga del modelo en 4444")
+            # La carga de GGUF en Android puede tardar bastante; no cancelar a los 15 s.
+            await _ensure_model_loaded(selected_model)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"No se pudo preparar el modelo en 4444: {exc}")
+    else:
+        # No declarar un modelo distinto al que realmente está cargado en llama-server.
+        selected_model = await _current_loaded_model() or selected_model
 
     sys_prompt = body.get("system_prompt") or _SETTINGS["system_prompt"]
     if rag_snippets:
@@ -298,6 +310,53 @@ async def chat(request: Request):
     except httpx.RequestError as e:
         record_event("chat", f"Conexión fallida: {e}", model=selected_model, status="error")
         raise HTTPException(status_code=503, detail=f"No se pudo conectar con llama-server (4444): {e}")
+
+
+@app.post("/voice/transcribe")
+async def voice_transcribe(request: Request):
+    """Recibe audio base64 y lo transcribe con el motor local configurado."""
+    body = await request.json()
+    encoded = body.get("audio_base64") or ""
+    if "," in encoded and encoded.startswith("data:"):
+        encoded = encoded.split(",", 1)[1]
+    if not encoded:
+        raise HTTPException(status_code=400, detail="Falta audio_base64")
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Audio base64 inválido")
+    suffix = str(body.get("extension") or "webm").lstrip(".")
+    if suffix not in {"webm", "wav", "m4a", "mp3", "ogg", "mp4"}:
+        suffix = "webm"
+    fd, temp_path = tempfile.mkstemp(prefix="infinity_voice_", suffix="." + suffix)
+    try:
+        with os.fdopen(fd, "wb") as audio_file:
+            audio_file.write(raw)
+        result = await asyncio.to_thread(transcribir_audio, temp_path, str(body.get("language") or "es"))
+        if not result.get("ok"):
+            raise HTTPException(status_code=503, detail=result.get("motivo", "No se pudo transcribir"))
+        return result
+    finally:
+        try:
+            os.unlink(temp_path)
+        except OSError:
+            pass
+
+
+@app.post("/voice/speak")
+async def voice_speak(request: Request):
+    """Genera voz con Piper o usa el motor de voz de Termux."""
+    body = await request.json()
+    texto = str(body.get("text") or "").strip()
+    if not texto:
+        raise HTTPException(status_code=400, detail="Falta el texto")
+    result = await asyncio.to_thread(sintetizar_voz, texto)
+    if not result.get("ok"):
+        raise HTTPException(status_code=503, detail=result.get("error", "Motor de voz no disponible"))
+    ruta = result.get("ruta_audio")
+    if ruta and Path(ruta).is_file():
+        return FileResponse(ruta, media_type="audio/wav", filename=Path(ruta).name)
+    return result
 
 
 @app.post("/embeddings")

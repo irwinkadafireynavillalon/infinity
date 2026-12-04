@@ -59,6 +59,8 @@ def _fetch_termux_mcp_tools() -> list[dict]:
 def _get_infinity_tools() -> list[dict]:
     items = [
         {"name": "media_generate_image", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Generar imagen local (4447)"},
+        {"name": "media_local_stable_diffusion", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Generar o editar imágenes con Stable Diffusion local si está disponible (4447)"},
+        {"name": "media_provider_status", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Consultar disponibilidad de Gemini, OpenAI, Stable Diffusion y Veo (4447)"},
         {"name": "media_edit_image", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Editar imagen local sin tocar original (4447)"},
         {"name": "media_analyze_image", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Analizar imagen local (4447)"},
         {"name": "media_generate_video", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Generar video procedural local (4447)"},

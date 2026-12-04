@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#100b1c"><title>INFINITY — SERVIDOR</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="logo">∞</div><div><strong>INFINITY - SERVIDOR</strong><small id="workspace">Panel central de proyectos y servicios</small></div></div>
+  <div class="top-status"><span id="status">● Conectando</span><span>✦</span><button id="refresh" title="Actualizar">↻</button></div>
+</header>
+<nav class="tabs">
+  <a class="active" href="#inicio">⌂ Inicio</a><a href="#proyectos">▣ Proyectos</a><a href="#repositorios">▣ Repositorios</a><a href="#apps">▣ Aplicaciones</a><a href="#servicios">⚙ Servicios</a>
+</nav>
+<main>
+<section class="actions">
+  <a class="pill" id="github-link" href="https://github.com/" target="_blank" rel="noopener">◉ GitHub</a>
+  <a class="pill" href="https://aistudio.google.com/" target="_blank" rel="noopener">✦ Google AI Studio</a>
+  <a class="pill" href="https://expo.dev/" target="_blank" rel="noopener">△ Expo</a>
+  <a class="pill" href="http://127.0.0.1:4451/" target="_blank" rel="noopener">⌘ MCP</a>
+  <a class="pill" href="https://supabase.com/dashboard" target="_blank" rel="noopener">◈ Supabase</a>
+  <a class="pill" href="https://www.notion.so/" target="_blank" rel="noopener">▤ Notion</a>
+  <a class="pill" href="https://github.com/settings/installations" target="_blank" rel="noopener">Vincular GitHub</a>
+</section>
+<section id="inicio">
+  <h2>REPOSITORIOS Y PROYECTOS ACTIVOS <span class="sub">Detectados en los archivos locales</span></h2>
+  <div class="stats"><div><b id="repo-count">0</b><span>Repositorios</span></div><div><b id="project-count">0</b><span>Proyectos</span></div><div><b id="apk-count">0</b><span>APK</span></div></div>
+</section>
+<section id="repositorios"><h2>REPOSITORIOS <span class="sub">Carpetas Git y remotos configurados</span></h2><div id="repos" class="grid"></div></section>
+<section id="proyectos"><h2>PROYECTOS <span class="sub">Detectados por sus archivos de configuración</span></h2><div id="projects" class="grid"></div></section>
+<section id="apps"><div class="section-head"><h2>APLICACIONES Y APKs PARA INSTALAR</h2><input id="search" type="search" placeholder="Buscar proyectos, repositorios o APK..."></div><div id="apps-grid" class="grid"></div></section>
+<section id="servicios"><h2>SERVICIOS DE INFINITY <span class="sub">Puertos y disponibilidad en este dispositivo</span></h2><div id="services" class="service-grid"></div></section>
+<footer>INFINITY · Panel del módulo Servidor · Puerto 3333 · Catálogo leído del espacio de trabajo local.</footer>
+</main>
+<script src="/static/app.js"></script>
+</body></html>

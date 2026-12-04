@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mcp_controller.sh - controla los servicios del servidor (4442-4448 y MCP 8080)
+# mcp_controller.sh - controla servicios Infinity (4442-4451, 3333 y MCP 8080)
 # Uso: ./mcp_controller.sh start|stop <agente|all>
 set -euo pipefail
 
@@ -42,6 +42,10 @@ case "$ACTION" in
         echo "Starting Memory service on port 4448..."
         nohup "$SRV_DIR/lanzadores/run_memory.sh" > "$LOG_DIR/memory.log" 2>&1 &
         ;;
+      portal)
+        echo "Starting Server Portal on port 3333..."
+        nohup "$SRV_DIR/lanzadores/run_portal.sh" > "$LOG_DIR/portal.log" 2>&1 &
+        ;;
       mcp_catalog)
         echo "Starting MCP Catalog on port 4451..."
         PROJECT_DIR="$(dirname "$(dirname "$SRV_DIR")")"
@@ -72,13 +76,15 @@ case "$ACTION" in
       taller) pkill -f "modulos\.Taller\.server" || echo "Taller not running" ;;
       media)  pkill -f "modulos\.Media\.server" || echo "Media not running" ;;
       memory) pkill -f "modulos\.Memoria\.api" || echo "Memory not running" ;;
+      portal) pkill -f "modulos\.Servidor\.portal\.app" || echo "Server Portal not running" ;;
       mcp_catalog) pkill -f "modulos\.MCP\.server" || echo "MCP Catalog not running" ;;
       mcp)    pkill -f "termux-mcp" || pkill -f "mcp_server_fallback\.py" || echo "MCP not running" ;;
       all)
         pkill -f "llama-server.*4444" || true
         pkill -f "llama_cpp\.server.*4444" || true
         pkill -f "placeholder_llama_server\.py" || true
-        pkill -f "modulos\.(Servidor\.(ui|api)|Studio|Taller|Media|Memoria)" || true
+        pkill -f "modulos\.(Servidor\.(ui|api|portal)|Studio|Taller|Media|Memoria)" || true
+        pkill -f "modulos\.MCP\.server" || true
         pkill -f "termux-mcp" || true
         pkill -f "mcp_server_fallback\.py" || true
         echo "Todos los servicios detenidos."
@@ -90,7 +96,7 @@ case "$ACTION" in
     esac
     ;;
   *)
-    echo "Usage: $0 start|stop <server|ui|api|studio|taller|media|memory|mcp|all>"
+    echo "Usage: $0 start|stop <server|ui|api|studio|taller|media|memory|portal|mcp_catalog|mcp|all>"
     exit 1
     ;;
 esac

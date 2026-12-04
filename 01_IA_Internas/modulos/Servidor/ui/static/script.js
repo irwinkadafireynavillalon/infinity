@@ -293,11 +293,26 @@ document.addEventListener('DOMContentLoaded', async () => {
             };
             const speakBtn = document.createElement('button');
             speakBtn.textContent = '🔊 Escuchar';
-            speakBtn.onclick = () => {
+            speakBtn.onclick = async () => {
                 if ('speechSynthesis' in window) {
                     window.speechSynthesis.cancel();
                     const u = new SpeechSynthesisUtterance(text);
                     u.lang = 'es-MX'; window.speechSynthesis.speak(u);
+                    return;
+                }
+                try {
+                    const response = await fetch('/voice/speak', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text })
+                    });
+                    if (!response.ok) {
+                        const error = await response.json().catch(() => ({}));
+                        throw new Error(error.detail || 'Motor de voz no disponible');
+                    }
+                    const audio = new Audio(URL.createObjectURL(await response.blob()));
+                    audio.play();
+                } catch (error) {
+                    addMessage('⚠️ No se pudo reproducir la voz: ' + (error.message || error), 'bot');
                 }
             };
             actions.appendChild(copyBtn); actions.appendChild(speakBtn);
@@ -349,6 +364,56 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ── Voice ─────────────────────────────────────────────
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    const recordWithMediaRecorder = async () => {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+            mediaRecorder.stop();
+            return;
+        }
+        if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+            addMessage('⚠️ Este navegador no permite grabar audio. Abre Infinity en Chrome y concede permiso al micrófono.', 'bot');
+            return;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            recordedChunks = [];
+            const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+            mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+            mediaRecorder.ondataavailable = ev => { if (ev.data?.size) recordedChunks.push(ev.data); };
+            mediaRecorder.onstop = async () => {
+                isRecording = false;
+                micBtn.classList.remove('recording');
+                stream.getTracks().forEach(track => track.stop());
+                try {
+                    const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+                    const dataUrl = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = reject;
+                        reader.readAsDataURL(blob);
+                    });
+                    const voiceLoading = addMessage('🎙️ Transcribiendo audio localmente…', 'loading');
+                    const response = await fetch('/voice/transcribe', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ audio_base64: dataUrl, extension: 'webm', language: 'es' })
+                    });
+                    const result = await response.json();
+                    removeEl(voiceLoading);
+                    if (!response.ok) throw new Error(result.detail || 'No se pudo transcribir');
+                    userInput.value = (userInput.value ? userInput.value + ' ' : '') + (result.texto || '');
+                    autoResize();
+                } catch (error) {
+                    addMessage('⚠️ ' + (error.message || 'No se pudo transcribir. Instala faster-whisper o whisper en Termux.'), 'bot');
+                }
+            };
+            mediaRecorder.start();
+            isRecording = true;
+            micBtn.classList.add('recording');
+        } catch (error) {
+            addMessage('⚠️ No se pudo acceder al micrófono: ' + (error.message || error), 'bot');
+        }
+    };
     if (SR) {
         recognition = new SR();
         recognition.lang = 'es-MX';
@@ -372,7 +437,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     micBtn.addEventListener('click', () => {
         if (!recognition) {
-            addMessage('⚠️ Tu navegador no soporta reconocimiento de voz. Usa Chrome o Edge en Android.', 'bot');
+            recordWithMediaRecorder();
             return;
         }
         isRecording ? recognition.stop() : recognition.start();
