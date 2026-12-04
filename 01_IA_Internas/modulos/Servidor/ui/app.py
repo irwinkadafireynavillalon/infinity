@@ -231,8 +231,9 @@ async def chat(request: Request):
     ))
     if web_requested and last_user_text:
         try:
-            web_results = await search_web(last_user_text, limit=6)
-            for item in web_results:
+            search_results = await search_web(last_user_text, limit=6)
+            web_results.extend(search_results)
+            for item in search_results:
                 rag_snippets.append(
                     "[WEB] " + item.get("title", "") + "\n"
                     + item.get("snippet", "") + "\nURL: " + item.get("url", "")
