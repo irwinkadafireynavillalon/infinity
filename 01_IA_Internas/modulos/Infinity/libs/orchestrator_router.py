@@ -1,6 +1,6 @@
-from pathlib import Path
+from modulos.Infinity.registry import REGISTRY, module_path
 
-MODELS_DIR = Path(__file__).resolve().parents[3] / "models" / "Modelos_GGUF"
+MODELS_DIR = module_path(*REGISTRY["runtime"]["model_dir"].split("/"))
 
 # Modelos GGUF dañados o incompatibles con llama-server chat que no deben seleccionarse
 EXCLUDED_CHAT_MODELS = {
