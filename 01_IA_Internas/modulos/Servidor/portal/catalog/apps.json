@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "product": "Infinity Server App Catalog",
+  "policy": {
+    "only_published_ready_artifacts": true,
+    "scan_workspace_for_releases": false,
+    "require_artifact_file": true
+  },
+  "apps": []
+}
