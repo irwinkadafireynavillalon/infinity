@@ -12,7 +12,7 @@ bash install-termux.sh
 
 El script:
 - actualiza los índices de paquetes de Termux;
-- instala Python, pip, NumPy, Pillow, FFmpeg, Git, OpenSSL y cURL mediante `pkg`;
+- instala Python, pip, NumPy, Pillow, FFmpeg, Git, OpenSSL, cURL, OpenSSH y el paquete de comandos Termux:API mediante `pkg`;
 - instala el núcleo Python de Infinity sin forzar compilaciones nativas de NumPy/Pillow;
 - detecta arquitectura, Python, `llama-server`, FFmpeg y modelos GGUF;
 - conserva modelos existentes y solo descarga el modelo de chat predeterminado cuando falta y hay espacio suficiente;
