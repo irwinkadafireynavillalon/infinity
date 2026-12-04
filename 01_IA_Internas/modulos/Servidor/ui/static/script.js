@@ -1084,6 +1084,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const constructorVerbs = /\b(construye|construir|modifica|modificar|edita|editar|implementa|implementar|corrige|corregir|actualiza|actualizar|programa|programar|crea|crear|agrega|agregar|añade|añadir|quita|quitar|cambia|cambiar|mejora|mejorar|optimiza|optimizar|conecta|conectar|diseña|diseñar|haz)\b/i;
         const constructorTargets = /\b(interfaz|interface|c[oó]digo|archivo|m[oó]dulo|bot[oó]n|botones|html|css|javascript|python|kotlin|servidor|puerto|repositorio|github|termux|script|funci[oó]n|api|aplicaci[oó]n)\b/i;
         const promptIsConstructor = constructorMode || /\b(modo constructor|constructor)\b/i.test(promptText) || (constructorVerbs.test(promptText) && constructorTargets.test(promptText));
+        const promptIsConstructorRollback = /\b(revierte|revertir|deshacer|deshaz|rollback)\b/i.test(promptText) && /\b(constructor|(?:ú|u)ltimo cambio|cambio anterior)\b/i.test(promptText);
         const selectedAttachments = attachedFiles.slice();
         const hasFile        = selectedAttachments.length > 0;
         const fileType       = selectedAttachments[0]?.file.type || '';
@@ -1119,7 +1120,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const text = (result.github_pushed
                     ? '↩️ Rollback guardado en Termux y publicado en GitHub/main.'
                     : '⚠️ Rollback guardado en Termux; falta sincronizar GitHub/main.')
-                    + '\\nCommit: ' + result.commit + '\\nCambio revertido: ' + result.reverted_commit;
+                    + '\nCommit: ' + result.commit + '\nCambio revertido: ' + result.reverted_commit;
                 removeEl(rollbackLoader);
                 addMessage(text, 'bot');
                 chatHistory.push({ role: 'assistant', content: text, ts: now() });
