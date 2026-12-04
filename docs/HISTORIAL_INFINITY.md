@@ -292,3 +292,14 @@ Se eliminaron los lanzadores/controladores cuyas funciones pasaron al registro y
 2. Comprobar arranque por `Infinity`, API 4444, chat 4445, MCP 4451 y conexión de solo lectura a 8080.
 3. Resolver cualquier error de importación o compatibilidad antes de marcar el cerebro como terminado.
 4. Completar el contrato de herramientas/confirmaciones y después habilitar interfaces módulo por módulo.
+
+
+### 2026-12-04 — Revisión final del segundo ciclo
+- El servidor de inferencia ahora valida el identificador de modelo solicitado, permite cambiar de GGUF mediante el endpoint propio y mantiene metadatos estables durante streaming.
+- El administrador identifica procesos Uvicorn propios mediante PID y línea de comandos; no termina procesos ajenos. Si el puerto 4444 responde con un servidor que no declara `service: infinity_inference`, lo informa como conflicto y no lo reemplaza.
+- La consola CLI usa el endpoint de chat del cerebro 4445, no llama directamente a 4444. Las rutas de configuración, herramientas y salud de módulos se consultan en el registro central.
+- La comprobación del estado del portal utiliza la ruta `/` registrada; el resto de servicios usa la ruta de salud definida en `registry.json`.
+- Se corrigieron referencias documentales heredadas a `llama-server` en el enrutador y el contexto del chat.
+- GitHub Actions ejecución #129, commit `1a390bd97b1c45af41cbc33c3d83bece89bbff0d`: terminó en fallo; se reintentó (intento 2) y volvió a fallar. El job no devolvió pasos ni logs (BlobNotFound). No hay evidencia para atribuirlo a un error de sintaxis o a un archivo concreto. No se declara CI aprobada.
+- Los commits posteriores `fd0d1acbfb3914a95b5a17f45140449448e539a1`, `5b94f9c8bb5dc1a6c885d3fe7c6d4b1e94f80be7` y `72d4c340ed419284cb886c1cc4f7211064f28df7` incorporan el ajuste final del servidor propio y limpieza de referencias.
+- **Límite de ejecución:** el repositorio remoto ya contiene el código, pero esta sesión no tiene terminal conectada al Android del usuario. El comando `Infinity` y el backend nativo aún deben probarse en Termux; la dependencia `llama-cpp-python` no se ha instalado ni compilado.
