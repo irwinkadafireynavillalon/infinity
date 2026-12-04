@@ -41,24 +41,61 @@ def _alive(pid: int | None) -> bool:
         return False
 
 
+def _managed_pid(service_id: str) -> int | None:
+    pid = _read_pid(service_id)
+    if not _alive(pid):
+        return None
+    try:
+        command = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\\x00", b" ").decode("utf-8", "ignore")
+        expected = str(SERVICES[service_id].get("app") or "")
+        if "uvicorn" not in command or not expected or expected not in command:
+            return None
+    except OSError:
+        return None
+    return pid
+
+
 def status(service_id: str) -> dict:
     spec = SERVICES[service_id]
     port = int(spec["port"])
+    listening = False
+    health_ok = False
+    health_data: dict = {}
     try:
         with socket.create_connection((HOST, port), timeout=0.35):
             listening = True
     except OSError:
-        listening = False
-    pid = _read_pid(service_id)
+        pass
+    if listening:
+        try:
+            request = urllib.request.Request(f"http://{HOST}:{port}{spec.get('health', '/health')}")
+            with urllib.request.urlopen(request, timeout=1.0) as response:
+                health_ok = response.status == 200
+                if "json" in response.headers.get("Content-Type", ""):
+                    import json
+                    health_data = json.loads(response.read().decode("utf-8"))
+        except Exception:
+            pass
+    managed_pid = _managed_pid(service_id)
+    if health_ok:
+        current_status = "degraded" if service_id == "inference" and not health_data.get("backend_available") else "available"
+    elif listening:
+        current_status = "port_conflict"
+    elif not spec.get("app"):
+        current_status = "not_implemented"
+    else:
+        current_status = "offline"
     return {
         "id": service_id,
         "label": spec["label"],
         "port": port,
         "listening": listening,
-        "managed_by_infinity": _alive(pid),
-        "pid": pid if _alive(pid) else None,
+        "managed_by_infinity": managed_pid is not None,
+        "pid": managed_pid,
         "configured": bool(spec.get("app")),
-        "status": "available" if listening else ("not_implemented" if not spec.get("app") else "offline"),
+        "status": current_status,
+        "backend_available": health_data.get("backend_available") if service_id == "inference" else None,
+        "model_loaded": health_data.get("model_loaded") if service_id == "inference" else None,
     }
 
 
@@ -69,8 +106,10 @@ def start(service_id: str) -> dict:
     if not spec.get("app"):
         return {"status": "not_implemented", "service": service_id, "detail": "El servicio está registrado pero todavía no tiene interfaz implementada."}
     current = status(service_id)
-    if current["listening"]:
+    if current["status"] in ("available", "degraded"):
         return {"status": "already_running", **current}
+    if current["status"] == "port_conflict":
+        return {"status": "port_conflict", "service": service_id, "port": spec["port"], "detail": "El puerto está ocupado por un proceso que no corresponde al servicio registrado; Infinity no lo terminará."}
     PID_DIR.mkdir(parents=True, exist_ok=True)
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
@@ -97,8 +136,9 @@ def start(service_id: str) -> dict:
         if process.poll() is not None:
             _pid_path(service_id).unlink(missing_ok=True)
             return {"status": "failed", "service": service_id, "pid": process.pid, "log": str(LOG_DIR / f"{service_id}.log")}
-        if status(service_id)["listening"]:
-            return {"status": "started", "service": service_id, "pid": process.pid, "port": spec["port"]}
+        current_status = status(service_id)
+        if current_status["status"] in ("available", "degraded"):
+            return {"status": "started", "service": service_id, "pid": process.pid, "port": spec["port"], "health": current_status["status"]}
         time.sleep(0.25)
     return {"status": "starting", "service": service_id, "pid": process.pid, "port": spec["port"], "log": str(LOG_DIR / f"{service_id}.log")}
 
@@ -106,8 +146,8 @@ def start(service_id: str) -> dict:
 def stop(service_id: str) -> dict:
     if service_id not in SERVICES:
         raise KeyError(f"Servicio desconocido: {service_id}")
-    pid = _read_pid(service_id)
-    if not _alive(pid):
+    pid = _managed_pid(service_id)
+    if not pid:
         _pid_path(service_id).unlink(missing_ok=True)
         return {"status": "not_managed_or_stopped", "service": service_id}
     try:
@@ -149,6 +189,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     import json
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    if isinstance(result, list) and any(item.get("status") in ("failed", "port_conflict") for item in result):
+        return 1
+    if isinstance(result, dict) and result.get("status") in ("failed", "port_conflict"):
+        return 1
     return 0
 
 
