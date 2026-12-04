@@ -40,15 +40,15 @@ PROJECT_MARKERS = (
     "pubspec.yaml", "AndroidManifest.xml", "CMakeLists.txt",
 )
 PORTS = [
-    {"name": "Taller", "port": 4442, "url": "http://127.0.0.1:4442"},
-    {"name": "Studio", "port": 4443, "url": "http://127.0.0.1:4443"},
-    {"name": "Llama / Inferencia", "port": 4444, "url": "http://127.0.0.1:4444"},
-    {"name": "Infinity / Cerebro", "port": 4445, "url": "http://127.0.0.1:4445"},
-    {"name": "Media", "port": 4447, "url": "http://127.0.0.1:4447"},
-    {"name": "Seguridad", "port": 4448, "url": "http://127.0.0.1:4448"},
-    {"name": "Sistema", "port": 4449, "url": "http://127.0.0.1:4449"},
-    {"name": "Archivos", "port": 4450, "url": "http://127.0.0.1:4450"},
-    {"name": "Cliente / Catálogo MCP", "port": 4451, "url": "http://127.0.0.1:4451"},
+    {"name": "Taller", "port": 4442, "url": "http://127.0.0.1:4442", "implemented": True},
+    {"name": "Studio", "port": 4443, "url": "http://127.0.0.1:4443", "implemented": True},
+    {"name": "Llama / Inferencia", "port": 4444, "url": "http://127.0.0.1:4444", "implemented": True},
+    {"name": "Infinity / Cerebro", "port": 4445, "url": "http://127.0.0.1:4445", "implemented": True},
+    {"name": "Media", "port": 4447, "url": "http://127.0.0.1:4447", "implemented": True},
+    {"name": "Seguridad", "port": 4448, "url": "http://127.0.0.1:4448", "implemented": False},
+    {"name": "Sistema", "port": 4449, "url": "http://127.0.0.1:4449", "implemented": False},
+    {"name": "Archivos", "port": 4450, "url": "http://127.0.0.1:4450", "implemented": False},
+    {"name": "Cliente / Catálogo MCP", "port": 4451, "url": "http://127.0.0.1:4451", "implemented": True},
     {"name": "termux-mcp (externo, no modificar)", "port": 8080, "url": "http://127.0.0.1:8080"},
     {"name": "Portal de administración", "port": 3333, "url": "http://127.0.0.1:3333"},
 ]
@@ -338,7 +338,7 @@ def catalog(q: str = Query(default="", max_length=120)):
                 item for item in data[key]
                 if needle in item["name"].lower() or needle in item["path"].lower()
             ]
-        data["counts"] = {key: len(data[key]) for key in ("repositories", "projects", "applications")}
+        data["counts"] = {key: len(data[key]) for key in ("repositories", "projects", "workspace_artifacts")}
     return data
 
 
