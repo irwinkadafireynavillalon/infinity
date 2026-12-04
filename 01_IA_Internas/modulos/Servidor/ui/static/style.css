@@ -621,3 +621,32 @@ video.inline-media { max-height: 280px; }
 .capability-state { font-weight: 600; white-space: nowrap; }
 .capability-state.available { color: #3fb950; }
 .capability-state.offline, .capability-state.not_available { color: #d29922; }
+
+
+/* Dynamic module launcher: remains usable as the module catalog grows */
+.module-shortcuts {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 0;
+    max-height: min(44vh, 420px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding-right: 3px;
+}
+.module-shortcut {
+    flex: 0 0 auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    font-size: .82rem;
+}
+.module-shortcut:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+@media (max-height: 640px) {
+    .module-shortcuts { max-height: 32vh; }
+}
