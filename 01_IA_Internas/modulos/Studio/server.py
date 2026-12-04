@@ -259,7 +259,7 @@ $("create").onsubmit=async e=>{
  e.preventDefault();$("submit").disabled=true;$("result").textContent="Creando archivos…";
  try{
   const payload={name:$("name").value,package:$("package").value};
-  payload[$("language").value+"_code"]=$("source").value||null;
+  payload[$("language").value+"_code"]=$("source").value;
   const r=await fetch("/create-android-app",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
   $("result").textContent=JSON.stringify(d,null,2);await loadProjects();
