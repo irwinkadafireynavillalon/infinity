@@ -1110,6 +1110,28 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const firstMediaFile = selectedAttachments.find(item => item.file.type.startsWith('image/') || item.file.type.startsWith('video/'));
         const hasMediaFile = Boolean(firstMediaFile);
+        if (promptIsConstructorRollback) {
+            const rollbackLoader = addLoading('Constructor: revirtiendo el último cambio…');
+            try {
+                const response = await fetch('/constructor/rollback', { method: 'POST' });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.detail || 'No se pudo revertir');
+                const text = (result.github_pushed
+                    ? '↩️ Rollback guardado en Termux y publicado en GitHub/main.'
+                    : '⚠️ Rollback guardado en Termux; falta sincronizar GitHub/main.')
+                    + '\\nCommit: ' + result.commit + '\\nCambio revertido: ' + result.reverted_commit;
+                removeEl(rollbackLoader);
+                addMessage(text, 'bot');
+                chatHistory.push({ role: 'assistant', content: text, ts: now() });
+            } catch (error) {
+                removeEl(rollbackLoader);
+                addMessage('❌ ' + String(error.message || error), 'bot');
+            }
+            sendBtn.disabled = false;
+            saveSession();
+            return;
+        }
+
         const mediaIntent = detectMedia(promptText + (firstMediaFile?.file.type.startsWith('video/') ? ' video' : ''), hasMediaFile, Boolean(threadImageB64));
         const activeImageB64 = firstMediaFile?.base64 || (mediaIntent?.useThreadImage ? threadImageB64 : null);
 
