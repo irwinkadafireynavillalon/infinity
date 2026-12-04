@@ -148,6 +148,15 @@ Aporta Explorer, búsqueda, comandos de voz, lector web, limpieza de URL, navega
 4. **Calidad de producto:** instalación multiplataforma y selección de dependencias por dispositivo; pruebas Android/tableta/escritorio; estados de salud; seguridad de credenciales; catálogo de solo releases listas.
 5. **Limpieza:** retirar repositorios redundantes solo tras rescatar todo el código útil y verificar el repositorio destino.
 
+### Chatbot 4445: voz de entrada y salida
+
+- La UI ya utiliza SpeechRecognition/Web Speech cuando el navegador lo ofrece; como alternativa graba mediante MediaRecorder y envía el audio a /voice/transcribe para Whisper local.
+- El botón “Escuchar” prioriza SpeechSynthesis del propio navegador y usa /voice/speak solo como respaldo.
+- Se corrigió /voice/speak: genera una salida WAV única con Piper, valida cabecera RIFF/WAVE y entrega únicamente un archivo de audio real. Si solo está disponible termux-tts-speak, ya no devuelve su JSON como si fuera audio; explica que ese motor reproduce localmente y no entrega bytes al navegador.
+- /voice/transcribe rechaza cargas de más de 25 MB; /voice/speak limita texto a 30.000 caracteres.
+- La utilidad texto_a_voz.py conserva la opción termux-tts-speak para uso local, pero soporta modo solo_archivo para APIs de reproducción.
+- Pendiente: verificar Piper real con modelo configurado, Whisper real desde Chrome/Termux y reproducción con audio en Android, tableta y escritorio. No confundir disponibilidad de Web Speech en un navegador con disponibilidad garantizada en todos los navegadores.
+
 ## 8. Cambios implementados en los módulos nativos de Infinity
 
 ### Studio (4443)
