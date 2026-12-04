@@ -40,7 +40,9 @@ jobs:
             01_IA_Internas/modulos/Servidor/portal/app.py \
             01_IA_Internas/modulos/Servidor/config/install_dependencies.py \
             01_IA_Internas/modulos/Studio/server.py \
+            01_IA_Internas/modulos/Studio/tools/inspeccionar_entorno.py \
             01_IA_Internas/modulos/Taller/server.py \
+            01_IA_Internas/modulos/Taller/tools/diagnostico_dispositivos.py \
             01_IA_Internas/modulos/MCP/server.py \
             01_IA_Internas/modulos/Media/server.py \
             01_IA_Internas/modulos/Infinity/audio_voz/grabar_voz.py \
