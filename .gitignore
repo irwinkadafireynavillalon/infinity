@@ -91,3 +91,7 @@ TOOLSINSTALLERv3/
 /01_IA_Internas/modulos/Studio/apk/KDF-MediaStudio/apk_build/src/com/kdf/mediastudio/MainActivity.java
 /01_IA_Internas/modulos/Studio/apk/KDF_Unpacked/firebase-applet-config.json
 /01_IA_Internas/modulos/Studio/apk/studio-lux/firebase-applet-config.json
+
+# Per-device Infinity appearance preferences and uploaded backgrounds
+/01_IA_Internas/modulos/Servidor/data/ui_theme.json
+/01_IA_Internas/modulos/Servidor/data/theme-background.*
