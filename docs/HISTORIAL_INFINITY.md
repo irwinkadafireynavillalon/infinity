@@ -407,3 +407,12 @@ Se eliminaron los lanzadores/controladores cuyas funciones pasaron al registro y
 - El navegador sigue usando su propio motor de voz como primera opción; Piper es el respaldo del servidor. Termux:API puede hablar en el dispositivo servidor, pero no genera un archivo de audio descargable para el cliente web.
 - Pendiente: pruebas reales con Piper, Whisper y reproducción multiplataforma. No declarar validado hasta tener audio reproducido y transcripción verificada en el dispositivo.
 
+### 2026-12-04 — Compilación controlada desde Studio
+
+- Se añadió POST /build a Studio: comprueba que el proyecto existe dentro del workspace generado por Studio, verifica JDK/Gradle/Android SDK y ejecuta `gradle --no-daemon --offline assembleDebug` con timeout acotado, sin shell y sin descargas automáticas.
+- Solo devuelve status=built si existe un APK Debug real y no vacío; si falta Gradle/SDK/caché, muestra error o log y no declara la compilación aprobada.
+- La interfaz ahora permite seleccionar un proyecto y solicitar Compilar APK Debug.
+- Commit: `c0ca53978bda6311145615ea7efb1d9532658b67`.
+- Pendiente: CI y compilación real en el equipo del usuario. El modo offline solo funciona cuando los plugins/dependencias ya están en caché.
+
+
