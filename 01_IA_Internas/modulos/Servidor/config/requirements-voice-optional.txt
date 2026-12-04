@@ -1,0 +1,2 @@
+# Opcional y pesado: transcripción local en equipos compatibles.
+faster-whisper>=1.1,<2
