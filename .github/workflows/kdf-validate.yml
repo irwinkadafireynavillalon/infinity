@@ -37,6 +37,9 @@ jobs:
             01_IA_Internas/modulos/Infinity/libs/orchestrator_router.py \
             01_IA_Internas/modulos/Infinity/libs/nube.py \
             01_IA_Internas/modulos/Servidor/ui/app.py \
+            01_IA_Internas/modulos/Servidor/ui/web_tools.py \
+            01_IA_Internas/modulos/Infinity/installer/bootstrap.py \
+            01_IA_Internas/modulos/Servidor/mcp/mcp_server_fallback.py \
             01_IA_Internas/modulos/Servidor/portal/app.py \
             01_IA_Internas/modulos/Servidor/config/install_dependencies.py \
             01_IA_Internas/modulos/Studio/server.py \
@@ -81,3 +84,5 @@ jobs:
           bash -n 01_IA_Internas/modulos/Terminal/bashrc_infinity.sh
           bash -n 01_IA_Internas/modulos/Servidor/mcp/run_mcp.sh
           bash -n 01_IA_Internas/modulos/Servidor/lanzadores/start_lx.sh
+          bash -n install-termux.sh
+          bash -n setup-github-ssh.sh
