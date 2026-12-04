@@ -416,3 +416,12 @@ Se eliminaron los lanzadores/controladores cuyas funciones pasaron al registro y
 - Pendiente: CI y compilación real en el equipo del usuario. El modo offline solo funciona cuando los plugins/dependencias ya están en caché.
 
 
+
+
+### 2026-12-04 — Transparencia del resultado de vídeo en Media
+
+- Se detectó que Media podía devolver HTTP 200 y mostrar un resultado como completado aunque Veo no estuviera configurado y el archivo fuera un vídeo procedural basado en una imagen fija.
+- `POST /generate-video` y `POST /edit-video` ahora devuelven `ai_generated=true/status=ok` únicamente cuando la operación de Google Veo se completa; el respaldo procedural informa `ai_generated=false/status=fallback`.
+- La interfaz Media identifica explícitamente el respaldo como «Vídeo procedural de respaldo (no IA)» y conserva la descripción de las operaciones realizadas.
+- Commits: `1fe1a9c7e0088b3499bad55c8f3dd7cb95fce262` y `0a876bd6fcf0710bc4f923c0c3f667d495f0438d`.
+- Pendiente: implementar/validar edición real de archivos de vídeo de entrada; el flujo actual de edición usa una imagen de referencia, no un vídeo cargado. También falta validar Veo con credenciales/proyecto/bucket reales y probar reproducción en Android y escritorio.
