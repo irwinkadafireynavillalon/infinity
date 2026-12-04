@@ -49,7 +49,11 @@ def modo():
 
 def salud(puerto):
     try:
-        urllib.request.urlopen(f"http://127.0.0.1:{puerto}/health", timeout=1)
+        route = next(
+            (spec.get("health", "/health") for spec in REGISTRY["services"].values() if int(spec["port"]) == int(puerto)),
+            "/health",
+        )
+        urllib.request.urlopen(f"http://127.0.0.1:{puerto}{route}", timeout=1)
         return True
     except Exception:
         return False
