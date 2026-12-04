@@ -1081,7 +1081,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!userText && attachedFiles.length === 0) return;
 
         const promptText     = userText || 'Procesar archivo adjunto';
-        const constructorVerbs = /\b(construye|construir|modifica|modificar|edita|editar|implementa|implementar|corrige|corregir|actualiza|actualizar|programa|programar)\b/i;
+        const constructorVerbs = /\b(construye|construir|modifica|modificar|edita|editar|implementa|implementar|corrige|corregir|actualiza|actualizar|programa|programar|agrega|agregar|añade|añadir|quita|quitar|cambia|cambiar|mejora|mejorar|optimiza|optimizar|conecta|conectar|diseña|diseñar|haz)\b/i;
         const constructorTargets = /\b(interfaz|interface|c[oó]digo|archivo|m[oó]dulo|bot[oó]n|botones|html|css|javascript|python|kotlin|servidor|puerto|repositorio|github|termux|script|funci[oó]n|api|aplicaci[oó]n)\b/i;
         const promptIsConstructor = constructorMode || /\b(modo constructor|constructor)\b/i.test(promptText) || (constructorVerbs.test(promptText) && constructorTargets.test(promptText));
         const selectedAttachments = attachedFiles.slice();
