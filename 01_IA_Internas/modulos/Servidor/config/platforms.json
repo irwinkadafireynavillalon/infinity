@@ -44,8 +44,8 @@
     "ios-ipados": {
       "label": "iPhone / iPad",
       "native_server": false,
-      "client": "web browser connecting to an Infinity host",
-      "note": "El servidor Python principal requiere un equipo anfitrión compatible; Safari puede usar una interfaz web remota."
+      "client": "not_available_yet",
+      "note": "El servidor local requiere Python y sockets de loopback; esta compilación no instala un host Python soportado en iOS/iPadOS. Un cliente remoto requerirá más adelante un gateway HTTPS seguro; los puertos actuales siguen restringidos a 127.0.0.1."
     }
   },
   "optional": {
