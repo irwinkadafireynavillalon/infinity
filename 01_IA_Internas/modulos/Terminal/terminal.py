@@ -144,7 +144,8 @@ def comando(linea):
             d = str(module_path(*sub.split("/")))
             print(f"{sub}: " + (", ".join(sorted(os.listdir(d))) if os.path.isdir(d) else "-"))
     elif c == "/mcp" and len(p) == 3 and p[1] in ("start", "stop") and p[2] in SERVICE_PORTS:
-        ejecutar([sys.executable, "-m", "modulos.Infinity.service_manager", p[1], p[2]])
+        target = {"server": "inference", "llama": "inference", "ui": "infinity"}.get(p[2], p[2])
+        ejecutar([sys.executable, "-m", "modulos.Infinity.service_manager", p[1], target])
     elif c == "/mcp" and len(p) == 3 and p[2] in ("8080", "termux-mcp"):
         print("termux-mcp 8080 es externo y no se inicia, detiene ni modifica desde Infinity.")
     elif c == "/recordar" and len(p) > 1:
@@ -191,6 +192,7 @@ def comando(linea):
         guardar()
     elif c == "/off":
         ejecutar([sys.executable, "-m", "modulos.Infinity.service_manager", "stop-managed"])
+        subprocess.run(["termux-wake-unlock"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return False
     elif c == "/salir":
         return False
