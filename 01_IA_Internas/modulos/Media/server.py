@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import hashlib
 import io
@@ -97,6 +98,28 @@ def _learn_result(filename: str, prompt: str, action: str, operations: list[str]
                 "INSERT INTO media_learning(filename,prompt,action,provider) VALUES(?,?,?,?)",
                 (Path(filename).name, str(prompt)[:4000], action, provider[:200]),
             )
+
+
+def _learning_context(prompt: str, action: str) -> str:
+    """Aplica preferencias aprendidas sin desplazar las instrucciones explícitas del usuario."""
+    profile = _learning_profile()
+    styles = [name for name, count in profile["preferred_styles"] if count > 0][:3]
+    corrections = profile["recent_corrections"][:3]
+    if not styles and not corrections:
+        return prompt
+    learned = []
+    if styles:
+        learned.append("Estilos preferidos aprendidos: " + ", ".join(styles))
+    if corrections:
+        learned.append("Correcciones recurrentes aprendidas: " + " | ".join(corrections))
+    return (
+        prompt.rstrip()
+        + "\n\nPreferencias aprendidas del usuario para "
+        + action
+        + ": "
+        + "; ".join(learned)
+        + ". Son preferencias secundarias: respeta primero la solicitud explícita actual y no inventes elementos."
+    )
 
 
 def _learning_profile(limit: int = 100):
@@ -636,37 +659,38 @@ def _save_png(img: Image.Image, action: str) -> str:
 @app.post("/generate-image")
 async def generate_image(req: MediaRequest):
     ops: list[str] = []
+    effective_prompt = _learning_context(req.prompt, "imagen")
     if req.image_base64:
         src = _decode_base64_image(req.image_base64)
-        img = await _gemini_edit(src, req.prompt)
+        img = await _gemini_edit(src, effective_prompt)
         if img is not None:
             ops.append("generación/transformación con IA Gemini")
         else:
-            img = await _openai_edit(src, req.prompt)
+            img = await _openai_edit(src, effective_prompt)
             if img is not None:
                 ops.append("generación/transformación con IA OpenAI")
             else:
-                img = await _stable_diffusion_edit(src, req.prompt)
+                img = await _stable_diffusion_edit(src, effective_prompt)
                 if img is not None:
                     ops.append("edición IA local Stable Diffusion (img2img)")
                 else:
-                    extra = await _plan_ops_with_llm(req.prompt)
+                    extra = await _plan_ops_with_llm(effective_prompt)
                     img, ops = _apply_prompt_edits(src, req.prompt, mode="create", width=req.width, height=req.height, extra_tags=extra)
                     ops.append("respaldo local por filtros; no se ejecutó generación IA")
     else:
-        img = await _gemini_generate(req.prompt)
+        img = await _gemini_generate(effective_prompt)
         if img is not None:
             ops.append("generación IA Gemini")
         else:
-            img = await _openai_generate(req.prompt)
+            img = await _openai_generate(effective_prompt)
             if img is not None:
                 ops.append("generación IA OpenAI")
             else:
-                img = await _stable_diffusion_generate(req.prompt, req.width, req.height)
+                img = await _stable_diffusion_generate(effective_prompt, req.width, req.height)
                 if img is not None:
                     ops.append("generación IA local Stable Diffusion (txt2img)")
                 else:
-                    img = _generate_from_scratch(req.prompt, req.width, height=req.height)
+                    img = _generate_from_scratch(effective_prompt, req.width, height=req.height)
                     ops.append("respaldo procedural local; configura Gemini, OpenAI o Stable Diffusion para generación IA")
 
     filename = _save_png(img, "gen_img")
@@ -685,6 +709,7 @@ async def generate_image(req: MediaRequest):
 
 @app.post("/edit-image")
 async def edit_image(req: MediaRequest):
+    effective_prompt = _learning_context(req.prompt, "edición de imagen")
     if not req.image_base64:
         raise HTTPException(status_code=400, detail="Falta image_base64: envía la imagen a editar")
     if req.image_base64:
@@ -874,8 +899,9 @@ async def _veo_generate(prompt: str, image: Image.Image | None = None):
 
 @app.post("/generate-video")
 async def generate_video(req: MediaRequest):
+    effective_prompt = _learning_context(req.prompt, "vídeo")
     source = _decode_base64_image(req.image_base64) if req.image_base64 else None
-    filename, veo_error = await _veo_generate(req.prompt, source)
+    filename, veo_error = await _veo_generate(effective_prompt, source)
     if filename:
         ops = ["generación de video IA con Google Veo (Vertex AI)"]
     else:
@@ -903,8 +929,9 @@ async def generate_video(req: MediaRequest):
 
 @app.post("/edit-video")
 async def edit_video(req: MediaRequest):
+    effective_prompt = _learning_context(req.prompt, "edición de vídeo")
     source = _decode_base64_image(req.image_base64) if req.image_base64 else None
-    filename, veo_error = await _veo_generate(req.prompt, source)
+    filename, veo_error = await _veo_generate(effective_prompt, source)
     if filename:
         ops = ["generación de video IA con imagen de referencia mediante Google Veo (Vertex AI)"]
     else:
