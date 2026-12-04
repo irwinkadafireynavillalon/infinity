@@ -54,7 +54,7 @@ def detect() -> dict:
         "python_executable": sys.executable,
         "python_supported": sys.version_info >= (3, 10),
         "pip": shutil.which("pip") or shutil.which("pip3"),
-        "ffmpeg": shutil.which("ffmpeg"),
+        "ffmpeg": shutil.which("ffmpeg"),\n        "node": shutil.which("node"),\n        "npm": shutil.which("npm"),\n        "termux_api_microphone": shutil.which("termux-microphone-record"),\n        "termux_api_tts": shutil.which("termux-tts-speak"),\n        "websockets": importlib.util.find_spec("websockets") is not None,
         "llama_server": shutil.which("llama-server") or shutil.which("llama.cpp"),
         "llama_cpp_python": importlib.util.find_spec("llama_cpp") is not None,
         "models_dir": str(module_path(*REGISTRY["runtime"]["model_dir"].split("/"))),
@@ -81,7 +81,7 @@ def install_termux_system() -> dict:
     steps.append({"command": "pkg update -y", "exit_code": code, "output": output[-2500:]})
     if code != 0:
         return {"ok": False, "state": "pkg-update-failed", "steps": steps}
-    code, output = run(["pkg", "install", "-y", *packages])
+    code, output = run(["pkg", "upgrade", "-y"])\n    steps.append({"command": "pkg upgrade -y", "exit_code": code, "output": output[-3000:]})\n    if code != 0:\n        return {"ok": False, "state": "pkg-upgrade-failed", "steps": steps}\n    code, output = run(["pkg", "install", "-y", *packages])
     steps.append({"command": "pkg install -y " + " ".join(packages),
                   "exit_code": code, "output": output[-5000:]})
     return {"ok": code == 0, "state": "installed" if code == 0 else "package-install-failed",
@@ -92,7 +92,7 @@ def install_termux_system() -> dict:
 def install_core() -> dict:
     # NumPy/Pillow se instalan como paquetes nativos en Termux para evitar
     # reemplazar sus wheels optimizadas por builds pip incompatibles.
-    packages = ["fastapi", "uvicorn", "httpx", "pydantic", "pypdf"]
+    packages = ["fastapi", "uvicorn", "httpx", "pydantic", "pypdf",\n                "websockets", "wsproto", "python-multipart"]
     code, output = run([sys.executable, "-m", "pip", "install", "--upgrade", *packages])
     return {"ok": code == 0, "packages": packages, "output": output[-5000:]}
 
