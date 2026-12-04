@@ -55,7 +55,6 @@ MCP_SERVICES = {
     "ui": {"port": 4445, "label": "Infinity / Cerebro"},
     "media": {"port": 4447, "label": "Media (Imagen/Vídeo)"},
     "mcp_catalog": {"port": 4451, "label": "Cliente y catálogo MCP"},
-    "mcp": {"port": 8080, "label": "termux-mcp (existente; no modificar)"},
 }
 
 
@@ -471,6 +470,13 @@ async def mcp_status():
                 results[name] = {**info, "status": "online" if r.status_code == 200 else f"http_{r.status_code}"}
             except Exception:
                 results[name] = {**info, "status": "offline"}
+    # 8080 se consulta solo como dependencia externa: nunca se controla desde Infinity.
+    try:
+        async with httpx.AsyncClient(timeout=1.5) as client:
+            r = await client.get("http://127.0.0.1:8080/health")
+        results["termux_mcp"] = {"port": 8080, "label": "termux-mcp (externo, solo lectura)", "status": "online" if r.status_code in (200, 401) else f"http_{r.status_code}"}
+    except Exception:
+        results["termux_mcp"] = {"port": 8080, "label": "termux-mcp (externo, solo lectura)", "status": "offline"}
     return {"services": results}
 
 
@@ -479,6 +485,8 @@ async def mcp_action(request: Request):
     body = await request.json()
     action = body.get("action")
     agent = body.get("agent")
+    if agent in ("mcp", "termux_mcp", "8080"):
+        raise HTTPException(status_code=403, detail="termux-mcp en 8080 es externo y no puede modificarse desde Infinity")
     if action not in ("start", "stop") or agent not in MCP_SERVICES:
         raise HTTPException(status_code=400, detail="Acción o agente MCP inválido")
     subprocess.run(["bash", str(MCP_SCRIPT), action, agent], check=False)
