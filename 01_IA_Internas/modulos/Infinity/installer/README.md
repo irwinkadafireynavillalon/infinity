@@ -2,18 +2,32 @@
 
 Instalador y reparador multiplataforma para Android/Termux, Linux, Windows y macOS.
 
+## Android / Termux (primer arranque recomendado)
+
+Desde la raíz del repositorio clonado:
+
+```bash
+bash install-termux.sh
+```
+
+El script:
+- actualiza los índices de paquetes de Termux;
+- instala Python, pip, NumPy, Pillow, FFmpeg, Git, OpenSSL y cURL mediante `pkg`;
+- instala el núcleo Python de Infinity sin forzar compilaciones nativas de NumPy/Pillow;
+- detecta arquitectura, Python, `llama-server`, FFmpeg y modelos GGUF;
+- conserva modelos existentes y solo descarga el modelo de chat predeterminado cuando falta y hay espacio suficiente;
+- inicia el MCP local en `127.0.0.1:8080` y los servicios principales registrados;
+- muestra el estado final y las rutas de registros.
+
+El chat queda en `http://127.0.0.1:4445/`. La inferencia local usa el motor compatible que esté instalado y disponible en el dispositivo.
+
+## Ejecución manual
+
 Desde `01_IA_Internas`:
 
 ```bash
 python -m modulos.Infinity.installer.bootstrap
 ```
-
-La primera ejecución:
-- detecta sistema, arquitectura y versión de Python;
-- instala/actualiza el núcleo Python (FastAPI, Uvicorn, HTTPX y Pydantic);
-- intenta instalar `llama-cpp-python` únicamente mediante wheel binaria compatible;
-- inventaría los modelos GGUF de la ruta registrada;\n- si falta un modelo de conversación compatible, descarga automáticamente Qwen2.5-1.5B-Instruct Q4_K_M desde Hugging Face, reanudando archivos parciales y validando el tamaño antes de publicarlo;
-- guarda el diagnóstico en `~/.config/infinity/installation.json`.
 
 Reparación del núcleo:
 
@@ -21,18 +35,27 @@ Reparación del núcleo:
 python -m modulos.Infinity.installer.bootstrap --repair
 ```
 
-Reintentar backend local:
+Reintentar backend Python `llama-cpp-python` únicamente con wheel binaria compatible:
 
 ```bash
 python -m modulos.Infinity.installer.bootstrap --install-backend
 ```
 
+Impedir descargas de modelos:
+
+```bash
+python -m modulos.Infinity.installer.bootstrap --no-model-download
+```
+
+## Herramientas MCP locales
+
+El MCP de Termux escucha solo en `127.0.0.1:8080`. Incluye herramientas de estado, listado y lectura acotada de archivos, búsqueda de texto, estado/historial Git y estado de servicios. No ofrece una consola shell arbitraria ni permite leer fuera del repositorio.
+
 ## Seguridad y límites
 
 - Nunca elimina modelos, archivos del usuario ni configuraciones existentes.
 - No compila llama.cpp automáticamente ni instala aceleradores sin validar soporte.
-- Si no existe wheel compatible, informa el motivo en vez de dejar una compilación nativa a medias.
-- Solo descarga automáticamente el modelo conversacional compacto predeterminado cuando no encuentra uno reconocido. Comprueba espacio libre, conserva/reanuda `.part`, valida tamaño y nunca sustituye un archivo GGUF existente.\n- No descarga automáticamente modelos de imagen, vídeo, visión o embeddings: cada familia necesita un manifiesto, backend y requisitos de hardware específicos.\n- Usa `--no-model-download` para impedir descargas durante una instalación o reparación.
-- La instalación de un backend no significa que el modelo esté cargado; la comprobación final debe pasar por `/health` y una generación real.
-
-La selección de un backend binario alternativo para Android y los instaladores nativos por plataforma quedan como siguientes etapas; no se anuncia soporte que todavía no se haya validado.
+- No guarda claves privadas, tokens de servicio ni contraseñas dentro del repositorio.
+- No expone el puerto MCP a Internet; el acceso remoto requiere el emparejamiento seguro del puente.
+- La instalación de dependencias no significa que cada módulo o motor opcional esté disponible; el diagnóstico informa lo detectado.
+- No descarga automáticamente modelos de imagen, vídeo, visión o embeddings: cada familia requiere un backend y requisitos de hardware específicos.
