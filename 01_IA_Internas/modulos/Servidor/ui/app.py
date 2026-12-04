@@ -262,7 +262,7 @@ async def chat(request: Request):
                 "[ARCHIVO DESCARGADO] " + item["filename"]
                 + "\nEnlace local para descargarlo: " + download_info["url"]
             )
-            record_event("web_download", item["filename"], source=source_url, bytes=len(item["data"]))
+            record_event("web_download", item["filename"] + " | " + source_url + " | " + str(len(item["data"])) + " bytes")
         except Exception as exc:
             rag_warning = (rag_warning + "; " if rag_warning else "") + "Descarga no completada: " + str(exc)
             rag_snippets.append("[Aviso de descarga] " + rag_warning)
@@ -1353,7 +1353,7 @@ async def web_download_endpoint(request: Request):
         download_dir.mkdir(parents=True, exist_ok=True)
         stored_path = download_dir / (str(time.time_ns()) + "_" + item["filename"])
         stored_path.write_bytes(item["data"])
-        record_event("web_download", item["filename"], source=item["source_url"], bytes=len(item["data"]))
+        record_event("web_download", item["filename"] + " | " + item["source_url"] + " | " + str(len(item["data"])) + " bytes")
         return FileResponse(
             stored_path,
             media_type=item["content_type"],
