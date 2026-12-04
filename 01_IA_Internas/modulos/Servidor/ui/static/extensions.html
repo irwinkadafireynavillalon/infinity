@@ -22,7 +22,7 @@ input[type=password]{min-width:190px;flex:1}
 </style>
 </head>
 <body>
-<header><div><h1>✦ Infinity · Módulos y conexiones</h1><div class="muted">El cerebro principal permanece en 4445. Las extensiones se incorporan bajo demanda.</div></div><div class="nav"><a href="/">← Chat Infinity</a><a href="http://127.0.0.1:3333/">Catálogo del servidor</a></div></header>
+<header><div><h1>✦ Infinity · Módulos y conexiones</h1><div class="muted">El cerebro principal permanece en 4445. Las extensiones se incorporan bajo demanda.</div><div id="device" class="muted">Detectando dispositivo…</div></div><div class="nav"><a href="/">← Chat Infinity</a><a href="http://127.0.0.1:3333/">Catálogo del servidor</a></div></header>
 <section class="panel">
 <h2>Módulos de Infinity</h2>
 <p class="muted">Sincronizar solo lee manifiestos. Asignar un puerto, activar e iniciar son pasos separados. Puertos nuevos reservados: 4460–4499, enlazados únicamente cuando se inicia un servicio.</p>
@@ -48,8 +48,9 @@ const post=async(url,data)=>fetch(url,{method:"POST",headers:{"Content-Type":"ap
 const say=value=>$("status").textContent=typeof value==="string"?value:JSON.stringify(value,null,2);
 let catalog={};
 async function load(){
- const response=await Promise.all([fetch("/extensions/catalog"),fetch("/integrations/catalog"),fetch("/extensions/ports")]);
- const ext=await response[0].json(),accounts=await response[1].json(),ports=await response[2].json();
+ const response=await Promise.all([fetch("/extensions/catalog"),fetch("/integrations/catalog"),fetch("/extensions/ports"),fetch("/platform")]);
+ const ext=await response[0].json(),accounts=await response[1].json(),ports=await response[2].json(),device=await response[3].json();
+ $("device").textContent=device.platform_label+" · Python "+device.python+" · "+device.machine+" · FFmpeg "+(device.tools.ffmpeg?"sí":"no")+" · Llama backend "+(device.libraries.llama_cpp_python?"sí":"no");
  catalog=ext;$("revision").textContent="Catálogo rev. "+ext.revision+" · "+ports.available.length+" puertos libres";
  $("modules").innerHTML=(ext.modules||[]).map(m=>{
   let controls="";
