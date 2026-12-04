@@ -216,7 +216,7 @@ async def chat(request: Request):
             web_results = await search_web(last_user_text, limit=6)
             for item in web_results:
                 rag_snippets.append(
-                    "[WEB] " + item.get("title", "") + "\\n"
+                    "[WEB] " + item.get("title", "") + "\n"
                     + item.get("snippet", "") + "\\nURL: " + item.get("url", "")
                 )
         except Exception as exc:
