@@ -149,13 +149,14 @@ async def chat_completions(request: Request):
                 )
             def events() -> Iterator[str]:
                 try:
-                    for item in iterator:
-                        item.setdefault("id", "chatcmpl-" + uuid.uuid4().hex)
-                        item.setdefault("object", "chat.completion.chunk")
-                        yield "data: " + __import__("json").dumps(item, ensure_ascii=False) + "\n\n"
+                    with _MODEL_LOCK:
+                        for item in iterator:
+                            item.setdefault("id", "chatcmpl-" + uuid.uuid4().hex)
+                            item.setdefault("object", "chat.completion.chunk")
+                            yield "data: " + json.dumps(item, ensure_ascii=False) + "\n\n"
                     yield "data: [DONE]\n\n"
                 except Exception as exc:
-                    yield "data: " + __import__("json").dumps({"error": str(exc)}) + "\n\n"
+                    yield "data: " + json.dumps({"error": str(exc)}, ensure_ascii=False) + "\n\n"
             return StreamingResponse(events(), media_type="text/event-stream")
         import asyncio
         result = await asyncio.to_thread(_completion, messages, body)
