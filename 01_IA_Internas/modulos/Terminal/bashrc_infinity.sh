@@ -32,7 +32,7 @@ Infinity() {
   local CTRL="$MOD/Servidor/mcp/mcp_controller.sh"
   local STATE_FILE="$HOME/.kdf/infinity_started_services"
   mkdir -p "$HOME/.kdf"
-  : > "$STATE_FILE"
+  touch "$STATE_FILE"
 
   termux-wake-lock 2>/dev/null
 
@@ -49,9 +49,9 @@ Infinity() {
         bash "$CTRL" start "$svc" >/dev/null 2>&1
       fi
       ok=0
-      max_wait=10
+      max_wait="${INFINITY_WAIT_DEFAULT:-45}"
       if [[ "$svc" == "server" ]]; then
-        max_wait=20
+        max_wait="${INFINITY_WAIT_LLM:-90}"
       fi
       for ((i=1; i<=max_wait; i++)); do
         sleep 1
@@ -62,9 +62,9 @@ Infinity() {
       done
       if [[ "$ok" -eq 1 ]]; then
         echo "✅ $svc ($port)"
-        echo "$svc" >> "$STATE_FILE"
+        grep -qxF "$svc" "$STATE_FILE" 2>/dev/null || echo "$svc" >> "$STATE_FILE"
       else
-        echo "❌ $svc ($port)"
+        echo "❌ $svc ($port) — revisa $MOD/Servidor/logs/${svc}.log"
       fi
     fi
   done
