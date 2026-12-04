@@ -891,14 +891,32 @@ async def integrations_disconnect_endpoint(provider_id: str, request: Request):
     if data.get("confirm") is not True:
         raise HTTPException(status_code=400, detail="Desvincular cuenta requiere confirmación explícita.")
     try:
+        if provider_id == "chatgpt_account":
+            profile = load_chatgpt_profile()
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                discovery = await client.get("https://auth.openai.com/.well-known/openid-configuration")
+                discovery.raise_for_status()
+                revocation_endpoint = discovery.json().get("revocation_endpoint")
+                if not revocation_endpoint:
+                    raise HTTPException(status_code=502, detail="OpenAI no publicó un endpoint de revocación.")
+                revoked = await client.post(
+                    revocation_endpoint,
+                    data={
+                        "token": profile.get("refresh_token", ""),
+                        "token_type_hint": "refresh_token",
+                        "client_id": profile.get("client_id", ""),
+                    },
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                )
+                if revoked.status_code != 200:
+                    raise HTTPException(status_code=502, detail="OpenAI no confirmó la revocación. La credencial local se conservó; inténtalo de nuevo o desconecta Infinity en los ajustes de ChatGPT.")
+            result = remove_credential(provider_id)
+            return {"status": "disconnected", **result, "remote_revocation": "confirmed"}
         return remove_credential(provider_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except VaultUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-
-
-
 
 @app.post("/integrations/chatgpt/signin")
 async def integrations_chatgpt_signin():
