@@ -1053,13 +1053,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     const sendMessage = async () => {
         if (isRecording && recognition) recognition.stop();
         const userText = userInput.value.trim();
-        if (!userText && !attachedFile) return;
+        if (!userText && attachedFiles.length === 0) return;
 
         const promptText     = userText || 'Procesar archivo adjunto';
-        const hasFile        = attachedFiles.length > 0;
-        const fileType       = attachedFile?.type || '';
-        const fileName       = attachedFile?.name || '';
-        const currentB64     = attachedBase64;
+        const selectedAttachments = attachedFiles.slice();
+        const hasFile        = selectedAttachments.length > 0;
+        const fileType       = selectedAttachments[0]?.file.type || '';
+        const fileName       = selectedAttachments[0]?.file.name || '';
+        const currentB64     = selectedAttachments[0]?.base64 || null;
         if (hasFile && fileType.startsWith('image/') && currentB64) {
             threadImageB64 = currentB64;
         }
@@ -1072,14 +1073,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         // User bubble
         const userMedia = hasFile ? { preview: currentB64, type: filePreviewType, name: attachedFiles.map(item => item.file.name).join(', '), attachments: attachedFiles.map(item => ({name:item.file.name,type:item.file.type,preview:item.file.type.startsWith('image/')?item.base64:null})) } : null;
         addMessage(promptText, 'user', userMedia);
-        const modelPromptText = attachedExtractedText
-            ? promptText + '\n\n[Contenido extraído del documento ' + fileName + ']\n' + attachedExtractedText
-            : promptText;
+        const extractedAttachments = selectedAttachments.filter(item => item.extractedText).map(item => '[Archivo: ' + item.file.name + ']\\n' + item.extractedText).join('\\n\\n');
+        const modelPromptText = extractedAttachments
+            ? promptText + '\\n\\n[CONTENIDO DE LOS DOCUMENTOS ADJUNTOS]\\n' + extractedAttachments
+            : promptText + (hasFile ? '\\n\\n[Archivos adjuntos: ' + selectedAttachments.map(item => item.file.name).join(', ') + ']' : '');
         chatHistory.push({ role: 'user', content: modelPromptText, ts: now() });
         userInput.value = ''; autoResize(); clearAttachment();
         sendBtn.disabled = true;
 
-        const firstMediaFile = attachedFiles.find(item => item.file.type.startsWith('image/') || item.file.type.startsWith('video/'));
+        const firstMediaFile = selectedAttachments.find(item => item.file.type.startsWith('image/') || item.file.type.startsWith('video/'));
         const hasMediaFile = Boolean(firstMediaFile);
         const mediaIntent = detectMedia(promptText, hasMediaFile, Boolean(threadImageB64));
         const activeImageB64 = firstMediaFile?.base64 || (mediaIntent?.useThreadImage ? threadImageB64 : null);
@@ -1105,7 +1107,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     addMessage(botText, 'bot', null, { selected_model: data.model || 'SmolVLM-256M' }, ts);
                     chatHistory.push({ role: 'assistant', content: botText, meta: { selected_model: data.model || 'SmolVLM-256M' }, ts });
                 } else if (data.url) {
-                    const resultUrl = data.url;
+                    const resultUrl = /^https?:\\/\\//i.test(data.url) ? data.url : mediaBase + (String(data.url).startsWith('/') ? data.url : '/' + data.url);
                     const opsText = Array.isArray(data.operations) && data.operations.length
                         ? `\n- **Cambios aplicados:** ${data.operations.join(', ')}`
                         : '';
