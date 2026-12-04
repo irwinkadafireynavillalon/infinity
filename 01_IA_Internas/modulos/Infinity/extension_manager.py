@@ -131,9 +131,24 @@ def capability_definitions()->dict[str,dict[str,Any]]:
     modules,_=_modules()
     for module in modules.values():
         for item in module.get("capabilities",[]):
-            if item["id"] not in out:
-                out[item["id"]]=dict(item)
-                out[item["id"]].setdefault("owner", module["id"])
+            # Los módulos integrados declaran capacidades por ID (strings);
+            # las extensiones pueden declarar objetos completos en sus manifiestos.
+            if isinstance(item, str):
+                capability_id = item
+                definition = REGISTRY.get("capabilities", {}).get(capability_id)
+                if not isinstance(definition, dict):
+                    continue
+                spec = dict(definition)
+            elif isinstance(item, dict):
+                capability_id = str(item.get("id", ""))
+                spec = dict(item)
+            else:
+                continue
+            if not capability_id:
+                continue
+            if capability_id not in out:
+                out[capability_id] = spec
+                out[capability_id].setdefault("owner", module["id"])
     return out
 
 
@@ -160,7 +175,11 @@ def module_supports_capability(module_id:str,capability_id:str)->bool:
     spec=capability_definitions().get(capability_id,{})
     if module_id==_default_owner(spec):
         return True
-    return any(str(item.get("id",""))==capability_id for item in module.get("capabilities",[]))
+    return any(
+        (item == capability_id if isinstance(item, str)
+         else isinstance(item, dict) and str(item.get("id", "")) == capability_id)
+        for item in module.get("capabilities", [])
+    )
 
 
 def all_routes()->list[dict[str,Any]]:
