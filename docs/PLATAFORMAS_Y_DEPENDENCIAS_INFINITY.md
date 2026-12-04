@@ -6,7 +6,7 @@ Infinity separa el cerebro, los módulos y la interfaz web. Las interfaces se di
 
 - Android: Termux, usando el gestor pkg para paquetes nativos como NumPy, Pillow y FFmpeg; después se instala el perfil Python de Android.
 - Linux, Windows y macOS: Python + Uvicorn con el perfil correspondiente.
-- iPhone/iPad: interfaz web desde Safari conectada a un equipo compatible que aloje Infinity. El servidor Python local completo no se declara soportado en iOS/iPadOS.
+- iPhone/iPad: el servidor local completo todavía no está soportado en esta versión. Tampoco está disponible aún un cliente remoto; requerirá una pasarela HTTPS segura futura, ya que todos los servicios actuales permanecen enlazados a 127.0.0.1.
 - En una computadora se podrán activar modelos y aceleradores compatibles con su hardware sin cambiar los identificadores de módulos o capacidades.
 
 ## Instalación
