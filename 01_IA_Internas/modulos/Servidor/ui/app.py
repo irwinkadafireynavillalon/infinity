@@ -999,12 +999,7 @@ async def constructor_apply(request: Request):
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"El Constructor no pudo guardar los cambios: {exc}") from exc
-    record_event(
-        "constructor",
-        summary[:160],
-        status=result.get("status", "unknown"),
-        detail=", ".join(result.get("files", [])),
-    )
+    record_event("constructor", summary[:160] + " | " + ", ".join(result.get("files", [])))
     return result
 
 
