@@ -17,17 +17,53 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Validate JSON configuration
+        run: |
+          python -m json.tool 01_IA_Internas/modulos/Infinity/registry.json >/dev/null
       - name: Validate Python syntax
         run: |
           python -m py_compile \
+            01_IA_Internas/modulos/Infinity/registry.py \
+            01_IA_Internas/modulos/Infinity/orchestrator.py \
+            01_IA_Internas/modulos/Infinity/service_manager.py \
+            01_IA_Internas/modulos/Infinity/inference/server.py \
+            01_IA_Internas/modulos/Infinity/libs/orchestrator_router.py \
+            01_IA_Internas/modulos/Infinity/libs/nube.py \
             01_IA_Internas/modulos/Servidor/ui/app.py \
             01_IA_Internas/modulos/Media/server.py \
             01_IA_Internas/modulos/Infinity/audio_voz/grabar_voz.py \
             01_IA_Internas/modulos/Infinity/audio_voz/transcribir_a_texto.py \
-            01_IA_Internas/modulos/Infinity/audio_voz/texto_a_voz.py
+            01_IA_Internas/modulos/Infinity/audio_voz/texto_a_voz.py \
+            01_IA_Internas/modulos/Terminal/terminal.py
+      - name: Validate registry integration
+        env:
+          PYTHONPATH: ${{ github.workspace }}/01_IA_Internas
+          INFINITY_MODULES_ROOT: ${{ github.workspace }}/01_IA_Internas/modulos
+        run: |
+          python - <<'PY'
+          from modulos.Infinity.registry import REGISTRY, SERVICES
+          from modulos.Infinity.orchestrator import CAPABILITIES, plan_request
+          assert REGISTRY["product"] == "Infinity"
+          assert len(CAPABILITIES) == 14
+          assert SERVICES["inference"]["port"] == 4444
+          assert SERVICES["infinity"]["port"] == 4445
+          assert SERVICES["mcp_catalog"]["external_dependency"]["port"] == 8080
+          assert all(item.get("port") != 8080 for item in SERVICES.values())
+          assert plan_request("crea una imagen")["capability"] == "media"
+          assert plan_request("escribe código Python")["capability"] == "programming"
+          print("Infinity registry and capability routing: OK")
+          PY
       - name: Validate JavaScript syntax
         run: node --check 01_IA_Internas/modulos/Servidor/ui/static/script.js
       - name: Validate shell syntax
         run: |
           bash -n 01_IA_Internas/modulos/Terminal/bashrc_infinity.sh
           bash -n 01_IA_Internas/modulos/Servidor/mcp/mcp_controller.sh
+          bash -n 01_IA_Internas/modulos/Servidor/mcp/auto_controller.sh
+          bash -n 01_IA_Internas/modulos/Servidor/mcp/encender.sh
+          bash -n 01_IA_Internas/modulos/Servidor/lanzadores/start_all.sh
+          bash -n 01_IA_Internas/modulos/Servidor/llama/run_server.sh
+          bash -n 01_IA_Internas/modulos/Servidor/ui/run_ui.sh
+          bash -n 01_IA_Internas/modulos/Servidor/lanzadores/run_media.sh
+          bash -n 01_IA_Internas/modulos/Servidor/lanzadores/run_studio.sh
+          bash -n 01_IA_Internas/modulos/Servidor/lanzadores/run_taller.sh
