@@ -19,7 +19,7 @@ else:
 if _modules_hint is None:
     raise RuntimeError("No se encontró Infinity/registry.json; ejecuta el comando Infinity o define INFINITY_MODULES_ROOT")
 sys.path.insert(0, str(_modules_hint.parent))
-from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, service_url
+from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, module_path, service_url
 from modulos.Infinity.libs import nube
 
 MODULOS_DIR = str(MODULES_ROOT)
@@ -42,7 +42,7 @@ LOGO = r"""   .-~~~-.   .-~~~-.
 
 def modo():
     try:
-        m = re.search(r"^mode:\s*(\w+)", open(os.path.join(MODULOS_DIR, "Servidor", "config", "config.yaml")).read(), re.M)
+        m = re.search(r"^mode:\s*(\w+)", open(str(module_path(*REGISTRY["entrypoints"]["config"].split("/")))).read(), re.M)
         return m.group(1) if m else "offline"
     except OSError:
         return "offline"
