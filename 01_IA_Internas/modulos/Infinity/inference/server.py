@@ -56,12 +56,23 @@ def _select_model(requested: str | None = None) -> Path:
         if candidate.parent != _models_dir().resolve() or not candidate.is_file():
             raise HTTPException(status_code=404, detail="Modelo no encontrado dentro del directorio permitido")
         return candidate
-    preferred = os.getenv("INFINITY_MODEL")
+    preferred = os.getenv('INFINITY_MODEL')
     if preferred:
         for item in candidates:
             if item.name == preferred:
                 return item
-    return candidates[0]
+    # No seleccionar por orden alfabético: eso podía elegir Flux, embeddings o vision.
+    chat_priority = (
+        'Llama-3.2-1B-Instruct-Q4_K_M.gguf',
+        'qwen2.5-1.5b-instruct-q4_k_m.gguf',
+        'qwen2.5-coder-1.5b-instruct-q4_k_m.gguf',
+        'gemma-2-2b-it-Q4_K_M.gguf',
+    )
+    by_name = {item.name: item for item in candidates}
+    for name in chat_priority:
+        if name in by_name:
+            return by_name[name]
+    raise HTTPException(status_code=503, detail='Hay GGUF instalados, pero ninguno está reconocido como modelo de conversación compatible.')
 
 
 def _external_executable():
