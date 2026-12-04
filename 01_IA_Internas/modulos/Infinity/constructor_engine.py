@@ -349,9 +349,11 @@ def apply_constructor_changes(changes: list[dict], summary: str = "Cambios del m
         for path, _ in prepared:
             rel = str(path.relative_to(REPO_ROOT))
             _run_git("add", "--", rel)
-        message = re.sub(r"[\r\n]+", " ", str(summary)).strip()[:100]
+        message = re.sub(r"[\r\n]+", " ", str(summary)).strip()[:80]
         if not message:
-            message = "Infinity Constructor: actualización"
+            message = "actualización"
+        if not message.casefold().startswith("infinity constructor:"):
+            message = "Infinity Constructor: " + message
         _run_git("commit", "-m", message, timeout=45)
     except Exception:
         try:
@@ -380,4 +382,36 @@ def apply_constructor_changes(changes: list[dict], summary: str = "Cambios del m
         "termux_saved": True,
         "github_pushed": pushed,
         "detail": push_detail,
+    }
+
+
+
+def rollback_last_constructor_commit() -> dict[str, Any]:
+    """Revierte únicamente el último commit etiquetado por Infinity Constructor."""
+    if _run_git("branch", "--show-current") != "main":
+        raise RuntimeError("El repositorio Termux no está en main.")
+    remote = _run_git("remote", "get-url", "origin")
+    if "github.com/irwinkadafireynavillalon/infinity" not in remote.casefold():
+        raise RuntimeError("El remoto origin no corresponde al repositorio Infinity esperado.")
+    if _run_git("status", "--porcelain"):
+        raise RuntimeError("Hay cambios locales sin guardar; no se realizará el rollback.")
+    subject = _run_git("show", "-s", "--format=%s", "HEAD")
+    if not subject.startswith("Infinity Constructor:"):
+        raise RuntimeError("El último commit no fue creado por Infinity Constructor; no se revertirá.")
+    _run_git("revert", "--no-edit", "HEAD", timeout=45)
+    commit = _run_git("rev-parse", "HEAD")
+    try:
+        _run_git("push", "origin", "main", timeout=90)
+        pushed = True
+        detail = "Rollback publicado en GitHub/main."
+    except Exception as exc:
+        pushed = False
+        detail = str(exc)[:2500]
+    return {
+        "status": "rollback_pushed" if pushed else "rollback_local_push_pending",
+        "commit": commit,
+        "reverted_commit": subject,
+        "termux_saved": True,
+        "github_pushed": pushed,
+        "detail": detail,
     }
