@@ -15,6 +15,7 @@ from modulos.Infinity.registry import MODULES_ROOT, INFINITY_DIR
 
 REPO_ROOT = MODULES_ROOT.parent.parent.resolve()
 MCP_URL = "http://127.0.0.1:8080/mcp"
+MCP_CATALOG_URL = "http://127.0.0.1:4451/api/catalog"
 MAX_FILES = 12
 MAX_FILE_BYTES = 500_000
 MAX_TOTAL_BYTES = 2_000_000
@@ -48,23 +49,59 @@ def _run_git(*args: str, timeout: int = 30) -> str:
     return result.stdout.strip()
 
 
+def _local_mcp_token() -> str:
+    token = os.getenv("TERMUX_MCP_TOKEN", "").strip()
+    if token:
+        return token
+    env_file = Path.home() / ".env"
+    if env_file.is_file():
+        try:
+            for line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if line.startswith("TERMUX_MCP_TOKEN="):
+                    return line.split("=", 1)[1].strip().strip('"').strip("'")
+        except OSError:
+            pass
+    return ""
+
+
 def _mcp_request(method: str, params: dict | None = None, timeout: float = 2.0) -> dict:
     payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}).encode()
-    request = urllib.request.Request(MCP_URL, data=payload, headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+    token = _local_mcp_token()
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    request = urllib.request.Request(MCP_URL, data=payload, headers=headers)
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.loads(response.read(1024 * 1024).decode("utf-8"))
 
 
 def discover_mcp_tools() -> list[dict]:
     try:
-        response = _mcp_request("tools/list")
-        tools = response.get("result", {}).get("tools", [])
+        request = urllib.request.Request(MCP_CATALOG_URL, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=3.0) as response:
+            catalog = json.loads(response.read(1024 * 1024).decode("utf-8"))
+        items = catalog.get("tools", [])
         return [
-            {"name": item.get("name", ""), "description": str(item.get("description", ""))[:240]}
-            for item in tools if item.get("name") in MCP_READ_TOOLS
+            {
+                "name": item.get("name", ""),
+                "origin": item.get("origin", "MCP"),
+                "description": str(item.get("description", ""))[:240],
+                "requires_confirmation": bool(item.get("requires_confirmation", True)),
+                "active": bool(item.get("active", False)),
+            }
+            for item in items if item.get("name")
         ]
-    except Exception as exc:
-        return [{"status": "offline_or_protected", "detail": str(exc)[:240]}]
+    except Exception:
+        try:
+            response = _mcp_request("tools/list")
+            tools = response.get("result", {}).get("tools", [])
+            return [
+                {"name": item.get("name", ""), "origin": "termux", "description": str(item.get("description", ""))[:240],
+                 "requires_confirmation": item.get("name") not in MCP_READ_TOOLS}
+                for item in tools if item.get("name")
+            ]
+        except Exception as exc:
+            return [{"status": "offline_or_protected", "detail": str(exc)[:240]}]
 
 
 def call_mcp_read_tool(name: str, arguments: dict) -> str:
@@ -109,7 +146,14 @@ def discover_skills(prompt: str, limit: int = 4) -> list[dict]:
 
 def build_constructor_context(prompt: str) -> dict[str, Any]:
     skills = discover_skills(prompt)
-    mcp_tools = discover_mcp_tools()
+    all_tools = discover_mcp_tools()
+    prompt_terms = {w for w in re.findall(r"[a-zA-ZáéíóúñÁÉÍÓÚÑ0-9_-]{4,}", prompt.casefold())}
+    relevant_tools = [
+        item for item in all_tools
+        if item.get("status") or item.get("name") in MCP_READ_TOOLS
+        or any(term in (item.get("name", "") + " " + item.get("description", "")).casefold() for term in prompt_terms)
+    ]
+    mcp_tools = relevant_tools[:24]
     mcp_results: list[dict] = []
     lower = prompt.casefold()
     try:
@@ -124,6 +168,13 @@ def build_constructor_context(prompt: str) -> dict[str, Any]:
             mcp_results.append({"tool": "git_status", "result": result[:3000]})
     except Exception as exc:
         mcp_results.append({"tool": "MCP", "status": "no_disponible", "detail": str(exc)[:300]})
+    antigravity_hub: dict[str, Any] = {"status": "not_detected", "url": "http://127.0.0.1:8090/status"}
+    try:
+        request = urllib.request.Request("http://127.0.0.1:8090/status", headers={"Accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=1.5) as response:
+            antigravity_hub = json.loads(response.read(256 * 1024).decode("utf-8"))
+    except Exception as exc:
+        antigravity_hub = {"status": "not_detected", "detail": str(exc)[:180]}
     return {
         "workspace": str(REPO_ROOT),
         "branch_policy": "main",
@@ -132,6 +183,7 @@ def build_constructor_context(prompt: str) -> dict[str, Any]:
         "skills": skills,
         "mcp_tools": mcp_tools,
         "mcp_results": mcp_results,
+        "antigravity_hub": antigravity_hub,
         "antigravity": {
             "adapter": "KDF AntigravityCLI",
             "source_reference": "01_IA_Internas/modulos/Studio/apk/studio-lux/.../AntigravityCLI.kt",
