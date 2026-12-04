@@ -5,7 +5,9 @@ La ejecución de acciones externas/destructivas siempre queda sujeta a permisos.
 """
 from __future__ import annotations
 
+import json
 import socket
+import urllib.request
 from typing import Any
 
 from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, module_path
@@ -62,8 +64,16 @@ def capability_status() -> dict[str, Any]:
         if kind == "service":
             online = _tcp_open(int(spec["port"]))
             if key == "mcp":
-                bridge_online = _tcp_open(8080)
+                bridge_online = _tcp_open(int(REGISTRY["services"]["mcp_catalog"]["external_dependency"]["port"]))
                 status = "available" if online and bridge_online else ("degraded" if online else "offline")
+            elif key == "inference" and online:
+                try:
+                    url = f"http://127.0.0.1:{int(spec['port'])}/health"
+                    with urllib.request.urlopen(url, timeout=1.0) as response:
+                        health = json.load(response)
+                    status = "available" if health.get("backend_available") else "degraded"
+                except Exception:
+                    status = "degraded"
             else:
                 status = "available" if online else "offline"
         elif kind == "models":
