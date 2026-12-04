@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mcp_controller.sh - controla servicios Infinity (4442-4451, 3333 y MCP 8080)
+# mcp_controller.sh - controla servicios locales Infinity; 8080 termux-mcp es externo y no se modifica
 # Uso: ./mcp_controller.sh start|stop <agente|all>
 set -euo pipefail
 
@@ -22,10 +22,6 @@ case "$ACTION" in
         echo "Starting UI (orquestador web) on port 4445..."
         nohup "$SRV_DIR/ui/run_ui.sh" > "$LOG_DIR/ui.log" 2>&1 &
         ;;
-      api)
-        echo "Starting API FastAPI on port 4446..."
-        nohup "$SRV_DIR/api/run_api.sh" > "$LOG_DIR/api.log" 2>&1 &
-        ;;
       studio)
         echo "Starting Studio on port 4443..."
         nohup "$SRV_DIR/lanzadores/run_studio.sh" > "$LOG_DIR/studio.log" 2>&1 &
@@ -37,10 +33,6 @@ case "$ACTION" in
       media)
         echo "Starting Media server on port 4447..."
         nohup "$SRV_DIR/lanzadores/run_media.sh" > "$LOG_DIR/media.log" 2>&1 &
-        ;;
-      memory)
-        echo "Starting Memory service on port 4448..."
-        nohup "$SRV_DIR/lanzadores/run_memory.sh" > "$LOG_DIR/memory.log" 2>&1 &
         ;;
       portal)
         echo "Starting Server Portal on port 3333..."
@@ -56,8 +48,8 @@ case "$ACTION" in
         ) > "$LOG_DIR/mcp_catalog.log" 2>&1 &
         ;;
       mcp)
-        echo "Starting MCP server on port 8080..."
-        nohup "$SRV_DIR/mcp/run_mcp.sh" > "$LOG_DIR/mcp.log" 2>&1 &
+        echo "termux-mcp (8080) es un servicio externo existente: Infinity no lo inicia ni modifica."
+        exit 2
         ;;
       *)
         echo "Unknown agent: $AGENT"
@@ -96,7 +88,7 @@ case "$ACTION" in
     esac
     ;;
   *)
-    echo "Usage: $0 start|stop <server|ui|api|studio|taller|media|memory|portal|mcp_catalog|mcp|all>"
+    echo "Usage: $0 start|stop <server|ui|studio|taller|media|portal|mcp_catalog|mcp|all>"
     exit 1
     ;;
 esac
