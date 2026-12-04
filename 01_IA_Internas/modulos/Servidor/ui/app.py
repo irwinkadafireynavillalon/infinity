@@ -186,6 +186,8 @@ async def chat(request: Request):
             last_user_text = m.get("content", "")
             break
 
+    routing_plan = plan_request(str(last_user_text))
+
     requested_model = body.get("model") or "auto"
     if requested_model in ("auto", "default"):
         selected_model, reason = select_model_for_prompt(last_user_text)
@@ -250,6 +252,11 @@ async def chat(request: Request):
         selected_model = await _current_loaded_model() or selected_model
 
     sys_prompt = body.get("system_prompt") or _SETTINGS["system_prompt"]
+    sys_prompt += (
+        "\\n\\nPlan de Infinity: capacidad=" + routing_plan["capability"]
+        + "; destino=" + routing_plan["label"]
+        + ". Usa solo capacidades realmente disponibles y no afirmes que una herramienta se ejecutó si no fue invocada."
+    )
     if rag_snippets:
         sys_prompt += "\n\nContexto local recuperado (RAG/Memoria):\n" + "\n".join(rag_snippets[:5])
 
@@ -284,7 +291,14 @@ async def chat(request: Request):
                                 yield f"{line}\n\n"
             except httpx.RequestError as e:
                 yield f"data: {json.dumps({'error': str(e)})}\n\n"
-        return StreamingResponse(_stream_gen(), media_type="text/event-stream")
+        return StreamingResponse(
+            _stream_gen(),
+            media_type="text/event-stream",
+            headers={
+                "X-Infinity-Capability": routing_plan["capability"],
+                "X-Infinity-Model": str(selected_model),
+            },
+        )
     try:
         async with httpx.AsyncClient(timeout=120.0) as client:
             resp = await client.post(url, json=payload)
@@ -295,6 +309,9 @@ async def chat(request: Request):
         result["orchestrator"] = {
             "selected_model": selected_model,
             "reason": reason,
+            "capability": routing_plan["capability"],
+            "capability_label": routing_plan["label"],
+            "routing_reason": routing_plan["reason"],
             "rag_hits": len(rag_snippets),
             "rag_warning": rag_warning,
         }
