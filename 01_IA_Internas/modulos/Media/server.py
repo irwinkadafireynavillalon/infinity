@@ -382,6 +382,66 @@ def _openai_key() -> str:
     return ""
 
 
+async def _stable_diffusion_generate(prompt: str, width: int = 512, height: int = 512):
+    """Local Stable Diffusion WebUI API adapter, based on KDF-Tools media integration."""
+    base = os.getenv("STABLE_DIFFUSION_URL", "http://127.0.0.1:7860").rstrip("/")
+    payload = {
+        "prompt": prompt,
+        "steps": max(1, min(int(os.getenv("SD_STEPS", "20")), 40)),
+        "cfg_scale": float(os.getenv("SD_CFG_SCALE", "7")),
+        "width": max(256, min(int(width), 1024)) // 8 * 8,
+        "height": max(256, min(int(height), 1024)) // 8 * 8,
+        "sampler_name": os.getenv("SD_SAMPLER", "Euler a"),
+    }
+    try:
+        async with httpx.AsyncClient(timeout=float(os.getenv("SD_TIMEOUT", "180"))) as client:
+            response = await client.post(base + "/sdapi/v1/txt2img", json=payload)
+        if response.status_code != 200:
+            print(f"[stable-diffusion] txt2img HTTP {response.status_code}: {response.text[:240]}", flush=True)
+            return None
+        images = response.json().get("images") or []
+        if not images:
+            return None
+        raw = images[0].split(",", 1)[-1]
+        return Image.open(io.BytesIO(base64.b64decode(raw))).convert("RGB")
+    except Exception as exc:
+        print(f"[stable-diffusion] txt2img no disponible: {exc}", flush=True)
+        return None
+
+
+async def _stable_diffusion_edit(src: Image.Image, prompt: str):
+    """Local image-to-image editing through Stable Diffusion WebUI."""
+    base = os.getenv("STABLE_DIFFUSION_URL", "http://127.0.0.1:7860").rstrip("/")
+    image = src.copy()
+    image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    image.save(buf, format="PNG")
+    payload = {
+        "init_images": [base64.b64encode(buf.getvalue()).decode("ascii")],
+        "prompt": prompt,
+        "steps": max(1, min(int(os.getenv("SD_STEPS", "20")), 40)),
+        "cfg_scale": float(os.getenv("SD_CFG_SCALE", "7")),
+        "denoising_strength": float(os.getenv("SD_DENOISING_STRENGTH", "0.55")),
+        "width": image.width // 8 * 8,
+        "height": image.height // 8 * 8,
+        "sampler_name": os.getenv("SD_SAMPLER", "Euler a"),
+    }
+    try:
+        async with httpx.AsyncClient(timeout=float(os.getenv("SD_TIMEOUT", "180"))) as client:
+            response = await client.post(base + "/sdapi/v1/img2img", json=payload)
+        if response.status_code != 200:
+            print(f"[stable-diffusion] img2img HTTP {response.status_code}: {response.text[:240]}", flush=True)
+            return None
+        images = response.json().get("images") or []
+        if not images:
+            return None
+        raw = images[0].split(",", 1)[-1]
+        return Image.open(io.BytesIO(base64.b64decode(raw))).convert("RGB")
+    except Exception as exc:
+        print(f"[stable-diffusion] img2img no disponible: {exc}", flush=True)
+        return None
+
+
 async def _gemini_edit(src: Image.Image, prompt: str):
     keys = _google_keys()
     if not keys:
@@ -521,9 +581,13 @@ async def generate_image(req: MediaRequest):
             if img is not None:
                 ops.append("generación/transformación con IA OpenAI")
             else:
-                extra = await _plan_ops_with_llm(req.prompt)
-                img, ops = _apply_prompt_edits(src, req.prompt, mode="create", width=req.width, height=req.height, extra_tags=extra)
-                ops.append("respaldo local por filtros; no se ejecutó generación IA")
+                img = await _stable_diffusion_edit(src, req.prompt)
+                if img is not None:
+                    ops.append("edición IA local Stable Diffusion (img2img)")
+                else:
+                    extra = await _plan_ops_with_llm(req.prompt)
+                    img, ops = _apply_prompt_edits(src, req.prompt, mode="create", width=req.width, height=req.height, extra_tags=extra)
+                    ops.append("respaldo local por filtros; no se ejecutó generación IA")
     else:
         img = await _gemini_generate(req.prompt)
         if img is not None:
@@ -533,8 +597,12 @@ async def generate_image(req: MediaRequest):
             if img is not None:
                 ops.append("generación IA OpenAI")
             else:
-                img = _generate_from_scratch(req.prompt, req.width, height=req.height)
-                ops.append("respaldo procedural local; configura GEMINI_API_KEY u OPENAI_API_KEY para generación IA")
+                img = await _stable_diffusion_generate(req.prompt, req.width, req.height)
+                if img is not None:
+                    ops.append("generación IA local Stable Diffusion (txt2img)")
+                else:
+                    img = _generate_from_scratch(req.prompt, req.width, height=req.height)
+                    ops.append("respaldo procedural local; configura Gemini, OpenAI o Stable Diffusion para generación IA")
 
     filename = _save_png(img, "gen_img")
     return {
@@ -563,9 +631,13 @@ async def edit_image(req: MediaRequest):
             if img is not None:
                 ops = ["edición IA (OpenAI)"]
             else:
-                extra = await _plan_ops_with_llm(req.prompt)
-                img, ops = _apply_prompt_edits(src, req.prompt, mode="edit", width=req.width, height=req.height, extra_tags=extra)
-                ops.append("respaldo local por filtros; ninguna API de IA completó la edición")
+                img = await _stable_diffusion_edit(src, req.prompt)
+                if img is not None:
+                    ops = ["edición IA local Stable Diffusion (img2img)"]
+                else:
+                    extra = await _plan_ops_with_llm(req.prompt)
+                    img, ops = _apply_prompt_edits(src, req.prompt, mode="edit", width=req.width, height=req.height, extra_tags=extra)
+                    ops.append("respaldo local por filtros; ninguna API de IA completó la edición")
     else:
         img = _generate_from_scratch(req.prompt, req.width, req.height)
         ops = ["generación sin imagen base"]
