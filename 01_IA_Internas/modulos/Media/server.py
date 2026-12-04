@@ -25,6 +25,34 @@ IA_DIR = MEDIA_DIR.parents[1]
 OUTPUT_DIR = MEDIA_DIR / "outputs"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 MODELS_DIR = IA_DIR / "models" / "Modelos_GGUF"
+
+
+def _load_env_files():
+    """Carga claves locales desde .env sin sobrescribir variables ya exportadas."""
+    candidates = (
+        IA_DIR / "modulos" / "Servidor" / "config" / ".env",
+        IA_DIR / ".env",
+        IA_DIR.parent / ".env",
+        Path.home() / ".env",
+    )
+    for env_path in candidates:
+        if not env_path.is_file():
+            continue
+        try:
+            for line in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key = key.strip()
+                value = value.strip().strip('"').strip("'")
+                if key:
+                    os.environ.setdefault(key, value)
+        except OSError as exc:
+            print(f"[media-env] no se pudo leer {env_path}: {exc}", flush=True)
+
+
+_load_env_files()
 VISION_MODEL = MODELS_DIR / "SmolVLM-256M-Instruct-Q8_0.gguf"
 VISION_MMPROJ = MODELS_DIR / "mmproj-SmolVLM-256M-Instruct-Q8_0.gguf"
 
