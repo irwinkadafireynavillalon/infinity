@@ -90,7 +90,13 @@ document.addEventListener("click",async event=>{
  else if(b.dataset.move){const select=document.querySelector('[data-owner="'+b.dataset.move+'"]');if(!confirm("¿Mover "+b.dataset.move+" al módulo "+select.value+"?"))return;const r=await post("/extensions/reassign",{capability:b.dataset.move,module:select.value,confirm:true,expected_revision:catalog.revision});const d=await r.json();say(d.detail||d);if(r.ok)load();}
  else if(b.dataset.save){const input=document.querySelector('[data-secret="'+b.dataset.save+'"]'),secret=input.value;if(!secret||!confirm("¿Guardar la clave de "+b.dataset.save+" cifrada en este dispositivo?"))return;const r=await post("/integrations/"+b.dataset.save+"/credential",{secret,confirm:true});const d=await r.json();input.value="";say(d.detail||d);if(r.ok)load();}
  else if(b.dataset.disconnect){if(!confirm("¿Desvincular y borrar la credencial local de "+b.dataset.disconnect+"?"))return;const r=await post("/integrations/"+b.dataset.disconnect+"/disconnect",{confirm:true});say(await r.json());if(r.ok)load();}
- else if(b.dataset.google){const r=await fetch("/integrations/google/oauth/start");const d=await r.json();if(!r.ok){say(d.detail||d);return;}location.href=d.authorization_url;}
+ else if(b.dataset.google){
+  const r=await post("/integrations/google/device/start",{});const d=await r.json();if(!r.ok){say(d.detail||d);return;}
+  say("Abre "+d.verification_url+" e escribe el código "+d.user_code+". Después pulsa Comprobar Google.");
+  const check=document.createElement("button");check.textContent="Comprobar Google";check.className="primary";
+  check.onclick=async()=>{const poll=await post("/integrations/google/device/poll",{});const result=await poll.json();say(result.detail||result.message||result);if(result.status==="connected")load();};
+  $("status").appendChild(document.createTextNode(" "));$("status").appendChild(check);window.open(d.verification_url,"_blank","noopener");
+ }
  else if(b.dataset.github){const r=await post("/integrations/github/device/start",{});const d=await r.json();if(!r.ok){say(d.detail||d);return;}
   say("Abre "+d.verification_uri+" e introduce el código "+d.user_code+". Vuelve y pulsa Comprobar GitHub.");
   const check=document.createElement("button");check.textContent="Comprobar GitHub";check.className="primary";
