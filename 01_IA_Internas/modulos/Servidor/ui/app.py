@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -1601,3 +1601,29 @@ async def document_read_endpoint(request: Request):
 @app.get("/health")
 def health():
     return {"status": "ok", "mode": _SETTINGS["mode"]}
+
+
+@app.websocket("/ws/status")
+async def websocket_status(websocket: WebSocket):
+    """Canal WebSocket ligero para estado en tiempo real de la interfaz."""
+    origin = websocket.headers.get("origin", "")
+    host = websocket.headers.get("host", "")
+    if origin:
+        from urllib.parse import urlsplit
+        if urlsplit(origin).netloc.casefold() != host.casefold():
+            await websocket.close(code=1008)
+            return
+    await websocket.accept()
+    try:
+        while True:
+            await websocket.send_json({
+                "type": "heartbeat",
+                "service": "infinity",
+                "timestamp": time.time(),
+            })
+            try:
+                await asyncio.wait_for(websocket.receive_text(), timeout=20.0)
+            except asyncio.TimeoutError:
+                pass
+    except WebSocketDisconnect:
+        return
