@@ -91,7 +91,7 @@ case "$ACTION" in
     esac
     ;;
   *)
-    echo "Usage: $0 start|stop <server|ui|api|studio|taller|media|memory|mcp|all>"
+    echo "Usage: $0 start|stop <server|ui|api|studio|taller|media|memory|mcp_catalog|mcp|all>"
     exit 1
     ;;
 esac
