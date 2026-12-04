@@ -414,6 +414,64 @@ async def _openai_edit(src: Image.Image, prompt: str):
     return None
 
 
+
+async def _gemini_generate(prompt: str):
+    """Generación real de imagen con Gemini; devuelve None si no está disponible."""
+    keys = _google_keys()
+    if not keys:
+        return None
+    model = os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
+    body = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
+    }
+    for key in keys:
+        if key.startswith("AQ."):
+            url = f"https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent"
+        else:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(url, headers={"x-goog-api-key": key}, json=body)
+            if response.status_code != 200:
+                print(f"[gemini-image] HTTP {response.status_code}: {response.text[:240]}", flush=True)
+                continue
+            parts = response.json()["candidates"][0]["content"]["parts"]
+            for part in parts:
+                data = part.get("inlineData") or part.get("inline_data")
+                if data and data.get("data"):
+                    return Image.open(io.BytesIO(base64.b64decode(data["data"]))).convert("RGB")
+        except Exception as exc:
+            print(f"[gemini-image] error: {exc}", flush=True)
+    return None
+
+
+async def _openai_generate(prompt: str):
+    """Generación real de imagen con OpenAI; None cuando no hay clave o falla."""
+    key = _openai_key()
+    if not key:
+        return None
+    model = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-1.5")
+    try:
+        async with httpx.AsyncClient(timeout=180.0) as client:
+            response = await client.post(
+                "https://api.openai.com/v1/images/generations",
+                headers={"Authorization": f"Bearer {key}"},
+                json={"model": model, "prompt": prompt, "size": "1024x1024"},
+            )
+        if response.status_code != 200:
+            print(f"[openai-image] HTTP {response.status_code}: {response.text[:240]}", flush=True)
+            return None
+        item = response.json()["data"][0]
+        encoded = item.get("b64_json")
+        if encoded:
+            return Image.open(io.BytesIO(base64.b64decode(encoded))).convert("RGB")
+        print("[openai-image] respuesta sin b64_json", flush=True)
+    except Exception as exc:
+        print(f"[openai-image] error: {exc}", flush=True)
+    return None
+
+
 def _save_png(img: Image.Image, action: str) -> str:
     filename = f"{action}_{int(time.time() * 1000)}.png"
     out_path = OUTPUT_DIR / filename
@@ -426,11 +484,28 @@ async def generate_image(req: MediaRequest):
     ops: list[str] = []
     if req.image_base64:
         src = _decode_base64_image(req.image_base64)
-        extra = await _plan_ops_with_llm(req.prompt)
-        img, ops = _apply_prompt_edits(src, req.prompt, mode="create", width=req.width, height=req.height, extra_tags=extra)
+        img = await _gemini_edit(src, req.prompt)
+        if img is not None:
+            ops.append("generación/transformación con IA Gemini")
+        else:
+            img = await _openai_edit(src, req.prompt)
+            if img is not None:
+                ops.append("generación/transformación con IA OpenAI")
+            else:
+                extra = await _plan_ops_with_llm(req.prompt)
+                img, ops = _apply_prompt_edits(src, req.prompt, mode="create", width=req.width, height=req.height, extra_tags=extra)
+                ops.append("respaldo local por filtros; no se ejecutó generación IA")
     else:
-        img = _generate_from_scratch(req.prompt, req.width, height=req.height)
-        ops.append("generación Canvas procedural")
+        img = await _gemini_generate(req.prompt)
+        if img is not None:
+            ops.append("generación IA Gemini")
+        else:
+            img = await _openai_generate(req.prompt)
+            if img is not None:
+                ops.append("generación IA OpenAI")
+            else:
+                img = _generate_from_scratch(req.prompt, req.width, height=req.height)
+                ops.append("respaldo procedural local; configura GEMINI_API_KEY u OPENAI_API_KEY para generación IA")
 
     filename = _save_png(img, "gen_img")
     return {
@@ -455,10 +530,13 @@ async def edit_image(req: MediaRequest):
         if img is not None:
             ops = ["edición IA (Gemini)"]
         else:
-            extra = await _plan_ops_with_llm(req.prompt)
-            img, ops = _apply_prompt_edits(src, req.prompt, mode="edit", width=req.width, height=req.height, extra_tags=extra)
-            if _google_keys() or _openai_key():
-                ops.append("⚠️ Ninguna API de IA funcionó (ver log del Media); se usaron filtros locales")
+            img = await _openai_edit(src, req.prompt)
+            if img is not None:
+                ops = ["edición IA (OpenAI)"]
+            else:
+                extra = await _plan_ops_with_llm(req.prompt)
+                img, ops = _apply_prompt_edits(src, req.prompt, mode="edit", width=req.width, height=req.height, extra_tags=extra)
+                ops.append("respaldo local por filtros; ninguna API de IA completó la edición")
     else:
         img = _generate_from_scratch(req.prompt, req.width, req.height)
         ops = ["generación sin imagen base"]
