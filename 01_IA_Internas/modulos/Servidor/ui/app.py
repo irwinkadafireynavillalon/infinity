@@ -207,8 +207,26 @@ async def chat(request: Request):
             rag_snippets.append(f"[Archivo:{wh['file']}] {wh['snippet']}")
 
     web_results: list[dict] = []
+    page_url_match = re.search(r"https?://[^\s<>]+", last_user_text)
+    page_read_requested = bool(
+        page_url_match and re.search(r"\b(lee|leer|abre|abrir|resume|resumir|analiza|analizar|explica|explicar)\b", last_user_text, re.I)
+    )
+    if page_read_requested:
+        page_url = page_url_match.group(0).rstrip(").,;]")
+        try:
+            page_data = await fetch_webpage(page_url)
+            page_text = page_data.get("text", "")[:18000]
+            rag_snippets.append("[PÁGINA WEB LEÍDA] " + page_url + "\n" + page_text)
+            web_results.append({
+                "title": "Página consultada",
+                "url": page_data.get("url", page_url),
+                "snippet": page_text[:700],
+            })
+        except Exception as exc:
+            rag_warning = "No se pudo leer la página: " + str(exc)
+
     web_requested = bool(re.search(
-        r"\b(busca|buscar|búscame|investiga|consulta|consulta en internet|en la web|en internet|fuentes actuales|noticias actuales|últimas noticias)\b",
+        r"\b(busca|buscar|búscame|investiga|consulta|consulta en internet|en la web|en internet|fuentes actuales|noticias actuales|últimas noticias|descarga|descargar)\b",
         last_user_text, re.I
     ))
     if web_requested and last_user_text:
