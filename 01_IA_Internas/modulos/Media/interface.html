@@ -19,6 +19,7 @@ nav{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}nav a{padding:8px 10p
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
 @media(max-width:560px){body{padding:10px}.row{display:grid;grid-template-columns:1fr}}
 </style>
+<script>document.write('<link rel="stylesheet" href="'+location.protocol+'//'+location.hostname+':4445/static/kdf-theme.css">')</script>
 </head>
 <body>
 <header><h1>🎨 Infinity Media</h1><p class="muted">Editor multimedia. Los botones usan los motores y proveedores que ya estén instalados o configurados.</p></header>
@@ -87,4 +88,5 @@ $("providers").onclick=async()=>{try{const r=await fetch("/providers");const d=a
 $("learning").onclick=async()=>{try{const r=await fetch("/learning/profile");const d=await r.json();$("extra").textContent=JSON.stringify(d.learning,null,2);}catch(e){$("extra").textContent=e.message;}};
 })();
 </script>
+<script>(function(){var s=document.createElement('script');s.src=location.protocol+'//'+location.hostname+':4445/static/kdf-theme.js';document.body.appendChild(s);})();</script>
 </body></html>
