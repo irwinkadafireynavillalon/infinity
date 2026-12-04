@@ -28,6 +28,7 @@ from modulos.Infinity.orchestrator import capability_status, plan_request
 from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, service_url
 from modulos.Infinity.extension_manager import (extension_catalog, sync_extensions, reassign_capability, port_pool_status, allocate_port, activate_module, service_definitions)
 from modulos.Infinity.integrations import (provider_catalog, save_credential, remove_credential, google_authorization_url, put_pending, get_pending, clear_pending, VaultUnavailable)
+from modulos.Infinity.runtime.platform import detect_runtime
 from modulos.Infinity.service_manager import start as start_registered_service, stop as stop_registered_service, status as service_status
 
 app = FastAPI(title="Infinity UI")
@@ -595,6 +596,11 @@ async def orchestrator_plan(request: Request):
     return plan
 
 
+
+
+@app.get("/platform")
+def platform_status_endpoint():
+    return detect_runtime()
 
 
 @app.get("/modules/catalog")
