@@ -7,6 +7,8 @@ import re
 import subprocess
 import tempfile
 import shutil
+import sqlite3
+import threading
 import time
 from pathlib import Path
 
@@ -25,6 +27,8 @@ MEDIA_DIR = Path(__file__).resolve().parent
 IA_DIR = MEDIA_DIR.parents[1]
 OUTPUT_DIR = MEDIA_DIR / "outputs"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+LEARNING_DB = MEDIA_DIR / "media_learning.db"
+_LEARNING_LOCK = threading.Lock()
 MODELS_DIR = IA_DIR / "models" / "Modelos_GGUF"
 
 
@@ -56,6 +60,67 @@ def _load_env_files():
 _load_env_files()
 VISION_MODEL = MODELS_DIR / "SmolVLM-256M-Instruct-Q8_0.gguf"
 VISION_MMPROJ = MODELS_DIR / "mmproj-SmolVLM-256M-Instruct-Q8_0.gguf"
+
+
+class MediaFeedback(BaseModel):
+    filename: str
+    rating: int
+    correction: str = ""
+    preferred_style: str = ""
+    notes: str = ""
+
+
+def _learning_init():
+    with _LEARNING_LOCK:
+        with sqlite3.connect(LEARNING_DB) as conn:
+            conn.execute("""CREATE TABLE IF NOT EXISTS media_learning (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                filename TEXT NOT NULL,
+                prompt TEXT NOT NULL DEFAULT '',
+                action TEXT NOT NULL DEFAULT '',
+                provider TEXT NOT NULL DEFAULT '',
+                rating INTEGER,
+                correction TEXT NOT NULL DEFAULT '',
+                preferred_style TEXT NOT NULL DEFAULT '',
+                notes TEXT NOT NULL DEFAULT ''
+            )""")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_media_learning_action ON media_learning(action)")
+
+
+def _learn_result(filename: str, prompt: str, action: str, operations: list[str]):
+    provider = next((x for x in operations if any(k in x.lower() for k in ("gemini", "openai", "stable diffusion", "veo", "procedural", "filtros"))), "local")
+    _learning_init()
+    with _LEARNING_LOCK:
+        with sqlite3.connect(LEARNING_DB) as conn:
+            conn.execute(
+                "INSERT INTO media_learning(filename,prompt,action,provider) VALUES(?,?,?,?)",
+                (Path(filename).name, str(prompt)[:4000], action, provider[:200]),
+            )
+
+
+def _learning_profile(limit: int = 100):
+    _learning_init()
+    with _LEARNING_LOCK:
+        with sqlite3.connect(LEARNING_DB) as conn:
+            rows = conn.execute(
+                "SELECT action,provider,rating,preferred_style,correction,notes,created_at FROM media_learning ORDER BY id DESC LIMIT ?",
+                (max(1, min(int(limit), 500)),),
+            ).fetchall()
+    rated = [row for row in rows if row[2] is not None]
+    styles = {}
+    providers = {}
+    for row in rated:
+        if row[3]:
+            styles[row[3]] = styles.get(row[3], 0) + 1
+        providers[row[1]] = providers.get(row[1], 0) + int(row[2] >= 4)
+    return {
+        "feedback_count": len(rated),
+        "preferred_styles": sorted(styles.items(), key=lambda x: x[1], reverse=True)[:10],
+        "provider_successes": sorted(providers.items(), key=lambda x: x[1], reverse=True),
+        "recent_corrections": [row[4] for row in rated if row[4]][:10],
+        "recent_notes": [row[5] for row in rated if row[5]][:10],
+    }
 
 
 class MediaRequest(BaseModel):
@@ -605,6 +670,7 @@ async def generate_image(req: MediaRequest):
                     ops.append("respaldo procedural local; configura Gemini, OpenAI o Stable Diffusion para generación IA")
 
     filename = _save_png(img, "gen_img")
+    _learn_result(filename, req.prompt, "generate_image", ops)
     return {
         "status": "ok",
         "type": "image",
@@ -643,6 +709,7 @@ async def edit_image(req: MediaRequest):
         ops = ["generación sin imagen base"]
 
     filename = _save_png(img, "edit_img")
+    _learn_result(filename, req.prompt, "edit_image", ops)
     return {
         "status": "ok",
         "type": "image",
@@ -821,6 +888,7 @@ async def generate_video(req: MediaRequest):
         if veo_error:
             ops.append(veo_error)
         filename = _render_mp4_from_image(base_img, "gen_vid", duration=req.duration)
+    _learn_result(filename, req.prompt, "generate_video", ops)
     return {
         "status": "ok",
         "type": "video",
@@ -849,6 +917,7 @@ async def edit_video(req: MediaRequest):
         if veo_error:
             ops.append(veo_error)
         filename = _render_mp4_from_image(base_img, "edit_vid", duration=req.duration)
+    _learn_result(filename, req.prompt, "edit_video", ops)
     return {
         "status": "ok",
         "type": "video",
@@ -874,6 +943,40 @@ def get_file(filename: str):
 def root():
     from fastapi.responses import RedirectResponse
     return RedirectResponse("/docs")
+
+
+@app.post("/learning/feedback")
+async def learning_feedback(req: MediaFeedback):
+    filename = Path(req.filename).name
+    if not filename or not (OUTPUT_DIR / filename).is_file():
+        raise HTTPException(status_code=404, detail="No se encontró el resultado multimedia.")
+    rating = max(1, min(int(req.rating), 5))
+    _learning_init()
+    with _LEARNING_LOCK:
+        with sqlite3.connect(LEARNING_DB) as conn:
+            cur = conn.execute(
+                """UPDATE media_learning SET rating=?, correction=?, preferred_style=?, notes=?
+                   WHERE id=(SELECT id FROM media_learning WHERE filename=? ORDER BY id DESC LIMIT 1)""",
+                (rating, req.correction[:2000], req.preferred_style[:120], req.notes[:1000], filename),
+            )
+            if cur.rowcount == 0:
+                conn.execute(
+                    "INSERT INTO media_learning(filename,rating,correction,preferred_style,notes) VALUES(?,?,?,?,?)",
+                    (filename, rating, req.correction[:2000], req.preferred_style[:120], req.notes[:1000]),
+                )
+    # Sincronización opcional: si Supabase no está configurado, la memoria local sigue funcionando.
+    try:
+        from modulos.Infinity.libs.nube import recordar
+        resumen = f"Feedback multimedia: {filename}; valoración {rating}/5; estilo {req.preferred_style}; corrección: {req.correction}; notas: {req.notes}"
+        recordar(resumen, tipo="media_feedback", meta={"filename": filename, "rating": rating})
+    except Exception:
+        pass
+    return {"status": "ok", "saved": True, "profile": _learning_profile()}
+
+
+@app.get("/learning/profile")
+def learning_profile():
+    return {"status": "ok", "learning": _learning_profile()}
 
 
 @app.get("/providers")
