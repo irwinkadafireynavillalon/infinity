@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [work/infinity-startup-chat-voice-media]
+    branches: [main]
 
 jobs:
   syntax:
