@@ -16,7 +16,7 @@ fi
 
 echo "== Infinity: preparar Termux =="
 pkg update -y
-pkg install -y python python-pip python-numpy python-pillow ffmpeg git openssl curl openssh
+pkg install -y python python-pip python-numpy python-pillow ffmpeg git openssl curl openssh termux-api
 
 cd "$MODULES"
 export PYTHONPATH="$MODULES${PYTHONPATH:+:$PYTHONPATH}"
@@ -52,6 +52,12 @@ echo
 echo "== Diagnóstico final =="
 python -m modulos.Infinity.service_manager status
 echo
+if command -v termux-tts-speak >/dev/null 2>&1; then
+  echo "Termux:API está instalado; la reproducción de voz del dispositivo está disponible."
+else
+  echo "AVISO: para la voz del dispositivo instala también la aplicación Android Termux:API desde la misma fuente que Termux."
+fi
+
 echo "Infinity terminó la preparación inicial."
 echo "Chat: http://127.0.0.1:4445/"
 echo "MCP local: http://127.0.0.1:8080/health"
