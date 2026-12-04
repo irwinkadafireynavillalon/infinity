@@ -23,7 +23,7 @@ body{background-image:linear-gradient(var(--kdf-overlay),var(--kdf-overlay)),var
 .top,.tabs,.nav{background-color:color-mix(in srgb,var(--kdf-surface) 94%,transparent)!important}
 body button:not(.composer-icon-btn):not(.icon-btn):not(.nav-link-btn):not(.hub-tab){background-color:var(--kdf-accent)!important;color:var(--kdf-bg)!important;border-color:var(--kdf-accent)!important}
 body input,body select,body textarea{border-color:color-mix(in srgb,var(--kdf-border) 38%,transparent)!important;background-color:color-mix(in srgb,var(--kdf-bg) 88%,transparent)!important;color:var(--kdf-text)!important}
-.app-shell{background:transparent!important}
+.app-shell,.main-area{background:transparent!important}
 .sidebar,.topbar,.drawer-panel,.composer,.panel,.card,.top,.tabs{border-color:color-mix(in srgb,var(--kdf-border) 32%,transparent)!important}
 .sidebar,.topbar,.drawer-panel,.composer,.panel,.card{background-color:color-mix(in srgb,var(--kdf-surface) 91%,transparent)!important}
 h1,h2,h3,.topbar-title,.brand-name{color:var(--kdf-accent)!important}
