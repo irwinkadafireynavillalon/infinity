@@ -12,60 +12,91 @@
       "id": "infinity",
       "label": "Infinity · Cerebro",
       "root": "Infinity",
-      "service_id": "infinity"
+      "service_id": "infinity",
+      "capabilities": [
+        "agents",
+        "embeddings",
+        "programming",
+        "research",
+        "productivity"
+      ]
     },
     {
       "id": "inference",
       "label": "Inferencia",
       "root": "Infinity/inference",
-      "service_id": "inference"
+      "service_id": "inference",
+      "capabilities": [
+        "foundation_models",
+        "inference"
+      ]
     },
     {
       "id": "memory",
       "label": "Memoria · RAG · Vectorial",
-      "root": "Memoria"
+      "root": "Memoria",
+      "capabilities": [
+        "rag",
+        "memory",
+        "vector_database"
+      ]
     },
     {
       "id": "studio",
       "label": "Studio",
       "root": "Studio",
-      "service_id": "studio"
+      "service_id": "studio",
+      "capabilities": []
     },
     {
       "id": "taller",
       "label": "Taller",
       "root": "Taller",
-      "service_id": "taller"
+      "service_id": "taller",
+      "capabilities": []
     },
     {
       "id": "media",
       "label": "Media",
       "root": "Media",
-      "service_id": "media"
+      "service_id": "media",
+      "capabilities": [
+        "media"
+      ]
     },
     {
       "id": "security",
       "label": "Seguridad",
       "root": "Seguridad",
-      "service_id": "security"
+      "service_id": "security",
+      "capabilities": [
+        "observability"
+      ]
     },
     {
       "id": "system",
       "label": "Sistema",
       "root": "Sistema",
-      "service_id": "system"
+      "service_id": "system",
+      "capabilities": [
+        "automation"
+      ]
     },
     {
       "id": "files",
       "label": "Archivos",
       "root": "Archivos",
-      "service_id": "files"
+      "service_id": "files",
+      "capabilities": []
     },
     {
       "id": "mcp_catalog",
       "label": "MCP · Skills · Tools",
       "root": "MCP",
-      "service_id": "mcp_catalog"
+      "service_id": "mcp_catalog",
+      "capabilities": [
+        "mcp"
+      ]
     }
   ]
 }
