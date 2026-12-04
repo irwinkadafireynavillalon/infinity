@@ -6,28 +6,28 @@ La ejecución de acciones externas/destructivas siempre queda sujeta a permisos.
 from __future__ import annotations
 
 import socket
-from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[2]
-MODELS_DIR = ROOT / "models" / "Modelos_GGUF"
+from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, module_path
+
+MODELS_DIR = module_path(*REGISTRY["runtime"]["model_dir"].split("/"))
 
 # Inventario canónico de capacidades del cerebro. Los módulos especializados
 # conservan sus implementaciones; Infinity los enruta y supervisa.
 CAPABILITIES: dict[str, dict[str, Any]] = {
     "foundation_models": {"label": "Modelos fundacionales", "kind": "models"},
-    "inference": {"label": "Inferencia", "kind": "service", "port": 4444},
-    "agents": {"label": "Agentes", "kind": "code", "path": "chatbot/agents"},
-    "rag": {"label": "RAG", "kind": "code", "path": "../../Memoria"},
-    "embeddings": {"label": "Embeddings", "kind": "code", "path": "chatbot/agents/agent_embeddings.py"},
-    "mcp": {"label": "MCP / Skills / Tools", "kind": "service", "port": 4451},
-    "observability": {"label": "Observabilidad", "kind": "code", "path": "../../Seguridad/observability"},
+    "inference": {"label": "Inferencia", "kind": "service", "port": int(REGISTRY["services"]["inference"]["port"])},
+    "agents": {"label": "Agentes", "kind": "code", "path": "Infinity/chatbot/agents"},
+    "rag": {"label": "RAG", "kind": "code", "path": "Memoria"},
+    "embeddings": {"label": "Embeddings", "kind": "code", "path": "Infinity/chatbot/agents/agent_embeddings.py"},
+    "mcp": {"label": "MCP / Skills / Tools", "kind": "service", "port": int(REGISTRY["services"]["mcp_catalog"]["port"])},
+    "observability": {"label": "Observabilidad", "kind": "code", "path": "Seguridad/observability"},
     "memory": {"label": "Memoria", "kind": "code", "path": "../../Memoria"},
-    "automation": {"label": "Automatización", "kind": "code", "path": "../../Sistema/automation"},
-    "vector_database": {"label": "Base vectorial", "kind": "code", "path": "../../Memoria/vector_store"},
+    "automation": {"label": "Automatización", "kind": "code", "path": "Sistema/automation"},
+    "vector_database": {"label": "Base vectorial", "kind": "code", "path": "Memoria/vector_store"},
     "programming": {"label": "Programación", "kind": "agent"},
-    "research": {"label": "Búsqueda e investigación", "kind": "code", "path": "../Servidor/ui/app.py"},
-    "media": {"label": "Diseño, edición y creación de imagen/vídeo", "kind": "service", "port": 4447},
+    "research": {"label": "Búsqueda e investigación", "kind": "code", "path": "Servidor/ui/app.py"},
+    "media": {"label": "Diseño, edición y creación de imagen/vídeo", "kind": "service", "port": int(REGISTRY["services"]["media"]["port"])},
     "productivity": {"label": "Productividad y contenido", "kind": "agent"},
 }
 
@@ -49,7 +49,7 @@ def _tcp_open(port: int, timeout: float = 0.25) -> bool:
         return False
 
 def _path_exists(relative: str) -> bool:
-    return (Path(__file__).resolve().parent / relative).exists()
+    return module_path(*relative.split("/")).exists()
 
 def capability_status() -> dict[str, Any]:
     """Devuelve disponibilidad observada, sin afirmar que una función se probó."""
