@@ -86,3 +86,17 @@ La especificación definitiva y el historial maestro están en [docs/HISTORIAL_I
 
 ## Validación CI
 GitHub Actions #64 terminó en fallo incluso tras reintentar el job. GitHub no entregó logs ni pasos (BlobNotFound); la causa exacta sigue sin confirmarse. **No se marca la integración como validada.** Consultar el apartado de validación del historial maestro antes de dar por terminado el cerebro.
+
+
+## Arquitectura del cerebro Infinity — actualización 2026-12-04
+- **Entrada única:** comando `Infinity`; descubre `Infinity/registry.json`, arranca inferencia 4444, chat 4445 y catálogo MCP 4451, y abre la interfaz.
+- **Registro central:** `01_IA_Internas/modulos/Infinity/registry.json` es la fuente de verdad para servicios, puertos, capacidades, rutas y puntos de entrada. `registry.py` descubre la raíz; usa `INFINITY_MODULES_ROOT` solo si la instalación está en una ubicación no detectable.
+- **Servidor de inferencia propio:** `Infinity/inference/server.py`, FastAPI/Uvicorn en 4444, API OpenAI-compatible, backend `llama-cpp-python` como biblioteca. No ejecuta `llama-server`. Backend nativo todavía no instalado/verificado en Termux.
+- **Chat principal:** 4445. Carga modelos llamando al servidor propio; no inicia ni mata procesos Llama por su cuenta.
+- **Python + Uvicorn:** runtime de las interfaces y servicios.
+- **Supabase:** integración existente conservada y sus rutas de configuración resueltas desde el registro.
+- **8080:** `termux-mcp` externo, consulta de solo lectura. No es administrado por Infinity.
+- **Administrador:** `Infinity/service_manager.py` registra PID y logs, comprueba endpoints de salud y no mata procesos ajenos.
+- **Limpieza:** se retiraron lanzadores y controladores sustituidos por el administrador central. Se conserva `Servidor/mcp/run_mcp.sh` para la instalación externa de 8080, sin invocarlo desde Infinity.
+- **Pendiente de verificación:** ejecutar en el Android/Termux real, comprobar `llama-cpp-python`, CI y el chat. Seguridad 4448, Sistema 4449 y Archivos 4450 permanecen registrados como no implementados.
+- Historial completo y commits: [docs/HISTORIAL_INFINITY.md](../docs/HISTORIAL_INFINITY.md).
