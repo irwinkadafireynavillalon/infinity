@@ -242,7 +242,7 @@ async def chat(request: Request):
         else:
             messages.insert(0, {"role": "system", "content": sys_prompt})
 
-    # Keep system prompt + last 6 turns so the conversation thread fits llama-server context (-c 2048)
+    # Keep system prompt + last 6 turns so the conversation fits the configured Infinity inference context
     if len(messages) > 7:
         messages = [messages[0], *messages[-6:]]
 
