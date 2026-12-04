@@ -38,10 +38,10 @@ li{{display:flex;justify-content:space-between;padding:8px 12px;margin:6px 0;bac
 </style>
 </head>
 <body>
-<div class="card">
+<div class="card"><nav style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px;"><a class="btn" href="http://127.0.0.1:4445/">✦ Chat Infinity</a><a class="btn" href="http://127.0.0.1:4442/">🔧 Taller</a><a class="btn" href="http://127.0.0.1:4443/">📱 Studio</a><a class="btn" href="http://127.0.0.1:4447/">🎨 Media</a><a class="btn" href="http://127.0.0.1:4451/">🔌 MCP</a><a class="btn" href="http://127.0.0.1:3333/">🛍️ Servidor</a></nav>
   <h1>Infinity Taller — Reparación, ADB &amp; Fastboot (Puerto 4442)</h1>
   <p>Modo actual: <strong>{os.getenv("KDF_AI_MODE", "offline")}</strong> | Scripts en carpeta tools: <strong>{len(scripts)}</strong></p>
-  <h3>Herramientas de reparación y sistema:</h3>
+  <h3>Herramientas de reparación detectadas en este dispositivo:</h3>
   <ul>{tools_status}</ul>
   <a class="btn" href="http://localhost:4445">← Volver al Chatbot Infinity (4445)</a>
   <a class="btn" style="background:#c0c0c0" href="http://localhost:4443">Ir a Studio (4443)</a>
