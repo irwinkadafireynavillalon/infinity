@@ -1,0 +1,33 @@
+name: KDF-LX-AO validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [work/infinity-startup-chat-voice-media]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate Python syntax
+        run: |
+          python -m py_compile \
+            01_IA_Internas/modulos/Servidor/ui/app.py \
+            01_IA_Internas/modulos/Media/server.py \
+            01_IA_Internas/modulos/Infinity/audio_voz/grabar_voz.py \
+            01_IA_Internas/modulos/Infinity/audio_voz/transcribir_a_texto.py \
+            01_IA_Internas/modulos/Infinity/audio_voz/texto_a_voz.py
+      - name: Validate JavaScript syntax
+        run: node --check 01_IA_Internas/modulos/Servidor/ui/static/script.js
+      - name: Validate shell syntax
+        run: |
+          bash -n 01_IA_Internas/modulos/Terminal/bashrc_infinity.sh
+          bash -n 01_IA_Internas/modulos/Servidor/mcp/mcp_controller.sh
