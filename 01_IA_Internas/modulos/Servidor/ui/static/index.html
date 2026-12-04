@@ -18,7 +18,7 @@
         <aside id="sidebar" class="sidebar">
             <div class="sidebar-header">
                 <div class="brand">
-                    <span class="brand-icon">✦</span>
+                    <span class="brand-icon infinity-mark" aria-label="Infinity"><svg viewBox="0 0 64 32" role="img" aria-hidden="true"><path d="M32 16C23 4 16 2 9 8c-8 7-3 18 5 18 7 0 11-7 18-10 9-12 16-14 23-8 8 7 3 18-5 18-7 0-11-7-18-10Z" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                     <span class="brand-name">INFINITY</span>
                 </div>
                 <button id="new-chat-btn" class="btn-new-chat">
@@ -189,7 +189,7 @@
             <div id="chat-box" class="chat-box">
                 <!-- Welcome screen shown when empty -->
                 <div id="welcome-screen" class="welcome-screen">
-                    <div class="welcome-logo">✦</div>
+                    <div class="welcome-logo infinity-mark"><svg viewBox="0 0 64 32" role="img" aria-label="Infinity"><path d="M32 16C23 4 16 2 9 8c-8 7-3 18 5 18 7 0 11-7 18-10 9-12 16-14 23-8 8 7 3 18-5 18-7 0-11-7-18-10Z" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
                     <h1 class="welcome-title">Infinity</h1>
                     <p class="welcome-sub">Orquestador IA local: elige automáticamente el modelo para programación, RAG, embeddings, memoria, MCP, observabilidad, automatización, investigación e imagen/video.</p>
                     <div class="welcome-chips">
@@ -204,21 +204,17 @@
             <!-- COMPOSER FOOTER -->
             <footer class="composer-wrap">
                 <!-- Attachment preview bar -->
-                <div id="attachment-bar" class="attachment-bar hidden">
-                    <div class="attach-preview-wrap">
-                        <img id="attachment-thumb" src="" alt="Vista previa" class="attach-thumb" />
-                        <div class="attach-file-icon hidden" id="attach-file-icon">📄</div>
-                    </div>
-                    <span id="attachment-name" class="attach-name"></span>
-                    <button id="remove-attachment-btn" class="icon-btn remove-btn" title="Quitar archivo">✕</button>
+                <div id="attachment-bar" class="attachment-bar hidden" aria-live="polite">
+                    <div id="attachment-list" class="attachment-list"></div>
+                    <button id="remove-attachment-btn" class="attachment-clear-btn" type="button" title="Quitar todos los archivos">Quitar todos</button>
                 </div>
 
                 <!-- Main composer -->
                 <div class="composer">
-                    <input type="file" id="prompt-file" accept="image/*,video/*,application/pdf,.txt,.md,.csv,.json,.xml,.html,.docx,.pptx" multiple hidden />
+                    <input type="file" id="prompt-file" accept="image/*,video/*,application/pdf,.txt,.md,.csv,.json,.xml,.html,.docx,.pptx,.log,.py,.js,.css,.yaml,.yml" multiple hidden />
 
                     <div class="composer-actions-left">
-                        <button id="upload-btn" class="composer-icon-btn" title="Adjuntar archivo">
+                        <button id="upload-btn" class="composer-icon-btn" title="Adjuntar hasta 10 archivos">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/>
                             </svg>
