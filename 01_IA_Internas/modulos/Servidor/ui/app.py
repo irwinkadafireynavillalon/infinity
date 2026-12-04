@@ -825,7 +825,7 @@ async def chatgpt_oauth_callback(request: Request):
             "email": claims.get("email", ""),
             "name": claims.get("name", ""),
             "client_id": issued_client_id,
-            "ext_agent_host_id": __import__("pathlib").Path.home().joinpath(".config", "infinity", "chatgpt_host_id").read_text(encoding="utf-8").strip(),
+            "ext_agent_host_id": pending["ext_agent_host_id"],
             "id_token": id_token,
             "access_token": access_token,
             "refresh_token": refresh_token,
