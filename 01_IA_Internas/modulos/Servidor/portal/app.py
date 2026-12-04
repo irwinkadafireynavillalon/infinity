@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any
 
@@ -61,11 +62,15 @@ def _git_remote(folder: Path) -> dict[str, str] | None:
         url = "https://github.com/" + clean.split(":", 1)[1]
     elif clean.startswith("ssh://git@github.com/"):
         url = "https://github.com/" + clean.split("github.com/", 1)[1]
-    elif clean.startswith("https://github.com/"):
-        url = clean
     else:
-        url = clean
-    return {"remote": remote, "url": url, "provider": "GitHub" if "github.com" in remote.lower() else "Git remoto"}
+        parsed = urlsplit(clean)
+        if parsed.scheme and parsed.hostname:
+            # Nunca exponer credenciales que pudieran estar incrustadas en una URL remota.
+            url = f"{parsed.scheme}://{parsed.hostname}{parsed.path}"
+        else:
+            url = clean
+    provider = "GitHub" if "github.com" in remote.lower() else "Git remoto"
+    return {"url": url, "provider": provider}
 
 
 def _walk_dirs(root: Path, max_depth: int = 7):
@@ -108,11 +113,11 @@ def _scan() -> dict[str, Any]:
                         "markers": markers[:4],
                     })
                     seen_project_roots.add(rel)
-            for filename in []:
-                pass
     # APKs se buscan por separado para no confundir artefactos con proyectos.
+    apk_skip = {".git", ".gradle", ".idea", ".venv", "venv", "__pycache__", "node_modules", ".next", ".cache", ".terraform", "Pods"}
     for current, dirs, filenames in os.walk(WORKSPACE):
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
+        # No excluir carpetas build/outputs: ahí suelen estar los APK compilados.
+        dirs[:] = [d for d in dirs if d not in apk_skip and not d.startswith(".")]
         for filename in filenames:
             if filename.lower().endswith(".apk"):
                 path = Path(current) / filename
