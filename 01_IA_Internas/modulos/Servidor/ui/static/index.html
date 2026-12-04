@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Infinity — Orquestador IA</title>
     <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/kdf-theme.css">
     <!-- Marked.js para renderizar Markdown -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <!-- highlight.js para código -->
@@ -36,19 +37,19 @@
                 <div id="module-shortcuts" class="module-shortcuts"><p class="muted">Consultando módulos disponibles…</p></div>
                 <div class="section-label tools-section-label">Herramientas y conexiones</div>
                 <button class="nav-link-btn" title="Conectar proveedores IA y administrar extensiones" onclick="window.open('/static/extensions.html','_blank')">
-                    <span class="nav-icon">🧩</span> Extensiones y cuentas IA
+                    <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a2 2 0 1 0-4 0v2H2v5h5v-2a2 2 0 1 1 4 0v2h5V5h-2a2 2 0 1 1 0-4h2v4h5v5h-2a2 2 0 1 0 0 4h2v5h-5v-2a2 2 0 1 0-4 0v2H7v-5H2v-5"/></svg></span> Extensiones y cuentas IA
                 </button>
                 <button class="nav-link-btn" title="Aplicaciones creadas y listas para instalar" onclick="window.open('http://127.0.0.1:3333/','_blank')">
-                    <span class="nav-icon">🛍️</span> Catálogo del servidor
+                    <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-2 13H5L3 8Z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg></span> Catálogo del servidor
                 </button>
                 <button class="nav-link-btn" title="Herramientas MCP, Skills y conexiones externas" onclick="window.open('http://127.0.0.1:4451/','_blank')">
-                    <span class="nav-icon">🔌</span> MCP · Skills · Tools
+                    <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3m6 4V3M7 7h10v5a5 5 0 0 1-10 0V7Zm5 10v4m-4 0h8"/></svg></span> MCP · Skills · Tools
                 </button>
                 <button id="hub-toggle" class="nav-link-btn" title="RAG, documentos indexados, memoria y estado del cerebro">
-                    <span class="nav-icon">🧠</span> Centro IA · RAG · Memoria
+                    <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a3 3 0 0 0-5 2 3 3 0 0 0 0 5 3 3 0 0 0 2 5 3 3 0 0 0 5 3V5a3 3 0 0 0-2-1Zm6 0a3 3 0 0 1 5 2 3 3 0 0 1 0 5 3 3 0 0 1-2 5 3 3 0 0 1-5 3V5a3 3 0 0 1 2-1Z"/></svg></span> Centro IA · RAG · Memoria
                 </button>
                 <button id="settings-toggle" class="nav-link-btn" type="button" title="Ajustes de IA y conversación">
-                    <span class="nav-icon">⚙️</span> Ajustes de Infinity
+                    <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z"/></svg></span> Ajustes de Infinity
                 </button>
             </div>
 
@@ -106,6 +107,51 @@
                             <input type="number" id="tokens-input" min="64" max="4096" step="64" value="512" />
                         </label>
                     </div>
+                    <section class="kdf-theme-settings" aria-label="Apariencia global de Infinity">
+                        <h4>✦ Apariencia global · KDF Studio / Lux</h4>
+                        <div class="kdf-theme-grid">
+                            <label>Tema visual
+                                <select data-kdf-theme-select>
+                                    <option value="gold_silver">Oro Imperial & Plata</option>
+                                    <option value="platinum_diamond">Platino & Diamante</option>
+                                    <option value="rose_gold">Oro Rosa & Champagne</option>
+                                    <option value="emerald_gold">Esmeralda & Oro</option>
+                                    <option value="sapphire_silver">Zafiro & Plata</option>
+                                    <option value="ruby_bronze">Rubí & Bronce</option>
+                                    <option value="oled_noir">OLED Noir</option>
+                                    <option value="cyberpunk">Cyberpunk</option>
+                                    <option value="neon_violet">Neón Violeta</option>
+                                    <option value="fire_red">Fuego Rojo</option>
+                                    <option value="ocean_blue">Océano Azul</option>
+                                    <option value="sunset_orange">Atardecer</option>
+                                    <option value="royal_purple">Púrpura Real</option>
+                                    <option value="deep_mint">Menta Profunda</option>
+                                </select>
+                            </label>
+                            <label>Fondo de todas las interfaces
+                                <select data-kdf-background-select>
+                                    <option value="aurora">Aurora de cristal</option>
+                                    <option value="nebula">Nebulosa</option>
+                                    <option value="grid">Malla tecnológica</option>
+                                    <option value="plain">Liso / OLED</option>
+                                    <option value="custom">Imagen personalizada</option>
+                                </select>
+                            </label>
+                            <label>Imagen de fondo personalizada (PNG/JPG/WEBP/GIF, máx. 3 MiB)
+                                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-kdf-background-file>
+                            </label>
+                            <label>O URL de fondo HTTPS
+                                <input type="url" placeholder="https://…" data-kdf-background-url>
+                            </label>
+                            <label>Oscurecimiento del fondo
+                                <input type="range" min="0.12" max="0.92" step="0.02" value="0.78" data-kdf-background-opacity>
+                            </label>
+                        </div>
+                        <div class="kdf-theme-actions">
+                            <button type="button" data-kdf-theme-reset>Restablecer tema KDF</button>
+                            <span class="kdf-theme-status" data-kdf-theme-status>Los cambios se sincronizan entre las interfaces de Infinity.</span>
+                        </div>
+                    </section>
                     <label class="full-width">System Prompt:
                         <textarea id="system-prompt" rows="3" placeholder="Instrucciones del sistema..."></textarea>
                     </label>
@@ -198,6 +244,7 @@
         </main>
     </div>
 
+    <script src="/static/kdf-theme.js"></script>
     <script src="/static/script.js"></script>
 </body>
 </html>
