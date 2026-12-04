@@ -49,6 +49,20 @@ BASE_DIR = MODULES_ROOT
 STATIC_DIR = str(MODULES_ROOT / "Servidor" / "ui" / "static")
 LOG_DIR = Path(os.getenv("INFINITY_LOG_DIR", Path.home() / ".cache" / "infinity" / "logs"))
 LOG_DIR.mkdir(parents=True, exist_ok=True)
+THEME_DIR = SRV_DIR / "data"
+THEME_FILE = THEME_DIR / "ui_theme.json"
+THEME_DEFAULTS = {
+    "theme": "gold_silver",
+    "background": "aurora",
+    "background_url": "",
+    "background_opacity": 0.78,
+}
+THEME_IDS = {
+    "gold_silver", "platinum_diamond", "rose_gold", "emerald_gold",
+    "sapphire_silver", "ruby_bronze", "oled_noir", "cyberpunk",
+    "neon_violet", "fire_red", "ocean_blue", "sunset_orange",
+    "royal_purple", "deep_mint",
+}
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 _SETTINGS = {
