@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import subprocess
 import time
@@ -101,7 +102,7 @@ async def _ensure_model_loaded(target_filename: str):
         )
 
         async with httpx.AsyncClient(timeout=2.0) as client:
-            for _ in range(30):
+            for _ in range(75):
                 await asyncio.sleep(1.0)
                 try:
                     r = await client.get("http://127.0.0.1:4444/health")
@@ -235,9 +236,15 @@ async def chat(request: Request):
 
     if not llama_ready:
         try:
-            await asyncio.wait_for(_ensure_model_loaded(selected_model), timeout=15.0)
-        except asyncio.TimeoutError:
-            raise HTTPException(status_code=503, detail="Timeout esperando carga del modelo en 4444")
+            # La carga de GGUF en Android puede tardar bastante; no cancelar a los 15 s.
+            await _ensure_model_loaded(selected_model)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"No se pudo preparar el modelo en 4444: {exc}")
+    else:
+        # No declarar un modelo distinto al que realmente está cargado en llama-server.
+        selected_model = await _current_loaded_model() or selected_model
 
     sys_prompt = body.get("system_prompt") or _SETTINGS["system_prompt"]
     if rag_snippets:
