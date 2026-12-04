@@ -199,7 +199,8 @@ def _local_source_context(prompt: str, limit_chars: int = 7000) -> list[dict]:
 
 
 def build_constructor_context(prompt: str) -> dict[str, Any]:
-    skills = discover_skills(prompt)
+    skills = discover_skills(prompt, limit=2)
+    skills = [{**item, "instructions": item.get("instructions", "")[:1100]} for item in skills]
     all_tools = discover_mcp_tools()
     prompt_terms = {w for w in re.findall(r"[a-zA-ZáéíóúñÁÉÍÓÚÑ0-9_-]{4,}", prompt.casefold())}
     relevant_tools = [
@@ -207,7 +208,7 @@ def build_constructor_context(prompt: str) -> dict[str, Any]:
         if item.get("status") or item.get("name") in MCP_READ_TOOLS
         or any(term in (item.get("name", "") + " " + item.get("description", "")).casefold() for term in prompt_terms)
     ]
-    mcp_tools = relevant_tools[:24]
+    mcp_tools = relevant_tools[:12]
     mcp_results: list[dict] = []
     lower = prompt.casefold()
     try:
@@ -237,7 +238,7 @@ def build_constructor_context(prompt: str) -> dict[str, Any]:
         "skills": skills,
         "mcp_tools": mcp_tools,
         "mcp_results": mcp_results,
-        "local_source_context": _local_source_context(prompt),
+        "local_source_context": _local_source_context(prompt, limit_chars=4200),
         "antigravity_hub": antigravity_hub,
         "antigravity": {
             "adapter": "KDF AntigravityCLI",
