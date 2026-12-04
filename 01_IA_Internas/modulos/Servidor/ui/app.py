@@ -207,6 +207,7 @@ async def chat(request: Request):
             rag_snippets.append(f"[Archivo:{wh['file']}] {wh['snippet']}")
 
     web_results: list[dict] = []
+    search_results: list[dict] = []
     page_url_match = re.search(r"https?://[^\s<>]+", last_user_text)
     page_read_requested = bool(
         page_url_match and re.search(r"\b(lee|leer|abre|abrir|resume|resumir|analiza|analizar|explica|explicar)\b", last_user_text, re.I)
