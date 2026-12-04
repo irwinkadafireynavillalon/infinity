@@ -173,7 +173,14 @@
                         </button>
                     </div>
 
-                    <textarea id="user-input" rows="1" placeholder="Escribe aquí... IA elige el modelo automáticamente 🤖"></textarea>
+                    <label class="chat-provider-wrap" title="Elige dónde se procesa este mensaje">
+                        <span class="sr-only">Proveedor de IA</span>
+                        <select id="chat-provider" class="chat-provider-select" aria-label="Proveedor de IA">
+                            <option value="local">Local Infinity</option>
+                            <option value="chatgpt_account" disabled>Plan ChatGPT · vincula primero</option>
+                        </select>
+                    </label>
+                                        <textarea id="user-input" rows="1" placeholder="Escribe aquí... IA elige el modelo automáticamente 🤖"></textarea>
 
                     <button id="send-btn" class="send-btn" title="Enviar">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
