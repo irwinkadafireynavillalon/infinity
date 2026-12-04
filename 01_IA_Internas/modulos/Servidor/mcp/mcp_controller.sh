@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mcp_controller.sh - controla los servicios del servidor (4442-4448 y MCP 8080)
+# mcp_controller.sh - controla servicios Infinity (4442-4451, 3333 y MCP 8080)
 # Uso: ./mcp_controller.sh start|stop <agente|all>
 set -euo pipefail
 
@@ -41,6 +41,10 @@ case "$ACTION" in
       memory)
         echo "Starting Memory service on port 4448..."
         nohup "$SRV_DIR/lanzadores/run_memory.sh" > "$LOG_DIR/memory.log" 2>&1 &
+        ;;
+      portal)
+        echo "Starting Server Portal on port 3333..."
+        nohup "$SRV_DIR/lanzadores/run_portal.sh" > "$LOG_DIR/portal.log" 2>&1 &
         ;;
       mcp_catalog)
         echo "Starting MCP Catalog on port 4451..."
@@ -91,7 +95,7 @@ case "$ACTION" in
     esac
     ;;
   *)
-    echo "Usage: $0 start|stop <server|ui|api|studio|taller|media|memory|mcp_catalog|mcp|all>"
+    echo "Usage: $0 start|stop <server|ui|api|studio|taller|media|memory|portal|mcp_catalog|mcp|all>"
     exit 1
     ;;
 esac
