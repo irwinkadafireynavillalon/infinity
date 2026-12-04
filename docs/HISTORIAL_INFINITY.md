@@ -306,3 +306,64 @@ Se eliminaron los lanzadores/controladores cuyas funciones pasaron al registro y
 
 
 - Validación adicional tras la actualización de estado: GitHub Actions ejecución #134, commit `f0b5c341101dbaa2c29519794ecdae72491f904f`, también terminó en fallo a los 2–3 segundos; el job no devolvió pasos, resumen ni logs (`BlobNotFound`). La anotación de check existe, pero su contenido no fue accesible. Esto mantiene la validación automática **sin resolver**, sin evidencia para atribuir el fallo a los cambios del código.
+
+### 2026-12-04 — Interfaces de módulos, catálogo de aplicaciones y crecimiento multiplataforma
+
+**Solicitud del usuario**
+- Integrar botones y funciones existentes en el chatbot principal 4445.
+- Unificar la navegación de cada interfaz y preparar la construcción posterior de los módulos uno por uno.
+- Añadir dependencias según el dispositivo y preparar Infinity para Android, tablets y computadoras.
+- Separar el catálogo de aplicaciones publicadas de los artefactos de desarrollo y añadir atención a clientes.
+
+**Chat principal 4445**
+- Se añadió un lanzador dinámico de módulos que consulta el registro en /modules/catalog, muestra el estado observado y permite iniciar servicios registrados solo tras confirmación.
+- Los módulos sin servidor/interfaz se presentan como pendientes y no se abren. Los conflictos de puerto no se terminan ni se sustituyen.
+- Se añadió el acceso Extensiones y cuentas IA, con sincronización de manifiestos, reasignación de capacidades, reserva de puertos y estado del dispositivo.
+- Se conservaron las funciones preexistentes del hub de RAG, memoria, MCP, Media, observabilidad y automatización.
+- La API del chatbot expone operaciones de módulos, extensiones, proveedores y detección de plataforma.
+
+**Interfaces**
+- Studio (4443), Taller (4442), Media (4447), MCP (4451) y Portal (3333) ya muestran navegación común de Infinity.
+- Media cuenta con Media/interface.html: crear/editar/analizar imágenes, generar/editar vídeo, elegir resolución/duración, consultar motores y registrar feedback para aprendizaje. Usa las rutas existentes del servidor Media.
+- El chatbot puede abrir los módulos implementados bajo demanda. Las interfaces y los servidores de Seguridad (4448), Sistema (4449) y Archivos (4450) aún no existen; permanecen marcados como pendientes, sin pantallas ficticias.
+
+**Extensiones y puertos reservados**
+- Infinity/extensions/catalog.json declara los módulos núcleo.
+- Infinity/extensions/module.template.json define el formato de manifiesto para añadir futuras extensiones.
+- Infinity/extension_manager.py descubre manifiestos sin importar ni ejecutar código, valida rutas relativas y permite reasignar funciones sin mover archivos.
+- Se reserva 127.0.0.1:4460-4499 para servicios futuros. Asignar un puerto es una operación lógica; el socket solo se enlaza cuando se confirma y se inicia el servicio.
+- service_manager.py descubre servicios de extensiones activadas y amplía la supervisión de procesos a Windows/macOS con psutil; se conserva la protección para no terminar procesos ajenos.
+- El puerto 8080 continúa perteneciendo a termux-mcp, externo y sin modificaciones.
+
+**Cuentas y proveedores**
+- Se añadió catálogo de Google, GitHub, OpenAI API, Anthropic/Claude API, Gemini API, APIs compatibles y Supabase.
+- Google y GitHub usan Device Flow para autorizar desde dispositivos móviles sin contraseñas. Google empieza solo con permisos de identidad; Drive/Gmail/Calendar necesitarán conectores y permisos específicos posteriores.
+- Las claves API y tokens se guardan cifrados con AES-256-GCM fuera del repositorio. Si falta cryptography, Infinity rechaza almacenar secretos en lugar de guardarlos en texto plano.
+- Guardar una credencial o autorizar una cuenta no significa que el adaptador de inferencia ya esté integrado al chat. Los adaptadores ejecutables para OpenAI, Claude y Gemini quedan como trabajo posterior.
+- ChatGPT y API tienen facturación distinta; ciertos planes Pro/Business elegibles pueden reclamar créditos API para una organización, pero Infinity sigue necesitando la clave del proyecto y el adaptador correspondiente.
+
+**Catálogo del servidor 3333 y atención a clientes**
+- Se creó Servidor/portal/catalog/apps.json, un catálogo de publicación vacío inicialmente.
+- La tienda solo muestra artefactos con published=true, status=ready, archivo real dentro del workspace y extensión de paquete permitida; si se proporciona SHA-256, debe coincidir. Los APK y builds detectados automáticamente en carpetas de trabajo ya no se presentan como aplicaciones listas.
+- Se añadió guía de publicación en Servidor/portal/catalog/README.md.
+- Se añadió atención a clientes: soporte técnico, ventas, cuenta, facturación, reportes, sugerencias y otros. Los folios/tickets se guardan en SQLite local fuera del repositorio y se pueden consultar por folio.
+- Esta primera etapa de soporte es local. Aún no envía correo, no tiene agentes remotos ni mesa de ayuda conectada a Internet.
+
+**Plataformas y dependencias**
+- Se añadió Infinity/runtime/platform.py para detectar sistema operativo, arquitectura, Python, bibliotecas, herramientas y capacidades realmente presentes.
+- Se añadieron perfiles requirements-android.txt, requirements-linux.txt, requirements-windows.txt y requirements-macos.txt, además de dependencias opcionales para inferencia, cifrado de cuentas y transcripción local.
+- install_dependencies.py primero muestra el plan. Solo instala con --install y confirmación; no compila automáticamente llama.cpp ni instala modelos o aceleradores GPU/NPU.
+- Android usa Termux y paquetes nativos de pkg; Windows/Linux/macOS usan Python/Uvicorn y su perfil. iPhone/iPad todavía no alojan el servidor local completo en esta versión; un cliente remoto seguro requerirá una futura pasarela HTTPS. Los puertos actuales siguen limitados a loopback.
+- Se agregó psutil para inspección y administración multiplataforma de procesos.
+
+**Validación y límites**
+- El workflow de GitHub Actions ahora incorpora validación de JSON y sintaxis de los módulos, API del portal, instalador y JavaScript.
+- La ejecución 47428673675 asociada al commit c1ae08b8c0376825ec236559994340ec5a3eb980 terminó en fallo inmediatamente, sin pasos del job (steps: []) ni runner asignado. No hay evidencia para atribuirlo a código o a un paso concreto.
+- La ejecución 47428853168, disparada por el commit 43ec4d800ea57719783dfa148b6d830716837c80, estaba en cola al consultar GitHub. No se marca CI como aprobada.
+- Esta sesión no tiene terminal conectada al Android del usuario; no se instalaron dependencias en el teléfono ni se inició ningún servicio real allí. La compatibilidad nativa de llama-cpp-python y las bibliotecas específicas por hardware siguen pendientes de verificación por dispositivo.
+- Los tickets locales, las credenciales cifradas, las extensiones, las pantallas de Media y los nuevos endpoints están escritos en main, pero no se afirma que estén ejecutándose en el teléfono hasta sincronizar y verificar el dispositivo.
+
+**Documentación incorporada**
+- docs/EXTENSIBILIDAD_Y_CUENTAS_INFINITY.md
+- docs/PLATAFORMAS_Y_DEPENDENCIAS_INFINITY.md
+- Servidor/portal/catalog/README.md
