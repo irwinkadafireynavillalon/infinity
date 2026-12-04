@@ -11,6 +11,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 
 from modulos.Sistema.automation.engine import list_tasks, run_task
 from modulos.Infinity.chatbot.agents.agent_embeddings import embed_texts
@@ -481,10 +482,14 @@ async def voice_transcribe(request: Request):
     encoded = body.get("audio_base64") or ""
     if "," in encoded and encoded.startswith("data:"):
         encoded = encoded.split(",", 1)[1]
-    if not encoded:
+    if not isinstance(encoded, str) or not encoded:
         raise HTTPException(status_code=400, detail="Falta audio_base64")
+    if len(encoded) > 36 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="El audio supera el límite de 25 MB.")
     try:
         raw = base64.b64decode(encoded, validate=True)
+        if len(raw) > 25 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="El audio supera el límite de 25 MB.")
     except Exception:
         raise HTTPException(status_code=400, detail="Audio base64 inválido")
     suffix = str(body.get("extension") or "webm").lstrip(".")
@@ -507,18 +512,39 @@ async def voice_transcribe(request: Request):
 
 @app.post("/voice/speak")
 async def voice_speak(request: Request):
-    """Genera voz con Piper o usa el motor de voz de Termux."""
+    """Devuelve un WAV real para que el navegador pueda reproducir la respuesta."""
     body = await request.json()
     texto = str(body.get("text") or "").strip()
     if not texto:
         raise HTTPException(status_code=400, detail="Falta el texto")
-    result = await asyncio.to_thread(sintetizar_voz, texto)
-    if not result.get("ok"):
-        raise HTTPException(status_code=503, detail=result.get("error", "Motor de voz no disponible"))
-    ruta = result.get("ruta_audio")
-    if ruta and Path(ruta).is_file():
-        return FileResponse(ruta, media_type="audio/wav", filename=Path(ruta).name)
-    return result
+    if len(texto) > 30000:
+        raise HTTPException(status_code=413, detail="El texto supera el límite de 30.000 caracteres.")
+
+    fd, audio_path = tempfile.mkstemp(prefix="infinity_reply_", suffix=".wav")
+    os.close(fd)
+    Path(audio_path).unlink(missing_ok=True)
+    try:
+        result = await asyncio.to_thread(sintetizar_voz, texto, audio_path, True)
+        if not result.get("ok"):
+            raise HTTPException(status_code=503, detail=result.get("error", "Motor de voz no disponible"))
+        ruta = result.get("ruta_audio")
+        audio_file = Path(ruta) if ruta else None
+        if not audio_file or not audio_file.is_file() or audio_file.stat().st_size <= 44:
+            raise HTTPException(status_code=503, detail="El motor no generó un archivo de audio reproducible.")
+        with audio_file.open("rb") as stream:
+            header = stream.read(12)
+        if header[:4] != b"RIFF" or header[8:12] != b"WAVE":
+            raise HTTPException(status_code=503, detail="El motor devolvió un archivo que no es WAV válido.")
+        cleanup = BackgroundTask(lambda: audio_file.unlink(missing_ok=True))
+        return FileResponse(
+            str(audio_file),
+            media_type="audio/wav",
+            filename=audio_file.name,
+            background=cleanup,
+        )
+    except Exception:
+        Path(audio_path).unlink(missing_ok=True)
+        raise
 
 
 @app.post("/embeddings")
