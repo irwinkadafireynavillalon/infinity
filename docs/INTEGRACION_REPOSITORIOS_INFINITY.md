@@ -148,6 +148,27 @@ Aporta Explorer, búsqueda, comandos de voz, lector web, limpieza de URL, navega
 4. **Calidad de producto:** instalación multiplataforma y selección de dependencias por dispositivo; pruebas Android/tableta/escritorio; estados de salud; seguridad de credenciales; catálogo de solo releases listas.
 5. **Limpieza:** retirar repositorios redundantes solo tras rescatar todo el código útil y verificar el repositorio destino.
 
+## 8. Cambios implementados en los módulos nativos de Infinity
+
+### Studio (4443)
+- Reemplazado el servidor de muestra por un panel web responsivo alineado con el sistema visual oro/plata/obsidiana/violeta de las fuentes KDF.
+- GET /tools detecta plataforma, arquitectura, versión de Python, rutas de herramientas CLI y estado del Android SDK.
+- POST /create-android-app ahora crea un esqueleto Android real en el workspace de usuario, con MainActivity Kotlin o Java, AndroidManifest, Gradle settings/build scripts, metadatos y README. Valida el nombre, el package y tamaño de código y no sobrescribe proyectos existentes.
+- GET /projects lista los proyectos creados.
+- El resultado indica explícitamente build_status=not_built: aún no compila, firma ni instala el APK.
+- Nueva utilidad: 01_IA_Internas/modulos/Studio/tools/inspeccionar_entorno.py.
+
+### Taller / Tools (4442)
+- Reemplazada la respuesta ficticia de flash-device status=ready por un endpoint seguro de diagnóstico de solo lectura.
+- GET /diagnostics y /devices consultan adb devices, fastboot devices, termux-usb y la interfaz de red con timeout.
+- /flash-device solo acepta info/diagnostics; cualquier operación de escritura o borrado devuelve HTTP 501 y explica que no está implementada.
+- Interfaz web responsiva con disponibilidad de herramientas y resultados reales de diagnóstico.
+- Nueva utilidad: 01_IA_Internas/modulos/Taller/tools/diagnostico_dispositivos.py.
+
+### Validación pendiente
+- Los cambios están escritos en main, pero no se ha confirmado un workflow CI para estos commits ni se ha probado el arranque real de ambos servicios en Android/Termux o escritorio. No marcar Studio/Taller como completamente terminados.
+- El workflow kdf-validate.yml ya incluye los dos scripts nuevos en py_compile, además de los servidores Studio/Taller. Esto permitirá que una ejecución de CI compruebe la sintaxis.
+
 ## 8. Registro de estado
 
 | Fecha | Cambio / hallazgo | Estado |
