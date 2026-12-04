@@ -765,6 +765,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
             };
         }
+        setMicState('requesting');
         try { recognition.start(); }
         catch (error) {
             setMicState('idle');
@@ -773,8 +774,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
 
     const startMediaRecording = async () => {
-        if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        if (SR) {
             startBrowserRecognition();
+            return;
+        }
+        if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+            addMessage('⚠️ No hay reconocimiento de voz ni grabador de audio disponible en este navegador.', 'bot');
+            setMicState('idle');
             return;
         }
         cancelRecordingPermission = false;
@@ -827,8 +833,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     micBtn.addEventListener('click', () => {
         if (recordingState === 'requesting') {
-            cancelRecordingPermission = true;
-            setMicState('stopping');
+            if (recognition) {
+                recognitionRestart = false;
+                setMicState('stopping');
+                try { recognition.abort(); } catch { setMicState('idle'); }
+            } else {
+                cancelRecordingPermission = true;
+                setMicState('stopping');
+            }
             return;
         }
         if (recordingState === 'recording' && mediaRecorder?.state === 'recording') {
