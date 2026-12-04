@@ -7,7 +7,7 @@ from modulos.Infinity.libs import nube
 
 logger = logging.getLogger(__name__)
 
-LLAMA_RAG_URL = os.getenv("LLAMA_RAG_URL", "http://localhost:4445/rag/query")
+LLAMA_RAG_URL = os.getenv("LLAMA_RAG_URL", "http://127.0.0.1:4445/rag/query")
 
 
 def _uses_fallback(emb_result: dict) -> bool:
@@ -37,7 +37,7 @@ def rag_query(query: str, collection: str | None = None, top_k: int = 5):
         }
 
     payload = {"query": query, "collection": collection, "top_k": top_k}
-    response = httpx.post(LLAMA_RAG_URL, json=payload)
+    response = httpx.post(LLAMA_RAG_URL, json=payload, timeout=httpx.Timeout(connect=5.0, read=30.0, write=10.0, pool=5.0))
     response.raise_for_status()
     return response.json()
 
