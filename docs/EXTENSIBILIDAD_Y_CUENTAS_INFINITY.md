@@ -23,9 +23,9 @@ La raíz modular se resuelve con INFINITY_MODULES_ROOT y los manifiestos usan ru
 
 ## Cuentas y proveedores
 
-- Google: OAuth 2.0 con PKCE y permiso inicial de identidad (openid email profile). Configura INFINITY_GOOGLE_CLIENT_ID y, opcionalmente, INFINITY_GOOGLE_REDIRECT_URI. Callback predeterminado: http://127.0.0.1:4445/integrations/google/oauth/callback.
+- Google: OAuth 2.0 Device Flow con permiso inicial de identidad (openid email profile), compatible con el teléfono sin redirección loopback. Registra un OAuth Client de tipo TVs y dispositivos de entrada limitada y configura INFINITY_GOOGLE_CLIENT_ID; INFINITY_GOOGLE_CLIENT_SECRET es opcional según el cliente. Drive, Gmail y Calendar todavía requieren conectores y permisos separados.
 - GitHub: OAuth Device Flow. Registra una OAuth App, habilita Device Flow y configura INFINITY_GITHUB_CLIENT_ID. Se solicita inicialmente read:user; permisos de repositorio se añadirán solo cuando hagan falta.
-- OpenAI API: usa una clave de proyecto API. Una suscripción ChatGPT no entrega automáticamente acceso ni saldo de API.
+- OpenAI API: usa una clave de proyecto API. ChatGPT y API tienen facturación separada. Algunas suscripciones Pro/Business elegibles pueden reclamar créditos para una organización API; Infinity sigue requiriendo una clave de proyecto para el adaptador API.
 - Claude API: usa una clave de Claude Console. La suscripción Claude y su API tienen facturación separada.
 - Gemini API: usa una clave de Google AI Studio, independiente del permiso OAuth de Google.
 - Proveedor compatible: guarda una clave para una API compatible con OpenAI; INFINITY_CUSTOM_API_BASE_URL configura su URL base.
@@ -33,7 +33,7 @@ La raíz modular se resuelve con INFINITY_MODULES_ROOT y los manifiestos usan ru
 
 Las claves API y tokens OAuth se cifran con AES-256-GCM en ~/.config/infinity/credentials.enc. La llave se crea localmente como ~/.config/infinity/vault.key; los archivos tienen permisos restrictivos y nunca se escriben en el repositorio. La dependencia opcional está en Servidor/config/requirements-integrations.txt. Si no está disponible, Infinity rechaza guardar secretos; nunca usa almacenamiento en texto plano. Desvincular elimina la credencial cifrada local; un token emitido puede requerir revocación en el portal del proveedor.
 
-Vincular una identidad no significa que todos los servicios del proveedor ya estén conectados al cerebro. Adaptadores para modelos, Drive/Calendar, repositorios y herramientas se incorporan como extensiones que consumen tokens con permiso mínimo. Cada integración debe pedir confirmación antes de cambios externos.
+Vincular una identidad o guardar una clave no significa que todos los servicios del proveedor ya estén conectados al cerebro. Adaptadores para modelos, Drive/Calendar, repositorios y herramientas se incorporan como extensiones que consumen tokens con permiso mínimo. Cada integración debe pedir confirmación antes de cambios externos.
 
 ## API local
 
@@ -42,7 +42,7 @@ Vincular una identidad no significa que todos los servicios del proveedor ya est
 - POST /extensions/reassign, /extensions/activate y /extensions/start: cambios que requieren confirmación.
 - GET /integrations/catalog: estado de proveedores sin exponer secretos.
 - POST /integrations/{provider}/credential y /disconnect: alta/baja local confirmada.
-- GET /integrations/google/oauth/start y callback PKCE.
+- POST /integrations/google/device/start y /integrations/google/device/poll.
 - POST /integrations/github/device/start y /poll.
 
 Todo se sirve desde 4445 en 127.0.0.1. No se crea otro MCP ni se toca termux-mcp 8080.
