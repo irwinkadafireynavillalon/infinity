@@ -1042,11 +1042,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         if (isCreate && isVideo) return { endpoint: '/generate-video', label: 'Creando vídeo con Infinity Media...' };
         if (isEdit   && isVideo) return { endpoint: '/edit-video',    label: 'Esperando resultado de video editado...' };
-        if (isCreate && isImage) return { endpoint: '/generate-image', label: 'Creando imagen con Infinity Media...' };\n        if (isEdit && isImage && hasThreadImage) return { endpoint: '/edit-image', label: 'Editando imagen del hilo...', useThreadImage: true };\n        if ((isCreate || isEdit) && isImage) {
-            return isEdit
-                ? { endpoint: '/edit-image',    label: 'Esperando resultado de imagen ya editada...' }
-                : { endpoint: '/generate-image', label: 'Esperando resultado de imagen generada...' };
-        }
+        if (isCreate && isImage) return { endpoint: '/generate-image', label: 'Creando imagen con Infinity Media...' };
+        if (isEdit && isImage && hasThreadImage) return { endpoint: '/edit-image', label: 'Editando imagen del hilo...', useThreadImage: true };
         return null;
     };
 
