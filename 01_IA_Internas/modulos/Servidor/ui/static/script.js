@@ -1087,6 +1087,27 @@ document.addEventListener('DOMContentLoaded', async () => {
             const loader = addLoading(mediaIntent.label);
             try {
                 const mediaBase = location.protocol + '//' + location.hostname + ':4447';
+                const imageAttachments = selectedAttachments.filter(item => item.file.type.startsWith('image/') && item.base64);
+                if (mediaIntent.endpoint === '/analyze-image' && imageAttachments.length > 1) {
+                    const reports = [];
+                    for (const item of imageAttachments) {
+                        const response = await fetch(mediaBase + '/analyze-image', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ prompt: promptText, image_base64: item.base64 })
+                        });
+                        const result = await response.json().catch(() => ({}));
+                        if (!response.ok) throw new Error(item.file.name + ': ' + (result.detail || 'falló el análisis'));
+                        reports.push('### ' + item.file.name + '\\n' + (result.analysis || 'No se obtuvo descripción.'));
+                    }
+                    removeEl(loader);
+                    const reportText = '👁️ **Análisis de ' + reports.length + ' imágenes adjuntas:**\\n\\n' + reports.join('\\n\\n');
+                    addMessage(reportText, 'bot', null, { selected_model: 'Infinity Vision' });
+                    chatHistory.push({ role: 'assistant', content: reportText, ts: now() });
+                    sendBtn.disabled = false;
+                    saveSession();
+                    return;
+                }
                 const resp = await fetch(mediaBase + mediaIntent.endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1109,7 +1130,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const opsText = Array.isArray(data.operations) && data.operations.length
                         ? `\n- **Cambios aplicados:** ${data.operations.join(', ')}`
                         : '';
-                    const botText = `✅ **Listo.** Imagen procesada para tu solicitud:\n> ${promptText}${opsText}`;
+                    const mediaLabel = data.type === 'video' ? 'Vídeo' : 'Imagen';
+                    const providerNote = data.ai_generated === false ? '\\n\\n_Nota: este resultado se procesó localmente; el motor no confirmó generación con IA._' : '';
+                    const botText = `✅ **Listo.** ${mediaLabel} procesada para tu solicitud:\n> ${promptText}${opsText}${providerNote}`;
                     const ts = now();
                     addMessage(
                         botText,
