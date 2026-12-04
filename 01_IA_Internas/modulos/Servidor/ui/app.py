@@ -594,7 +594,7 @@ async def save_global_theme(request: Request):
     except (TypeError, ValueError):
         opacity = 0.78
     background_url = str(body.get("background_url") or "").strip()
-    if background_url and not background_url.startswith("https://"):
+    if background_url and background_url != "/ui/theme/background" and not background_url.startswith("https://"):
         raise HTTPException(status_code=400, detail="El fondo externo debe usar HTTPS.")
     image_data = body.get("background_image_base64")
     if image_data:
