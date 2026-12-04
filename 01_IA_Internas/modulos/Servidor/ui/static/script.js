@@ -121,6 +121,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     checkStatus();
     setInterval(checkStatus, 15000);
 
+    // WebSocket same-origin: estado en tiempo real; la captura de micrófono
+    // sigue usando las APIs multimedia nativas del navegador con permiso explícito.
+    let infinityStatusSocket = null;
+    let statusSocketRetry = null;
+    const connectInfinityStatusSocket = () => {
+        if (infinityStatusSocket && [WebSocket.OPEN, WebSocket.CONNECTING].includes(infinityStatusSocket.readyState)) return;
+        const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        infinityStatusSocket = new WebSocket(scheme + '//' + location.host + '/ws/status');
+        infinityStatusSocket.onmessage = event => {
+            try {
+                const data = JSON.parse(event.data);
+                if (data.type === 'heartbeat' && statusDot) statusDot.className = 'status-dot online';
+            } catch {}
+        };
+        infinityStatusSocket.onclose = () => {
+            if (statusSocketRetry) clearTimeout(statusSocketRetry);
+            statusSocketRetry = setTimeout(connectInfinityStatusSocket, 5000);
+        };
+        infinityStatusSocket.onerror = () => infinityStatusSocket?.close();
+    };
+    if ('WebSocket' in window) connectInfinityStatusSocket();
+
+
     const refreshChatModels = async () => {
         if (!chatModelSelect) return;
         const provider = chatProviderSelect?.value || 'local';
