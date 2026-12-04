@@ -1079,6 +1079,7 @@ async def providers():
         {"id": "openai", "kind": "image", "configured": bool(_openai_key()), "mode": "cloud"},
         {"id": "stable_diffusion", "kind": "image", "configured": False, "mode": "local"},
         {"id": "veo", "kind": "video", "configured": bool(os.getenv("GOOGLE_CLOUD_PROJECT") and os.getenv("GOOGLE_CLOUD_STORAGE_BUCKET") and shutil.which("gcloud")), "mode": "cloud"},
+        {"id": "ffmpeg_video_edit", "kind": "video_edit", "configured": bool(shutil.which("ffmpeg")), "mode": "local", "supports_uploaded_video": True},
     ]
     base = os.getenv("STABLE_DIFFUSION_URL", "http://127.0.0.1:7860").rstrip("/")
     try:
