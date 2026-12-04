@@ -169,11 +169,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     setInterval(refreshChatProvider, 30000);
     if (chatProviderSelect) {
         chatProviderSelect.addEventListener('change', () => {
-            refreshChatModels();
             const selected = chatProviderSelect.value;
             if (selected === 'chatgpt_account') {
-                addMessage('Este mensaje usará la autorización y el consumo elegible de tu plan ChatGPT. Puedes volver a Local Infinity en cualquier momento.', 'bot');
+                const accepted = window.confirm(
+                    'Al enviar con ChatGPT, el mensaje y el contexto RAG que Infinity añada se enviarán a OpenAI. ' +
+                    'La respuesta consumirá el uso elegible de tu plan. ¿Deseas continuar con ChatGPT?'
+                );
+                if (!accepted) {
+                    chatProviderSelect.value = 'local';
+                    refreshChatModels();
+                    return;
+                }
             }
+            refreshChatModels();
         });
     }
 
