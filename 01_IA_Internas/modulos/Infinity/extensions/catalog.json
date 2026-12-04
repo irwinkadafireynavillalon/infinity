@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "product": "Infinity",
+  "port_pool": {
+    "host": "127.0.0.1",
+    "start": 4460,
+    "end": 4499,
+    "bind_on_demand": true
+  },
+  "modules": [
+    {
+      "id": "infinity",
+      "label": "Infinity · Cerebro",
+      "root": "Infinity",
+      "service_id": "infinity"
+    },
+    {
+      "id": "inference",
+      "label": "Inferencia",
+      "root": "Infinity/inference",
+      "service_id": "inference"
+    },
+    {
+      "id": "memory",
+      "label": "Memoria · RAG · Vectorial",
+      "root": "Memoria"
+    },
+    {
+      "id": "studio",
+      "label": "Studio",
+      "root": "Studio",
+      "service_id": "studio"
+    },
+    {
+      "id": "taller",
+      "label": "Taller",
+      "root": "Taller",
+      "service_id": "taller"
+    },
+    {
+      "id": "media",
+      "label": "Media",
+      "root": "Media",
+      "service_id": "media"
+    },
+    {
+      "id": "security",
+      "label": "Seguridad",
+      "root": "Seguridad",
+      "service_id": "security"
+    },
+    {
+      "id": "system",
+      "label": "Sistema",
+      "root": "Sistema",
+      "service_id": "system"
+    },
+    {
+      "id": "files",
+      "label": "Archivos",
+      "root": "Archivos",
+      "service_id": "files"
+    },
+    {
+      "id": "mcp_catalog",
+      "label": "MCP · Skills · Tools",
+      "root": "MCP",
+      "service_id": "mcp_catalog"
+    }
+  ]
+}
