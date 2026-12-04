@@ -39,3 +39,25 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .composer-icon-btn.recording{background:#ef4444!important;color:white!important;box-shadow:0 0 0 5px #ef444433}
 .msg-actions button{border-color:color-mix(in srgb,var(--kdf-accent) 45%,transparent)!important}
 @media(max-width:600px){.kdf-theme-grid{grid-template-columns:1fr 1fr}.kdf-theme-settings{padding:11px}}
+
+
+/* KDF Studio bimetallic finish + Infinity identity + multi-attachment tray */
+.infinity-mark{display:inline-flex;align-items:center;justify-content:center;color:var(--kdf-accent)}
+.infinity-mark svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 2px 5px color-mix(in srgb,var(--kdf-accent) 45%,transparent))}
+.brand-icon.infinity-mark{width:34px;height:24px;flex:0 0 34px}
+.welcome-logo.infinity-mark{width:112px;height:62px;margin-inline:auto}
+.brand-icon.infinity-mark svg path,.welcome-logo.infinity-mark svg path{stroke:var(--kdf-accent);filter:drop-shadow(0 0 3px var(--kdf-accent-2))}
+.attachment-bar{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:10px 12px;margin:0 12px 8px;border:1px solid color-mix(in srgb,var(--kdf-accent) 40%,var(--kdf-accent-2));border-radius:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--kdf-surface) 94%,#000),color-mix(in srgb,var(--kdf-surface-2) 88%,var(--kdf-accent-3)));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 22px rgba(0,0,0,.22)}
+.attachment-list{display:flex;gap:9px;overflow-x:auto;flex:1;min-width:0;padding:2px 1px 6px;scrollbar-width:thin}
+.attachment-card{position:relative;display:flex;align-items:center;gap:8px;flex:0 0 170px;min-width:0;min-height:58px;padding:7px 28px 7px 7px;border:1px solid color-mix(in srgb,var(--kdf-accent-2) 38%,transparent);border-radius:12px;background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(0,0,0,.2));box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.attachment-card-thumb{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid color-mix(in srgb,var(--kdf-accent) 55%,transparent)}
+.attachment-card-icon,.message-attachment-icon{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;border-radius:9px;background:linear-gradient(145deg,var(--kdf-accent-2),var(--kdf-accent));color:#171524;font-weight:900;font-size:1.1rem}
+.attachment-card-meta{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:.72rem;line-height:1.25;color:var(--kdf-text);overflow-wrap:anywhere}
+.attachment-card-remove{position:absolute;top:4px;right:4px;width:22px;height:22px;min-width:22px;padding:0!important;border-radius:50%!important;background:linear-gradient(145deg,#fff,var(--kdf-accent-2))!important;color:#171524!important;border:1px solid rgba(0,0,0,.3)!important;font-size:16px!important;line-height:1}
+.attachment-clear-btn{flex:0 0 auto;width:auto;padding:7px 10px!important;border-radius:10px!important;background:linear-gradient(135deg,var(--kdf-accent),var(--kdf-accent-2))!important;color:#171524!important;border:1px solid rgba(255,255,255,.25)!important;font-size:.72rem}
+.message-attachment-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:7px;margin:4px 0 8px;max-width:100%}
+.message-attachment-tile{display:flex;flex-direction:column;gap:4px;min-width:0;padding:5px;border-radius:10px;border:1px solid color-mix(in srgb,var(--kdf-accent-2) 32%,transparent);background:rgba(255,255,255,.045)}
+.message-attachment-tile img{width:100%;height:72px;object-fit:cover;border-radius:6px}
+.message-attachment-tile>span:last-child{font-size:.65rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--kdf-muted)}
+.message-attachment-icon{width:100%;height:72px;border-radius:6px}
+@media(max-width:600px){.attachment-bar{margin-inline:5px;padding:8px}.attachment-card{flex-basis:148px}.attachment-clear-btn{font-size:.65rem;padding:6px 8px!important}.message-attachment-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
