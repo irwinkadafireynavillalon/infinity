@@ -1089,7 +1089,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (mediaIntent) {
             const loader = addLoading(mediaIntent.label);
             try {
-                const mediaBase = location.protocol + '//' + location.hostname + ':4447';\n                const resp = await fetch(mediaBase + mediaIntent.endpoint, {
+                const mediaBase = location.protocol + '//' + location.hostname + ':4447';
+                const resp = await fetch(mediaBase + mediaIntent.endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ prompt: promptText, image_base64: activeImageB64, video_base64: firstMediaFile?.file.type.startsWith('video/') ? firstMediaFile.base64 : null, video_filename: firstMediaFile?.file.name || '', duration: 5, width: 1024, height: 1024 })
@@ -1107,7 +1108,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     addMessage(botText, 'bot', null, { selected_model: data.model || 'SmolVLM-256M' }, ts);
                     chatHistory.push({ role: 'assistant', content: botText, meta: { selected_model: data.model || 'SmolVLM-256M' }, ts });
                 } else if (data.url) {
-                    const resultUrl = /^https?:\\/\\//i.test(data.url) ? data.url : mediaBase + (String(data.url).startsWith('/') ? data.url : '/' + data.url);
+                    const resultUrl = (String(data.url).startsWith('http://') || String(data.url).startsWith('https://')) ? data.url : mediaBase + (String(data.url).startsWith('/') ? data.url : '/' + data.url);
                     const opsText = Array.isArray(data.operations) && data.operations.length
                         ? `\n- **Cambios aplicados:** ${data.operations.join(', ')}`
                         : '';
