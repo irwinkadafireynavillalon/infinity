@@ -5,11 +5,29 @@ try:
 except ImportError:
     pass
 
-MODULOS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IA_DIR = os.path.dirname(MODULOS_DIR)
-KDF_ROOT = os.path.dirname(IA_DIR)
-sys.path.insert(0, IA_DIR)
+from pathlib import Path
+
+# El registro central descubre la raíz; no depender de la ubicación de terminal.py.
+if os.getenv("INFINITY_MODULES_ROOT"):
+    _modules_hint = Path(os.environ["INFINITY_MODULES_ROOT"]).expanduser().resolve()
+else:
+    _modules_hint = next(
+        (parent for parent in Path(__file__).resolve().parents
+         if (parent / "Infinity" / "registry.json").is_file() and (parent / "Servidor").is_dir()),
+        None,
+    )
+if _modules_hint is None:
+    raise RuntimeError("No se encontró Infinity/registry.json; ejecuta el comando Infinity o define INFINITY_MODULES_ROOT")
+sys.path.insert(0, str(_modules_hint.parent))
+from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, service_url
 from modulos.Infinity.libs import nube
+
+MODULOS_DIR = str(MODULES_ROOT)
+IA_DIR = str(MODULES_ROOT.parent)
+KDF_ROOT = str(MODULES_ROOT.parent.parent)
+INFINITY_CHAT_URL = service_url("infinity", "/chat")
+SERVICE_PORTS = {key: int(value["port"]) for key, value in REGISTRY["services"].items()}
+PUERTOS = {**SERVICE_PORTS, "termux-mcp": 8080}
 
 ENPRESA = KDF_ROOT
 MAX_MB = 25
@@ -110,7 +128,6 @@ def guardar():
 def comando(linea):
     p = linea.split()
     c = p[0]
-    mcp = os.path.join(MODULOS_DIR, "Servidor", "mcp", "mcp_controller.sh")
     if c == "/ayuda":
         print("/estado  /modo offline|online  /skills  /herramientas  /mcp start|stop <servicio>")
         print("/recordar [cubo:] <texto>  /buscar <palabra>  /cubos  /sincronizar  /nube  /radar  /guardar  /off  /salir")
@@ -125,8 +142,10 @@ def comando(linea):
         for sub in ("Studio/tools", "Taller/tools", "Taller/herramientas"):
             d = os.path.join(MODULOS_DIR, sub)
             print(f"{sub}: " + (", ".join(sorted(os.listdir(d))) if os.path.isdir(d) else "-"))
-    elif c == "/mcp" and len(p) == 3 and p[1] in ("start", "stop") and p[2] in PUERTOS:
-        ejecutar(["bash", mcp, p[1], p[2]])
+    elif c == "/mcp" and len(p) == 3 and p[1] in ("start", "stop") and p[2] in SERVICE_PORTS:
+        ejecutar([sys.executable, "-m", "modulos.Infinity.service_manager", p[1], p[2]])
+    elif c == "/mcp" and len(p) == 3 and p[2] in ("8080", "termux-mcp"):
+        print("termux-mcp 8080 es externo y no se inicia, detiene ni modifica desde Infinity.")
     elif c == "/recordar" and len(p) > 1:
         texto = linea.split(None, 1)[1]
         m = re.match(r"^(\w+):\s*(.+)$", texto)
@@ -170,7 +189,7 @@ def comando(linea):
     elif c == "/guardar":
         guardar()
     elif c == "/off":
-        ejecutar(["bash", mcp, "stop", "all"])
+        ejecutar([sys.executable, "-m", "modulos.Infinity.service_manager", "stop-managed"])
         return False
     elif c == "/salir":
         return False
@@ -180,7 +199,7 @@ def comando(linea):
 
 def preguntar(hist):
     cuerpo = json.dumps({"messages": hist, "max_tokens": 512}).encode()
-    r = urllib.request.Request("http://127.0.0.1:4444/v1/chat/completions", cuerpo, {"Content-Type": "application/json"})
+    r = urllib.request.Request(INFINITY_CHAT_URL, cuerpo, {"Content-Type": "application/json"})
     return json.load(urllib.request.urlopen(r, timeout=300))["choices"][0]["message"]["content"]
 
 def main():
