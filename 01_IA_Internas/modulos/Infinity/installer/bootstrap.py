@@ -97,7 +97,7 @@ def main() -> int:
     # Primera ejecución instala el núcleo; --repair permite repetirlo sin tocar datos.
     if args.repair or not STATE_FILE.exists():
         report["core_install"] = install_core()
-    if args.install_backend:
+    if args.install_backend or not STATE_FILE.exists():
         report["backend_install"] = install_backend(report["family"])
 
     models = Path(report["models_dir"])
