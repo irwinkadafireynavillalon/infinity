@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#100b1c"><title>Infinity Media</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,"Segoe UI",sans-serif;background:#0d0019;color:#f0f0f5}
+*{box-sizing:border-box}body{margin:0;padding:16px;max-width:1100px;margin-inline:auto}
+h1,h2{color:#ffd700}h1{font-size:1.5rem}h2{font-size:1.05rem}
+.panel{background:#160028;border:1px solid rgba(255,215,0,.28);border-radius:14px;padding:14px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+label{display:block;margin:8px 0;color:#d6cadd;font-size:.9rem}
+textarea,input,select,button{width:100%;padding:10px;border-radius:8px;border:1px solid #69547b;background:#100b1c;color:#fff;margin-top:5px}
+textarea{min-height:88px;resize:vertical}button{cursor:pointer;background:#ffd700;color:#1a0027;font-weight:700}
+button.secondary{background:#bfc1cc;color:#1a0027}button:disabled{opacity:.5;cursor:wait}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}nav a{padding:8px 10px;border:1px solid #6c557e;border-radius:8px;color:#ffd700;text-decoration:none}
+.muted{color:#a89bb6;font-size:.85rem}.status{white-space:pre-wrap;overflow-wrap:anywhere}
+.result img,.result video{max-width:100%;max-height:520px;border-radius:10px;margin-top:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+@media(max-width:560px){body{padding:10px}.row{display:grid;grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>🎨 Infinity Media</h1><p class="muted">Editor multimedia. Los botones usan los motores y proveedores que ya estén instalados o configurados.</p></header>
+<nav>
+<a href="http://127.0.0.1:4445/">✦ Chat Infinity</a><a href="http://127.0.0.1:4442/">🔧 Taller</a><a href="http://127.0.0.1:4443/">📱 Studio</a><a href="http://127.0.0.1:4451/">🔌 MCP</a><a href="http://127.0.0.1:3333/">🛍️ Servidor</a>
+</nav>
+<section class="panel">
+<h2>Entrada de imagen</h2>
+<label>Imagen de referencia (opcional para crear; necesaria para editar o analizar)<input id="image" type="file" accept="image/*"></label>
+<div id="preview" class="muted">Sin imagen seleccionada.</div>
+<label>Instrucciones<textarea id="prompt" placeholder="Describe qué quieres crear, cambiar o analizar..."></textarea></label>
+<div class="row"><label>Duración de vídeo<input id="duration" type="number" min="1" max="20" value="5"></label><label>Resolución<select id="size"><option value="512">512 × 512</option><option value="768">768 × 768</option><option value="1024">1024 × 1024</option></select></label></div>
+<div class="grid">
+<button data-action="generate-image">✨ Crear imagen</button><button data-action="edit-image">🖌️ Editar imagen</button>
+<button data-action="analyze-image">👁️ Analizar imagen</button><button data-action="generate-video">🎬 Crear vídeo</button>
+<button data-action="edit-video">🎞️ Editar vídeo desde imagen</button>
+</div>
+</section>
+<section class="panel">
+<h2>Resultado</h2><div id="status" class="status muted">Listo para recibir instrucciones.</div><div id="result" class="result"></div>
+<div class="row"><button class="secondary" id="providers">Ver motores disponibles</button><button class="secondary" id="learning">Ver aprendizaje</button></div><div id="extra" class="muted"></div>
+</section>
+<script>
+(function(){
+const $=id=>document.getElementById(id);let imageData=null,lastFilename="";
+$("image").addEventListener("change",()=>{
+ const file=$("image").files&&$("image").files[0];if(!file){imageData=null;$("preview").textContent="Sin imagen seleccionada.";return;}
+ const reader=new FileReader();reader.onload=()=>{imageData=reader.result;$("preview").innerHTML='<img src="'+imageData+'" alt="Vista previa" style="max-width:100%;max-height:220px;border-radius:8px">';};reader.readAsDataURL(file);
+});
+async function act(action){
+ const prompt=$("prompt").value.trim();if(!prompt){$("status").textContent="Escribe primero qué necesitas.";return;}
+ if(["edit-image","analyze-image","edit-video"].includes(action)&&!imageData){$("status").textContent="Selecciona una imagen para esta acción.";return;}
+ const button=document.querySelector('[data-action="'+action+'"]');button.disabled=true;$("status").textContent="Infinity Media está trabajando…";$("result").replaceChildren();
+ try{
+  const response=await fetch("/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+   prompt:prompt,image_base64:imageData,duration:Math.max(1,Math.min(20,Number($("duration").value)||5)),
+   width:Number($("size").value)||512,height:Number($("size").value)||512
+  })});
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||data.error||"Error "+response.status);
+  $("status").textContent=data.analysis||("✅ "+(data.type||"resultado")+" · "+(data.model||"motor disponible")+" · "+(data.operations||[]).join(", "));
+  if(data.url){
+   const url=data.url;
+   if(data.type==="video"){const v=document.createElement("video");v.src=url;v.controls=true;$("result").appendChild(v);}
+   else{const img=document.createElement("img");img.src=url;img.alt="Resultado de Infinity Media";$("result").appendChild(img);}
+   const link=document.createElement("a");link.href=url;link.download=data.filename||"";link.textContent="Descargar resultado";link.style.color="#ffd700";$("result").appendChild(link);
+   lastFilename=data.filename||"";
+   const feedback=document.createElement("div");feedback.className="panel";
+   feedback.innerHTML='<h2>Enseñar a Infinity</h2><label>Valoración<select id="rating"><option value="5">5 — Excelente</option><option value="4">4 — Bueno</option><option value="3">3 — Regular</option><option value="2">2 — Malo</option><option value="1">1 — Muy malo</option></select></label><label>Estilo preferido<input id="style" placeholder="Realista, cinematográfico, anime…"></label><label>Correcciones<textarea id="correction"></textarea></label><button id="save-feedback">Guardar aprendizaje</button>';
+   $("result").appendChild(feedback);
+   $("save-feedback").onclick=async()=>{const r=await fetch("/learning/feedback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({filename:lastFilename,rating:Number($("rating").value),preferred_style:$("style").value,correction:$("correction").value})});const d=await r.json();$("extra").textContent=r.ok?"Preferencias guardadas.":(d.detail||"No se pudo guardar.");};
+  }
+ }catch(error){$("status").textContent="No se pudo completar la acción: "+error.message;}
+ finally{button.disabled=false;}
+}
+document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>act(b.dataset.action)));
+$("providers").onclick=async()=>{try{const r=await fetch("/providers");const d=await r.json();$("extra").textContent=JSON.stringify(d.providers,null,2);}catch(e){$("extra").textContent=e.message;}};
+$("learning").onclick=async()=>{try{const r=await fetch("/learning/profile");const d=await r.json();$("extra").textContent=JSON.stringify(d.learning,null,2);}catch(e){$("extra").textContent=e.message;}};
+})();
+</script>
+</body></html>
