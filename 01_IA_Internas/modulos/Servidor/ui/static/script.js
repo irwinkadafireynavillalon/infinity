@@ -131,6 +131,66 @@ document.addEventListener('DOMContentLoaded', async () => {
     refreshBrainCapabilities();
     setInterval(refreshBrainCapabilities, 15000);
 
+    // ── Dynamic module launcher (core modules + extension services) ──
+    const moduleShortcuts = document.getElementById('module-shortcuts');
+    const refreshModuleShortcuts = async () => {
+        if (!moduleShortcuts) return;
+        try {
+            const response = await fetch('/modules/catalog', { signal: AbortSignal.timeout(5000) });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const data = await response.json();
+            moduleShortcuts.replaceChildren();
+            const modules = (data.modules || []).filter(item => !['infinity', 'inference'].includes(item.id));
+            modules.forEach(item => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'nav-link-btn module-shortcut';
+                const state = item.status === 'available' || item.status === 'degraded' ? 'En línea'
+                    : item.status === 'not_implemented' ? 'Pendiente' : item.status === 'port_conflict' ? 'Conflicto' : 'Apagado';
+                const icon = item.id.includes('studio') ? '📱' : item.id.includes('taller') ? '🔧'
+                    : item.id.includes('media') ? '🎨' : item.id.includes('mcp') ? '🔌'
+                    : item.id.includes('portal') ? '🛍️' : item.id.includes('security') ? '🛡️'
+                    : item.id.includes('system') ? '⚙️' : item.id.includes('files') ? '📁' : '🧩';
+                button.textContent = icon + ' ' + item.label + ' · ' + state;
+                button.disabled = !item.implemented;
+                button.title = item.implemented ? ('Puerto ' + item.port + ' · ' + state)
+                    : 'Este módulo todavía no tiene servidor/interfaz implementado.';
+                button.addEventListener('click', async () => {
+                    if (item.status === 'port_conflict') {
+                        addMessage('⚠️ El puerto ' + item.port + ' está ocupado por otro proceso. Infinity no lo detendrá ni abrirá ese servicio.', 'bot');
+                        return;
+                    }
+                    if (!item.running) {
+                        if (!window.confirm('¿Iniciar ' + item.label + ' en el puerto ' + item.port + '?')) return;
+                        button.disabled = true;
+                        try {
+                            const result = await fetch('/modules/action', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ service: item.id, action: 'start', confirm: true })
+                            });
+                            const details = await result.json().catch(() => ({}));
+                            if (!result.ok) throw new Error(details.detail?.detail || details.detail || 'No se pudo iniciar el módulo.');
+                        } catch (error) {
+                            addMessage('❌ ' + String(error.message || error), 'bot');
+                            button.disabled = false;
+                            refreshModuleShortcuts();
+                            return;
+                        }
+                    }
+                    window.open(item.url, '_blank', 'noopener');
+                    refreshModuleShortcuts();
+                });
+                moduleShortcuts.appendChild(button);
+            });
+            if (!modules.length) moduleShortcuts.textContent = 'No hay módulos registrados.';
+        } catch (error) {
+            moduleShortcuts.textContent = 'No se pudo consultar el catálogo de módulos: ' + String(error.message || error);
+        }
+    };
+    refreshModuleShortcuts();
+    setInterval(refreshModuleShortcuts, 15000);
+
     // ── History sidebar ───────────────────────────────────
     const renderHistory = () => {
         historyList.innerHTML = '';
