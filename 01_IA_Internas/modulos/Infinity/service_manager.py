@@ -46,7 +46,7 @@ def _managed_pid(service_id: str) -> int | None:
     if not _alive(pid):
         return None
     try:
-        command = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\\x00", b" ").decode("utf-8", "ignore")
+        command = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\x00", b" ").decode("utf-8", "ignore")
         expected = str(SERVICES[service_id].get("app") or "")
         if "uvicorn" not in command or not expected or expected not in command:
             return None
