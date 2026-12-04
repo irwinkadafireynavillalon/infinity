@@ -16,8 +16,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const uploadBtn      = document.getElementById('upload-btn');
     const promptFile     = document.getElementById('prompt-file');
     const attachBar      = document.getElementById('attachment-bar');
-    const attachThumb    = document.getElementById('attachment-thumb');
-    const attachName     = document.getElementById('attachment-name');
+    const attachmentList = document.getElementById('attachment-list');
     const removeAttBtn   = document.getElementById('remove-attachment-btn');
     const micBtn         = document.getElementById('mic-btn');
     const settingsToggle = document.getElementById('settings-toggle');
@@ -38,6 +37,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let chatHistory      = [];   // [{role, content, ts}]
     let sessions         = JSON.parse(localStorage.getItem('inf_sessions') || '[]');
     let currentSessionId = null;
+    let attachedFiles    = [];
     let attachedFile     = null;
     let attachedBase64   = null;
     let attachedExtractedText = null;
@@ -633,54 +633,110 @@ document.addEventListener('DOMContentLoaded', async () => {
     const removeEl   = el => { try { if (el?.parentNode) el.parentNode.removeChild(el); } catch {} };
 
     // ── File attachment ───────────────────────────────────
+    const syncAttachmentAliases = () => {
+        attachedFile = attachedFiles[0]?.file || null;
+        attachedBase64 = attachedFiles[0]?.base64 || null;
+        attachedExtractedText = attachedFiles
+            .filter(item => item.extractedText)
+            .map(item => '[Archivo: ' + item.file.name + ']\\n' + item.extractedText)
+            .join('\\n\\n');
+    };
+
+    const renderAttachmentTray = () => {
+        attachmentList.replaceChildren();
+        attachedFiles.forEach((item, index) => {
+            const card = document.createElement('div');
+            card.className = 'attachment-card';
+            if (item.file.type.startsWith('image/') && item.base64) {
+                const thumb = document.createElement('img');
+                thumb.className = 'attachment-card-thumb';
+                thumb.src = item.base64;
+                thumb.alt = 'Vista previa: ' + item.file.name;
+                card.appendChild(thumb);
+            } else {
+                const icon = document.createElement('span');
+                icon.className = 'attachment-card-icon';
+                icon.textContent = item.file.type.startsWith('video/') ? '▶' : '▤';
+                card.appendChild(icon);
+            }
+            const meta = document.createElement('span');
+            meta.className = 'attachment-card-meta';
+            meta.textContent = item.file.name + (item.loading ? ' · leyendo…' : item.error ? ' · no leído' : item.extractedText ? ' · listo' : '');
+            card.appendChild(meta);
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'attachment-card-remove';
+            remove.title = 'Quitar ' + item.file.name;
+            remove.textContent = '×';
+            remove.addEventListener('click', () => {
+                attachedFiles.splice(index, 1);
+                syncAttachmentAliases();
+                renderAttachmentTray();
+            });
+            card.appendChild(remove);
+            attachmentList.appendChild(card);
+        });
+        attachBar.classList.toggle('hidden', attachedFiles.length === 0);
+        removeAttBtn.classList.toggle('hidden', attachedFiles.length === 0);
+    };
+
     const clearAttachment = () => {
-        attachedFile = null; attachedBase64 = null; attachedExtractedText = null;
+        attachedFiles = [];
+        syncAttachmentAliases();
         promptFile.value = '';
-        attachBar.classList.add('hidden');
-        attachThumb.style.display = 'none';
-        attachThumb.src = '';
-        attachName.textContent = '';
+        renderAttachmentTray();
     };
 
     uploadBtn.addEventListener('click', () => promptFile.click());
     removeAttBtn.addEventListener('click', clearAttachment);
 
     promptFile.addEventListener('change', async () => {
-        const file = promptFile.files?.[0]; if (!file) return;
-        if (file.size > 15 * 1024 * 1024) {
-            promptFile.value = '';
-            addMessage('⚠️ El lector de documentos admite archivos de hasta 15 MiB.', 'bot');
+        const incoming = Array.from(promptFile.files || []);
+        promptFile.value = '';
+        if (!incoming.length) return;
+        const merged = [...attachedFiles.map(item => item.file), ...incoming];
+        const unique = merged.filter((file, index, all) => all.findIndex(other => other.name === file.name && other.size === file.size && other.lastModified === file.lastModified) === index);
+        if (unique.length > 10) {
+            addMessage('⚠️ Puedes adjuntar como máximo 10 archivos por mensaje.', 'bot');
             return;
         }
-        attachedFile = file;
-        attachedExtractedText = null;
-        attachedBase64 = await readB64(file);
-        attachName.textContent = file.name;
-        if (file.type.startsWith('image/')) {
-            attachThumb.src = attachedBase64;
-            attachThumb.style.display = 'block';
-        } else {
-            attachThumb.style.display = 'none';
+        const oversized = unique.find(file => file.size > 15 * 1024 * 1024);
+        if (oversized) {
+            addMessage('⚠️ "' + oversized.name + '" supera el límite de 15 MiB por archivo.', 'bot');
+            return;
         }
-        attachBar.classList.remove('hidden');
-        const isMedia = file.type.startsWith('image/') || file.type.startsWith('video/');
-        if (!isMedia) {
-            attachName.textContent = file.name + ' · leyendo documento…';
+        const totalBytes = unique.reduce((sum, file) => sum + file.size, 0);
+        if (totalBytes > 50 * 1024 * 1024) {
+            addMessage('⚠️ El conjunto de adjuntos no puede superar 50 MiB para proteger la memoria del teléfono.', 'bot');
+            return;
+        }
+        const previous = new Map(attachedFiles.map(item => [item.file.name + ':' + item.file.size + ':' + item.file.lastModified, item]));
+        attachedFiles = unique.map(file => previous.get(file.name + ':' + file.size + ':' + file.lastModified) || { file, base64: null, extractedText: '', loading: true, error: '' });
+        syncAttachmentAliases();
+        renderAttachmentTray();
+        for (const item of attachedFiles) {
+            if (item.base64 || item.error) continue;
             try {
-                const response = await fetch('/documents/read', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ filename: file.name, content_base64: attachedBase64 })
-                });
-                const result = await response.json();
-                if (!response.ok) throw new Error(result.detail || 'No se pudo leer el documento');
-                attachedExtractedText = result.text || '';
-                attachName.textContent = file.name + ' · documento leído (' + result.characters + ' caracteres)';
-                if (result.truncated) attachName.textContent += ' · texto parcial';
+                item.base64 = await readB64(item.file);
+                if (!item.file.type.startsWith('image/') && !item.file.type.startsWith('video/')) {
+                    const response = await fetch('/documents/read', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ filename: item.file.name, content_base64: item.base64 })
+                    });
+                    const result = await response.json();
+                    if (!response.ok) throw new Error(result.detail || 'No se pudo leer el documento');
+                    item.extractedText = result.text || '';
+                    item.truncated = Boolean(result.truncated);
+                }
+                item.loading = false;
             } catch (error) {
-                attachName.textContent = file.name + ' · error de lectura';
-                addMessage('⚠️ No pude leer el documento: ' + String(error.message || error), 'bot');
+                item.loading = false;
+                item.error = String(error.message || error);
+                addMessage('⚠️ No pude procesar "' + item.file.name + '": ' + item.error, 'bot');
             }
+            syncAttachmentAliases();
+            renderAttachmentTray();
         }
     });
 
@@ -961,9 +1017,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (isVision && !isEdit) return { endpoint: '/analyze-image', label: 'Analizando imagen del hilo con SmolVLM...', useThreadImage: true };
             return { endpoint: '/edit-image', label: 'Esperando resultado de imagen editada (siguiendo el hilo)...', useThreadImage: true };
         }
-        if (isCreate && isVideo) return { endpoint: '/generate-video', label: 'Esperando resultado de video generado...' };
+        if (isCreate && isVideo) return { endpoint: '/generate-video', label: 'Creando vídeo con Infinity Media...' };
         if (isEdit   && isVideo) return { endpoint: '/edit-video',    label: 'Esperando resultado de video editado...' };
-        if ((isCreate || isEdit) && isImage) {
+        if (isCreate && isImage) return { endpoint: '/generate-image', label: 'Creando imagen con Infinity Media...' };\n        if (isEdit && isImage && hasThreadImage) return { endpoint: '/edit-image', label: 'Editando imagen del hilo...', useThreadImage: true };\n        if ((isCreate || isEdit) && isImage) {
             return isEdit
                 ? { endpoint: '/edit-image',    label: 'Esperando resultado de imagen ya editada...' }
                 : { endpoint: '/generate-image', label: 'Esperando resultado de imagen generada...' };
@@ -978,7 +1034,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!userText && !attachedFile) return;
 
         const promptText     = userText || 'Procesar archivo adjunto';
-        const hasFile        = Boolean(attachedFile);
+        const hasFile        = attachedFiles.length > 0;
         const fileType       = attachedFile?.type || '';
         const fileName       = attachedFile?.name || '';
         const currentB64     = attachedBase64;
@@ -992,7 +1048,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         hideWelcome();
 
         // User bubble
-        const userMedia = hasFile ? { preview: currentB64, type: filePreviewType, name: fileName } : null;
+        const userMedia = hasFile ? { preview: currentB64, type: filePreviewType, name: attachedFiles.map(item => item.file.name).join(', '), attachments: attachedFiles.map(item => ({name:item.file.name,type:item.file.type,preview:item.file.type.startsWith('image/')?item.base64:null})) } : null;
         addMessage(promptText, 'user', userMedia);
         const modelPromptText = attachedExtractedText
             ? promptText + '\n\n[Contenido extraído del documento ' + fileName + ']\n' + attachedExtractedText
@@ -1001,17 +1057,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         userInput.value = ''; autoResize(); clearAttachment();
         sendBtn.disabled = true;
 
-        const mediaIntent = (fileType.startsWith('image/') || fileType.startsWith('video/'))
-            ? detectMedia(promptText, hasFile, Boolean(threadImageB64)) : null;
-        const activeImageB64 = currentB64 || (mediaIntent?.useThreadImage ? threadImageB64 : null);
+        const firstMediaFile = attachedFiles.find(item => item.file.type.startsWith('image/') || item.file.type.startsWith('video/'));
+        const hasMediaFile = Boolean(firstMediaFile);
+        const mediaIntent = detectMedia(promptText, hasMediaFile, Boolean(threadImageB64));
+        const activeImageB64 = firstMediaFile?.base64 || (mediaIntent?.useThreadImage ? threadImageB64 : null);
 
         if (mediaIntent) {
             const loader = addLoading(mediaIntent.label);
             try {
-                const resp = await fetch(mediaIntent.endpoint, {
+                const mediaBase = location.protocol + '//' + location.hostname + ':4447';\n                const resp = await fetch(mediaBase + mediaIntent.endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ prompt: promptText, image_base64: activeImageB64 })
+                    body: JSON.stringify({ prompt: promptText, image_base64: activeImageB64, video_base64: firstMediaFile?.file.type.startsWith('video/') ? firstMediaFile.base64 : null, video_filename: firstMediaFile?.file.name || '', duration: 5, width: 1024, height: 1024 })
                 });
                 const rawText = await resp.text();
                 let data = {};
