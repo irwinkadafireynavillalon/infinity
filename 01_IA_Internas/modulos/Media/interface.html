@@ -26,15 +26,16 @@ nav{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}nav a{padding:8px 10p
 <a href="http://127.0.0.1:4445/">✦ Chat Infinity</a><a href="http://127.0.0.1:4442/">🔧 Taller</a><a href="http://127.0.0.1:4443/">📱 Studio</a><a href="http://127.0.0.1:4451/">🔌 MCP</a><a href="http://127.0.0.1:3333/">🛍️ Servidor</a>
 </nav>
 <section class="panel">
-<h2>Entrada de imagen</h2>
-<label>Imagen de referencia (opcional para crear; necesaria para editar o analizar)<input id="image" type="file" accept="image/*"></label>
-<div id="preview" class="muted">Sin imagen seleccionada.</div>
+<h2>Entrada multimedia</h2>
+<label>Imagen de referencia (opcional para crear; necesaria para editar o analizar imagen)<input id="image" type="file" accept="image/*"></label>
+<label>Vídeo original (para editar un clip real; MP4, MOV, WEBM, MKV o AVI, máximo 80 MB)<input id="video" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo,.m4v"></label>
+<div id="preview" class="muted">Sin imagen ni vídeo seleccionado.</div>
 <label>Instrucciones<textarea id="prompt" placeholder="Describe qué quieres crear, cambiar o analizar..."></textarea></label>
 <div class="row"><label>Duración de vídeo<input id="duration" type="number" min="1" max="20" value="5"></label><label>Resolución<select id="size"><option value="512">512 × 512</option><option value="768">768 × 768</option><option value="1024">1024 × 1024</option></select></label></div>
 <div class="grid">
 <button data-action="generate-image">✨ Crear imagen</button><button data-action="edit-image">🖌️ Editar imagen</button>
 <button data-action="analyze-image">👁️ Analizar imagen</button><button data-action="generate-video">🎬 Crear vídeo</button>
-<button data-action="edit-video">🎞️ Editar vídeo desde imagen</button>
+<button data-action="edit-video">🎞️ Editar vídeo cargado (o crear desde imagen)</button>
 </div>
 </section>
 <section class="panel">
@@ -43,22 +44,29 @@ nav{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}nav a{padding:8px 10p
 </section>
 <script>
 (function(){
-const $=id=>document.getElementById(id);let imageData=null,lastFilename="";
+const $=id=>document.getElementById(id);let imageData=null,videoData=null,videoFilename="",lastFilename="";
 $("image").addEventListener("change",()=>{
- const file=$("image").files&&$("image").files[0];if(!file){imageData=null;$("preview").textContent="Sin imagen seleccionada.";return;}
- const reader=new FileReader();reader.onload=()=>{imageData=reader.result;$("preview").innerHTML='<img src="'+imageData+'" alt="Vista previa" style="max-width:100%;max-height:220px;border-radius:8px">';};reader.readAsDataURL(file);
+ const file=$("image").files&&$("image").files[0];if(!file){imageData=null;renderPreview();return;}
+ const reader=new FileReader();reader.onload=()=>{imageData=reader.result;renderPreview();};reader.readAsDataURL(file);
+});
+function renderPreview(){const box=$("preview");box.replaceChildren();if(imageData){const img=document.createElement("img");img.src=imageData;img.alt="Vista previa de imagen";img.style.cssText="max-width:100%;max-height:220px;border-radius:8px";box.appendChild(img);}if(videoData){const video=document.createElement("video");video.src=videoData;video.controls=true;video.style.cssText="max-width:100%;max-height:220px;border-radius:8px";box.appendChild(video);}if(!imageData&&!videoData)box.textContent="Sin imagen ni vídeo seleccionado.";}
+$("video").addEventListener("change",()=>{
+ const file=$("video").files&&$("video").files[0];if(!file){videoData=null;videoFilename="";renderPreview();return;}
+ if(file.size>80*1024*1024){$("status").textContent="El vídeo supera el límite de 80 MB."; $("video").value="";return;}
+ const reader=new FileReader();reader.onload=()=>{videoData=reader.result;videoFilename=file.name;renderPreview();};reader.onerror=()=>{$("status").textContent="No se pudo leer el archivo de vídeo.";};reader.readAsDataURL(file);
 });
 async function act(action){
  const prompt=$("prompt").value.trim();if(!prompt){$("status").textContent="Escribe primero qué necesitas.";return;}
- if(["edit-image","analyze-image","edit-video"].includes(action)&&!imageData){$("status").textContent="Selecciona una imagen para esta acción.";return;}
+ if(["edit-image","analyze-image"].includes(action)&&!imageData){$("status").textContent="Selecciona una imagen para esta acción.";return;}
+ if(action==="edit-video"&&!videoData&&!imageData){$("status").textContent="Selecciona un vídeo original o una imagen de referencia.";return;}
  const button=document.querySelector('[data-action="'+action+'"]');button.disabled=true;$("status").textContent="Infinity Media está trabajando…";$("result").replaceChildren();
  try{
   const response=await fetch("/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-   prompt:prompt,image_base64:imageData,duration:Math.max(1,Math.min(20,Number($("duration").value)||5)),
+   prompt:prompt,image_base64:imageData,video_base64:action==="edit-video"?videoData:null,video_filename:videoFilename,duration:Math.max(1,Math.min(120,Number($("duration").value)||5)),
    width:Number($("size").value)||512,height:Number($("size").value)||512
   })});
   const data=await response.json();if(!response.ok)throw new Error(data.detail||data.error||"Error "+response.status);
-  const summary=(data.type==="video"&&data.ai_generated===false?"⚠️ Vídeo procedural de respaldo (no IA)":"✅ "+(data.type||"resultado")+" · "+(data.model||"motor disponible"));
+  const summary=(data.type==="video"&&data.ai_generated===false?(data.mode==="local-video-processing"?"✅ Clip de vídeo editado localmente (FFmpeg; no IA)":"⚠️ Vídeo procedural de respaldo (no IA)"):"✅ "+(data.type||"resultado")+" · "+(data.model||"motor disponible"));
   $("status").textContent=data.analysis||(summary+" · "+(data.operations||[]).join(", "));
   if(data.url){
    const url=data.url;
