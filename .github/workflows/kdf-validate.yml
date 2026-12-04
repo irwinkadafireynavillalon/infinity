@@ -58,12 +58,5 @@ jobs:
       - name: Validate shell syntax
         run: |
           bash -n 01_IA_Internas/modulos/Terminal/bashrc_infinity.sh
-          bash -n 01_IA_Internas/modulos/Servidor/mcp/mcp_controller.sh
-          bash -n 01_IA_Internas/modulos/Servidor/mcp/auto_controller.sh
-          bash -n 01_IA_Internas/modulos/Servidor/mcp/encender.sh
-          bash -n 01_IA_Internas/modulos/Servidor/lanzadores/start_all.sh
-          bash -n 01_IA_Internas/modulos/Servidor/llama/run_server.sh
-          bash -n 01_IA_Internas/modulos/Servidor/ui/run_ui.sh
-          bash -n 01_IA_Internas/modulos/Servidor/lanzadores/run_media.sh
-          bash -n 01_IA_Internas/modulos/Servidor/lanzadores/run_studio.sh
-          bash -n 01_IA_Internas/modulos/Servidor/lanzadores/run_taller.sh
+          bash -n 01_IA_Internas/modulos/Servidor/mcp/run_mcp.sh
+          bash -n 01_IA_Internas/modulos/Servidor/lanzadores/start_lx.sh
