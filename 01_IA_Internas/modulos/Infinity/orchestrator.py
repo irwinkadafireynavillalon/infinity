@@ -11,7 +11,7 @@ import urllib.request
 from typing import Any
 
 from modulos.Infinity.registry import REGISTRY, module_path
-from modulos.Infinity.extension_manager import all_routes, capability_definitions, capability_owner, extension_catalog, service_definitions
+from modulos.Infinity.extension_manager import all_routes, capability_definitions, capability_owner, extension_catalog, service_definitions, module_supports_capability
 
 MODELS_DIR = module_path(*REGISTRY["runtime"]["model_dir"].split("/"))
 
@@ -43,8 +43,12 @@ def capability_status() -> dict[str, Any]:
     definitions = capability_definitions()
     for key, spec in definitions.items():
         kind = spec.get("kind", "code")
+        owner = capability_owner(key)
+        implemented = module_supports_capability(owner, key)
         port: int | None = None
-        if kind == "service":
+        if not implemented:
+            status = "not_implemented"
+        elif kind == "service":
             service_spec = services.get(str(spec.get("service", "")))
             if not service_spec:
                 status = "not_available"
@@ -75,7 +79,8 @@ def capability_status() -> dict[str, Any]:
             "id": key,
             "name": spec.get("label", key),
             "status": status,
-            "module": capability_owner(key),
+            "module": owner,
+            "implemented": implemented,
             "port": port,
         })
     return {
