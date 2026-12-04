@@ -214,3 +214,81 @@ Avances identificados en el árbol y archivos consultados (no equivalen por sí 
 - GitHub reporta una anotación de fallo, pero los endpoints de logs y pasos no entregaron contenido (BlobNotFound / lista vacía). Por ello no es posible atribuir con certeza el fallo a un archivo concreto.
 - La validación existente comprueba sintaxis de `Servidor/ui/app.py`, `Media/server.py`, tres módulos de voz, `static/script.js`, `bashrc_infinity.sh` y `mcp_controller.sh`. No incluye todavía todos los archivos nuevos del núcleo (`Infinity/orchestrator.py`, `Sistema/automation/engine.py` y `Servidor/portal/app.py`).
 - **No se declara validación aprobada.** Próximo paso: obtener diagnóstico de CI accesible y validar también los nuevos archivos del cerebro; después comprobar arranque real en Termux.
+
+
+### 2026-12-04 — Segundo ciclo: servidor propio, registro central y arranque por palabra clave
+
+**Nueva autorización e instrucciones del usuario**
+- El usuario autorizó adaptar funciones ya existentes a Infinity y eliminar scripts cuando su función ya haya sido sustituida y no aporten una capacidad independiente.
+- Tecnologías solicitadas: Llama, Python, «Uvinco» (interpretado como **Uvicorn**) y «Sepabase» (interpretado como **Supabase**).
+- El usuario preguntó si podemos crear un servidor propio de inferencia para no depender del proceso `llama-server`.
+- El usuario pidió que todo se active con el comando **`Infinity`** y que los scripts no dependan de rutas rígidas a otros archivos; la ubicación debe resolverse desde un registro central.
+
+**Arquitectura incorporada**
+- Se creó `Infinity/registry.json` como fuente única para:
+  - puertos, módulos, aplicaciones ASGI y rutas de salud;
+  - capacidades y sus ubicaciones;
+  - palabras clave de enrutamiento;
+  - puntos de entrada de la consola;
+  - configuración de Python, Uvicorn y el backend de inferencia.
+- Se creó `Infinity/registry.py` para descubrir la raíz modular automáticamente o mediante `INFINITY_MODULES_ROOT`, y resolver rutas relativas a esa raíz.
+- Se creó `Infinity/service_manager.py`: arranca servicios registrados con Uvicorn, guarda PID/logs fuera del repositorio, comprueba salud y solo detiene procesos que puede identificar como iniciados por Infinity. Si un puerto está ocupado por otro proceso, lo reporta y no lo mata.
+- El comando `Infinity` de `Terminal/bashrc_infinity.sh` descubre el registro, inicia únicamente inferencia 4444, chat Infinity 4445 y catálogo MCP 4451, abre la interfaz web y entra a la consola. `off` detiene únicamente los procesos registrados por Infinity.
+- El catálogo 4451 consulta el servicio externo `termux-mcp` 8080; el registro no incluye 8080 como servicio administrable. No se inicia, detiene ni modifica.
+- Se centralizaron también las rutas de configuración, herramientas y puntos de entrada usados por la consola.
+- Se conservó Supabase en `Infinity/libs/nube.py`, ahora resolviendo sus archivos de configuración desde el registro modular.
+
+**Servidor propio de inferencia**
+- Se creó `Infinity/inference/server.py`, un servidor FastAPI/Uvicorn propio en 4444 con API compatible con OpenAI:
+  - `GET /health`
+  - `GET /v1/models`
+  - `POST /admin/load`
+  - `POST /v1/chat/completions` con streaming SSE.
+- El backend previsto es **`llama-cpp-python` como biblioteca**, no el proceso externo `llama-server`. El motor de ejecución GGUF sigue siendo llama.cpp; lo que cambia es que el servidor/API y la gestión de modelos pertenecen a Infinity.
+- Se añadió `Servidor/config/requirements-inference.txt` como dependencia opcional. No se instala automáticamente porque compilar el backend C/C++ en Android/Termux depende de la arquitectura y toolchain.
+- Se documentó la arquitectura en `Infinity/inference/README.md`.
+- El chat 4445 ahora consulta la salud del servidor propio, solicita la carga del modelo por `/admin/load` y envía la conversación a la API de Infinity. No mata procesos ni inicia `llama-server`.
+- Si el backend nativo falta, el chat informa la causa; no cae silenciosamente al servidor antiguo. Si el puerto 4444 está ocupado por un servidor ajeno, el administrador lo informa como conflicto y no lo termina.
+
+**Limpieza de scripts reemplazados**
+Se eliminaron los lanzadores/controladores cuyas funciones pasaron al registro y al administrador único:
+- `Servidor/api/run_api.sh` (API 4446 retirada).
+- `Servidor/lanzadores/run_memory.sh` (Memoria integrada como capacidad interna).
+- `Servidor/llama/run_server.sh`, `Servidor/ui/run_ui.sh`.
+- `Servidor/lanzadores/run_media.sh`, `run_studio.sh`, `run_taller.sh`, `run_portal.sh`, `start_all.sh`.
+- `Servidor/mcp/auto_controller.sh`, `encender.sh`, `mcp_controller.sh`.
+- Se conserva `Servidor/mcp/run_mcp.sh` porque corresponde al puente externo 8080; Infinity no lo invoca ni lo administra.
+- Se conservan otros scripts que todavía tienen funciones independientes (por ejemplo, el lanzador legacy del orquestador de Sistema y utilidades de respaldo/validación).
+
+**Integración de código**
+- `Servidor/ui/app.py` ya usa el registro para rutas de inferencia, Media, estado y administración de servicios.
+- `Infinity/orchestrator.py` carga las 14 capacidades y reglas de enrutamiento desde `registry.json`, en lugar de duplicar rutas y palabras clave.
+- `Infinity/libs/orchestrator_router.py` resuelve el directorio GGUF desde el registro.
+- `Terminal/terminal.py` usa el cerebro 4445 para conversar, y el registro para rutas, estado, herramientas y gestión de servicios.
+- Uvicorn quedó declarado en `Servidor/config/requirements.txt`.
+- El workflow de GitHub Actions se amplió para validar sintaxis Python, JavaScript, JSON, scripts shell, registro central y reglas de enrutamiento.
+
+**Commits clave de esta etapa**
+- Registro, resolución de rutas, inferencia y administrador: `280bde88cbd4dc580a4f8f0826c5ee11d07741d9`, `3dd68330949630b02615c2febc7897191018f935`, `fb23b50a7a8deceaa42efdc3ff7b98d419ab4454`, `2c84e573fdb1dc1ba311528e1a0e87805f432b7e`.
+- Chat conectado al servidor propio: `2771607c5a61625ac863c6973f0473437f5b4221`, `58d87254af4fdff490f97c8dd8eb95dd377c5644`, `408a8f7ca66070288e3b733b031e5b3d3ae1c5e4`.
+- Registro central de capacidades y rutas: `337a1ccff400deb9f3df07165cdde069cd73cf31`, `585438ca35e8b5ba003ccc9d216b38b73cca5151`.
+- Arranque por comando `Infinity`: `11ee4c1bf53f313e8737fd107bc38e25496f1b81`, `102a6a3bd59a30480a7cf820190b5fbf29021aff`.
+- Seguridad de PID/puertos: `a526be587389c850c7b4473c2dcbe466d4326b7e`, `205ed60230226faaac5fd7a6b3668f20ec89f038`, `d0b4afd8a7813d82761ba85bcdaf0180484b1e39`.
+- Limpieza de lanzadores reemplazados: commits de eliminación entre `e696e81c7c82287fb6b31991c9da0e33fef1b955` y `1b68f08207718d375af215019a3377b04794888e`.
+- CI ampliada: `eb6f5fa6b8c765a5df83a92dcb39391b873b117a`, ajustada tras la limpieza en `e35a45f4fa6a1bb725bff66948e8194d9923ce88`.
+
+**Estado de validación y limitaciones**
+- Los cambios se escribieron directamente en `main`; no se creó una rama de pruebas.
+- GitHub confirmó los commits y lecturas posteriores de los archivos.
+- El workflow se amplió, pero aún no se ha podido recuperar una ejecución asociada a los últimos commits. No se declara CI aprobada.
+- No hay acceso de ejecución a la instalación Android/Termux del usuario desde esta sesión. Por tanto, no se afirma que Uvicorn, `llama-cpp-python`, el servidor propio o el comando de shell estén funcionando en el teléfono.
+- `llama-cpp-python` no se instaló ni compiló. Es una dependencia nativa opcional que debe comprobarse para la arquitectura real del teléfono. Hasta que esté disponible, la API propia puede iniciar y reportará Inferencia como **Parcial**, pero no generará texto local.
+- Seguridad (4448), Sistema (4449) y Archivos (4450) siguen registrados sin aplicación ASGI; se muestran como **no implementados**. No se inventaron interfaces ni se abrió ningún puerto para ellos.
+- El catálogo MCP 4451 y el chat 4445 se mantienen separados: Infinity consulta herramientas, pero no ejecuta cambios externos sin permisos.
+- El historial de conversación conserva las decisiones técnicas relevantes, sin almacenar claves ni secretos.
+
+**Siguiente paso técnico**
+1. Verificar en Termux la versión de Python, Uvicorn y compatibilidad/instalación de `llama-cpp-python`.
+2. Comprobar arranque por `Infinity`, API 4444, chat 4445, MCP 4451 y conexión de solo lectura a 8080.
+3. Resolver cualquier error de importación o compatibilidad antes de marcar el cerebro como terminado.
+4. Completar el contrato de herramientas/confirmaciones y después habilitar interfaces módulo por módulo.
