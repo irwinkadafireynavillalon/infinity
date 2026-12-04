@@ -556,7 +556,7 @@ video.inline-media { max-height: 280px; }
     text-align: center;
 }
 
-/* Mobile composer: keep the prompt on its own full-width row. */
+/* Mobile composer: compact controls stay out of the typing area. */
 @media (max-width: 560px) {
     .composer-wrap {
         padding: 8px 10px max(12px, env(safe-area-inset-bottom));
@@ -564,43 +564,18 @@ video.inline-media { max-height: 280px; }
         z-index: 20;
     }
     .composer {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-areas:
-            "actions provider model"
-            "input input send";
-        align-items: center;
+        display: flex;
+        align-items: flex-end;
         gap: 7px;
         width: 100%;
         padding: 9px 10px;
         border-radius: 18px;
     }
-    .composer-actions-left { grid-area: actions; }
-    .chat-provider-wrap {
-        grid-area: provider;
-        min-width: 0;
-        width: 100%;
-        margin: 0;
-    }
-    .chat-model-wrap {
-        grid-area: model;
-        min-width: 0;
-        width: 100%;
-        margin: 0;
-    }
-    .chat-provider-select,
-    .chat-model-select {
-        display: block;
-        width: 100%;
-        min-width: 0;
-        max-width: none;
-        padding: 8px 5px;
-        font-size: .68rem;
-    }
+    .composer-actions-left { flex: 0 0 auto; }
     #user-input {
-        grid-area: input;
         display: block;
-        width: 100%;
+        flex: 1 1 auto;
+        width: 0;
         min-width: 0;
         min-height: 42px;
         max-height: 120px;
@@ -622,13 +597,9 @@ video.inline-media { max-height: 280px; }
         border-color: var(--gold);
         outline: 2px solid rgba(255,215,0,.16);
     }
-    #user-input::placeholder {
-        color: var(--text-dim);
-        opacity: 1;
-    }
+    #user-input::placeholder { color: var(--text-dim); opacity: 1; }
     .send-btn {
-        grid-area: send;
-        justify-self: end;
+        flex: 0 0 42px;
         width: 42px;
         height: 42px;
     }
