@@ -386,7 +386,7 @@ async def chat(request: Request):
     if not inference_health.get("backend_available"):
         raise HTTPException(
             status_code=503,
-            detail="El servidor propio de inferencia está activo, pero falta llama-cpp-python. Instala un backend compatible con Termux; Infinity no ejecutará llama-server como sustituto.",
+            detail="El servidor de inferencia está activo, pero no se detecta un backend local compatible. Instala o configura llama-server o llama-cpp-python.",
         )
 
     current_model = await _current_loaded_model()
