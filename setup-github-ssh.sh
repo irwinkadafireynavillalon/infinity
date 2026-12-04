@@ -12,6 +12,19 @@ else
 fi
 chmod 600 "$KEY"
 chmod 644 "$KEY.pub"
+CONFIG="$HOME/.ssh/config"
+touch "$CONFIG"
+chmod 600 "$CONFIG"
+if ! grep -q "IdentityFile $KEY" "$CONFIG"; then
+  cat >>"$CONFIG" <<EOF
+
+Host github.com
+  HostName github.com
+  User git
+  IdentityFile $KEY
+  IdentitiesOnly yes
+EOF
+fi
 echo
 echo "=== COPIA SOLO ESTA CLAVE PÚBLICA EN GitHub ==="
 cat "$KEY.pub"
