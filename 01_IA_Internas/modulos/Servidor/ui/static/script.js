@@ -240,7 +240,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 button.type = 'button';
                 button.className = 'nav-link-btn module-shortcut';
                 const state = item.status === 'available' || item.status === 'degraded' ? 'En línea'
-                    : item.status === 'not_implemented' ? 'Pendiente' : item.status === 'port_conflict' ? 'Conflicto' : 'Apagado';
+                    : item.status === 'not_implemented' || !item.implemented ? 'Sin implementar'
+                    : item.status === 'port_conflict' ? 'Conflicto' : 'Apagado';
                 const icon = item.id.includes('studio') ? '📱' : item.id.includes('taller') ? '🔧'
                     : item.id.includes('media') ? '🎨' : item.id.includes('mcp') ? '🔌'
                     : item.id.includes('portal') ? '🛍️' : item.id.includes('security') ? '🛡️'
@@ -248,7 +249,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 button.textContent = icon + ' ' + item.label + ' · ' + state;
                 button.disabled = !item.implemented;
                 button.title = item.implemented ? ('Puerto ' + item.port + ' · ' + state)
-                    : 'Este módulo todavía no tiene servidor/interfaz implementado.';
+                    : 'Pendiente de desarrollo: todavía no tiene servidor/interfaz implementado.';
                 button.addEventListener('click', async () => {
                     if (item.status === 'port_conflict') {
                         addMessage('⚠️ El puerto ' + item.port + ' está ocupado por otro proceso. Infinity no lo detendrá ni abrirá ese servicio.', 'bot');
@@ -636,7 +637,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // ── Settings ──────────────────────────────────────────
-    settingsToggle.addEventListener('click', () => settingsPanel.classList.toggle('hidden'));
+    settingsToggle.addEventListener('click', () => {
+        settingsPanel.classList.toggle('hidden');
+        hubPanel?.classList.add('hidden');
+        if (window.innerWidth <= 768) sidebar.classList.add('collapsed');
+    });
     closeSettings.addEventListener('click', () => settingsPanel.classList.add('hidden'));
     saveSettings.addEventListener('click', async () => {
         try {
