@@ -5,6 +5,7 @@ import os
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
@@ -464,7 +465,8 @@ async def mcp_status():
     # 8080 se consulta solo como dependencia externa: nunca se controla desde Infinity.
     try:
         async with httpx.AsyncClient(timeout=1.5) as client:
-            r = await client.get(service_url("mcp_catalog") .replace(":4451", ":8080") + "/health")
+            external_port = int(REGISTRY["services"]["mcp_catalog"]["external_dependency"]["port"])
+            r = await client.get(f"http://127.0.0.1:{external_port}/health")
         results["termux_mcp"] = {"port": 8080, "label": "termux-mcp (externo, solo lectura)", "status": "online" if r.status_code in (200, 401) else f"http_{r.status_code}"}
     except Exception:
         results["termux_mcp"] = {"port": 8080, "label": "termux-mcp (externo, solo lectura)", "status": "offline"}
