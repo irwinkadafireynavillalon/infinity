@@ -6,3 +6,6 @@ numpy==2.5.5
 pillow==13.0.0
 pydantic==2.14.3
 pyflakes==4.1.0
+
+# Servidor ASGI de todas las interfaces Infinity
+uvicorn>=0.30,<1.0
