@@ -981,7 +981,7 @@ async def constructor_context(request: Request):
         context = await asyncio.to_thread(build_constructor_context, prompt)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"No se pudo preparar el contexto del Constructor: {exc}") from exc
-    record_event("constructor", "contexto preparado", status="ready")
+    record_event("constructor", "contexto preparado")
     return context
 
 
