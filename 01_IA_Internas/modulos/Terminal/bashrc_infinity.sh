@@ -83,17 +83,16 @@ off() {
 
   if [[ -f "$STATE_FILE" ]]; then
     while IFS= read -r svc; do
-      if [[ -n "$svc" && "$svc" != "server" && "$svc" != "ui" ]]; then
+      if [[ -n "$svc" ]]; then
         bash "$CTRL" stop "$svc" >/dev/null 2>&1
+        echo "Detenido por Infinity: $svc"
       fi
     done < "$STATE_FILE"
     rm -f "$STATE_FILE"
   fi
-  bash "$CTRL" stop server >/dev/null 2>&1
-  bash "$CTRL" stop ui >/dev/null 2>&1
 
   termux-wake-unlock 2>/dev/null
-  echo "apagado"
+  echo "Infinity cerrado."
 }
 
 _inf_archivos() {
