@@ -93,6 +93,44 @@ document.addEventListener('DOMContentLoaded', async () => {
     checkStatus();
     setInterval(checkStatus, 15000);
 
+    // ── Unified brain capability overview ─────────────────
+    const capabilityPanel = document.getElementById('brain-capabilities');
+    const refreshBrainCapabilities = async () => {
+        if (!capabilityPanel) return;
+        try {
+            const response = await fetch('/orchestrator/status', { signal: AbortSignal.timeout(4000) });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const data = await response.json();
+            capabilityPanel.replaceChildren();
+            const heading = document.createElement('strong');
+            heading.textContent = 'Estado del cerebro Infinity';
+            capabilityPanel.appendChild(heading);
+            const summary = document.createElement('p');
+            summary.textContent = (data.model_count || 0) + ' modelos locales detectados · ' +
+                (data.loaded_model || 'sin modelo cargado') + ' · memoria: ' +
+                (data.memory_count ?? '—') + ' documentos';
+            capabilityPanel.appendChild(summary);
+            const list = document.createElement('ul');
+            list.className = 'capability-list';
+            (data.capabilities || []).forEach(item => {
+                const row = document.createElement('li');
+                const label = document.createElement('span');
+                label.textContent = item.name;
+                const status = document.createElement('span');
+                const names = { available: 'Disponible', offline: 'Desconectado', not_available: 'No disponible' };
+                status.textContent = names[item.status] || item.status;
+                status.className = 'capability-state ' + item.status;
+                row.append(label, status);
+                list.appendChild(row);
+            });
+            capabilityPanel.appendChild(list);
+        } catch (error) {
+            capabilityPanel.textContent = 'No se pudo consultar el estado del cerebro. ' + String(error.message || error);
+        }
+    };
+    refreshBrainCapabilities();
+    setInterval(refreshBrainCapabilities, 15000);
+
     // ── History sidebar ───────────────────────────────────
     const renderHistory = () => {
         historyList.innerHTML = '';
