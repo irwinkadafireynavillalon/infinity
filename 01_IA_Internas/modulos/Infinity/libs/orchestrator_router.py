@@ -29,7 +29,9 @@ RULES = [
             "código", "codigo", "programar", "programa", "python", "kotlin", "java",
             "javascript", "html", "css", "bash", "script", "api", "fastapi", "sql",
             "git", "android", "gradle", "bug", "error", "función", "funcion", "clase",
-            "cli", "studio", "json", "regex", "compilar", "apk", "typescript", "react",
+            "cli", "studio", "json", "regex", "compilar", "apk", "typescript", "react", "constructor",
+            "interfaz", "interface", "modifica", "modificar", "construye", "construir",
+            "implementa", "frontend", "front-end",
         ],
     ),
     (
