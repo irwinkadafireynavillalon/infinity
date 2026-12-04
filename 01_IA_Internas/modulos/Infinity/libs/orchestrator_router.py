@@ -2,7 +2,7 @@ from modulos.Infinity.registry import REGISTRY, module_path
 
 MODELS_DIR = module_path(*REGISTRY["runtime"]["model_dir"].split("/"))
 
-# Modelos GGUF dañados o incompatibles con llama-server chat que no deben seleccionarse
+# Modelos GGUF dañados o incompatibles con el flujo de chat que no deben seleccionarse
 EXCLUDED_CHAT_MODELS = {
     "gemma-3-270m.Q8_0.gguf",
     "multilingual-e5-small-q8_0.gguf",
