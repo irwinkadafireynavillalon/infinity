@@ -5,6 +5,9 @@ Backend: llama-cpp-python (biblioteca). No requiere ejecutar llama-server.
 from __future__ import annotations
 
 import os
+import gc
+import importlib.util
+import json
 import threading
 import time
 import uuid
@@ -38,7 +41,7 @@ def _select_model(requested: str | None = None) -> Path:
     candidates = _available_models()
     if not candidates:
         raise HTTPException(status_code=503, detail=f"No hay modelos GGUF válidos en {_models_dir()}")
-    if requested:
+    if requested and requested not in ("auto", "default"):
         candidate = Path(requested)
         if not candidate.is_absolute():
             candidate = _models_dir() / candidate.name
@@ -70,6 +73,9 @@ def load_model(requested: str | None = None) -> str:
         context = int(os.getenv("INFINITY_N_CTX", REGISTRY["runtime"].get("default_context", 2048)))
         threads = int(os.getenv("INFINITY_THREADS", REGISTRY["runtime"].get("default_threads", 4)))
         try:
+            _MODEL = None
+            _MODEL_PATH = None
+            gc.collect()
             instance = Llama(model_path=str(target), n_ctx=context, n_threads=threads, verbose=False)
         except Exception as exc:
             raise HTTPException(status_code=503, detail=f"No se pudo cargar {target.name}: {exc}") from exc
@@ -84,6 +90,7 @@ def health():
         "status": "ok",
         "service": "infinity_inference",
         "backend": "llama-cpp-python",
+        "backend_available": importlib.util.find_spec("llama_cpp") is not None,
         "model_loaded": _MODEL is not None,
         "model": _MODEL_PATH.name if _MODEL_PATH else None,
     }
@@ -150,7 +157,8 @@ async def chat_completions(request: Request):
                 except Exception as exc:
                     yield "data: " + __import__("json").dumps({"error": str(exc)}) + "\n\n"
             return StreamingResponse(events(), media_type="text/event-stream")
-        result = await __import__("asyncio").to_thread(_completion, messages, body)
+        import asyncio
+        result = await asyncio.to_thread(_completion, messages, body)
         return JSONResponse(result)
     except HTTPException:
         raise
