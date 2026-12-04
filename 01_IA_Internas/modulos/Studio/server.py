@@ -1,12 +1,21 @@
+from __future__ import annotations
+
+import json
 import os
+import re
 import shutil
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-app = FastAPI(title="Infinity Studio")
+from .tools.inspeccionar_entorno import inspect_environment
 
-STUDIO_TOOLS = ["javac", "kotlinc", "adb", "antigravity-cli", "gemini", "copilot", "claude", "git"]
+app = FastAPI(title="Infinity Studio", version="2.0.0")
+WORKSPACE = Path(
+    os.getenv("INFINITY_STUDIO_WORKSPACE", Path.home() / ".infinity" / "studio" / "projects")
+).expanduser()
 
 
 class AndroidAppRequest(BaseModel):
@@ -16,52 +25,305 @@ class AndroidAppRequest(BaseModel):
     java_code: str | None = None
 
 
-@app.get("/", response_class=HTMLResponse)
-def home():
-    tools_status = "".join(
-        f"<li><span>{t}</span><span class='badge'>{'Disponible' if shutil.which(t) else 'No instalado'}</span></li>"
-        for t in STUDIO_TOOLS
+def _project_slug(value: str) -> str:
+    slug = re.sub(r"[^A-Za-z0-9_-]+", "-", value.strip()).strip("-_")
+    if not slug:
+        raise HTTPException(status_code=422, detail="El nombre del proyecto no es válido.")
+    return slug[:64]
+
+
+def _validate_package(value: str) -> str:
+    package = value.strip()
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*){1,8}", package):
+        raise HTTPException(status_code=422, detail="El identificador debe tener formato de paquete, por ejemplo com.infinity.miapp.")
+    return package
+
+
+def _write_project(req: AndroidAppRequest) -> dict:
+    if req.kotlin_code and req.java_code:
+        raise HTTPException(status_code=422, detail="Envía Kotlin o Java, no ambos archivos a la vez.")
+    source = req.kotlin_code if req.kotlin_code is not None else req.java_code
+    if source is not None and len(source) > 250_000:
+        raise HTTPException(status_code=413, detail="El archivo fuente supera el límite de 250 KB.")
+
+    slug = _project_slug(req.name)
+    package = _validate_package(req.package)
+    WORKSPACE.mkdir(parents=True, exist_ok=True)
+    project_dir = WORKSPACE / slug
+    if project_dir.exists():
+        raise HTTPException(status_code=409, detail=f"Ya existe un proyecto con el nombre {slug}.")
+
+    source_dir = project_dir / "app" / "src" / "main" / "java" / Path(*package.split("."))
+    source_dir.mkdir(parents=True, exist_ok=False)
+    (project_dir / "app" / "src" / "main").mkdir(parents=True, exist_ok=True)
+
+    is_java = req.java_code is not None
+    if is_java:
+        default_source = (
+            f"package {package};\n\n"
+            "import android.app.Activity;\n"
+            "import android.os.Bundle;\n"
+            "import android.widget.TextView;\n\n"
+            "public class MainActivity extends Activity {\n"
+            "    @Override protected void onCreate(Bundle savedInstanceState) {\n"
+            "        super.onCreate(savedInstanceState);\n"
+            "        TextView view = new TextView(this);\n"
+            "        view.setText(\"Hola desde Infinity Studio\");\n"
+            "        view.setTextSize(22f);\n"
+            "        setContentView(view);\n"
+            "    }\n"
+            "}\n"
+        )
+        source_file = source_dir / "MainActivity.java"
+    else:
+        default_source = (
+            f"package {package}\n\n"
+            "import android.app.Activity\n"
+            "import android.os.Bundle\n"
+            "import android.widget.TextView\n\n"
+            "class MainActivity : Activity() {\n"
+            "    override fun onCreate(savedInstanceState: Bundle?) {\n"
+            "        super.onCreate(savedInstanceState)\n"
+            "        setContentView(TextView(this).apply {\n"
+            "            text = \"Hola desde Infinity Studio\"\n"
+            "            textSize = 22f\n"
+            "            setPadding(32, 32, 32, 32)\n"
+            "        })\n"
+            "    }\n"
+            "}\n"
+        )
+        source_file = source_dir / "MainActivity.kt"
+
+    final_source = (source or default_source).strip() + "\n"
+    if not re.search(r"(?m)^\s*package\s+", final_source):
+        final_source = f"package {package}\n\n" + final_source
+    source_file.write_text(final_source, encoding="utf-8")
+
+    manifest = f'''<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:allowBackup="true"
+        android:label="{slug}"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+'''
+    (project_dir / "app" / "src" / "main" / "AndroidManifest.xml").write_text(manifest, encoding="utf-8")
+
+    agp = os.getenv("INFINITY_ANDROID_AGP_VERSION", "8.9.1")
+    kotlin = os.getenv("INFINITY_KOTLIN_VERSION", "2.1.10")
+    compile_sdk = int(os.getenv("INFINITY_ANDROID_COMPILE_SDK", "35"))
+    (project_dir / "settings.gradle.kts").write_text(
+        'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\n'
+        'dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\n'
+        f'rootProject.name = "{slug}"\ninclude(":app")\n',
+        encoding="utf-8",
     )
-    return f"""<!DOCTYPE html>
+    (project_dir / "build.gradle.kts").write_text(
+        'plugins {\n'
+        f'    id("com.android.application") version "{agp}" apply false\n'
+        f'    id("org.jetbrains.kotlin.android") version "{kotlin}" apply false\n'
+        '}\n',
+        encoding="utf-8",
+    )
+    (project_dir / "app" / "build.gradle.kts").write_text(
+        'plugins {\n    id("com.android.application")\n    id("org.jetbrains.kotlin.android")\n}\n\n'
+        'android {\n'
+        f'    namespace = "{package}"\n'
+        f'    compileSdk = {compile_sdk}\n'
+        '    defaultConfig {\n'
+        f'        applicationId = "{package}"\n'
+        '        minSdk = 23\n'
+        f'        targetSdk = {compile_sdk}\n'
+        '        versionCode = 1\n'
+        '        versionName = "1.0"\n'
+        '    }\n'
+        '}\n',
+        encoding="utf-8",
+    )
+    (project_dir / "gradle.properties").write_text(
+        "org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8\n"
+        "android.useAndroidX=true\n"
+        "kotlin.code.style=official\n",
+        encoding="utf-8",
+    )
+    metadata = {
+        "name": req.name.strip(),
+        "slug": slug,
+        "package": package,
+        "language": "java" if is_java else "kotlin",
+        "created_by": "Infinity Studio",
+        "build_status": "not_built",
+    }
+    (project_dir / "infinity-project.json").write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    (project_dir / "README.md").write_text(
+        f"# {req.name.strip()}\n\n"
+        "Proyecto Android creado por Infinity Studio.\n\n"
+        f"- Paquete: {package}\n"
+        f"- Lenguaje: {'Java' if is_java else 'Kotlin'}\n"
+        "- Estado: estructura creada; compilación no ejecutada.\n"
+        "- Requiere JDK, Android SDK y Gradle disponibles en el entorno de compilación.\n",
+        encoding="utf-8",
+    )
+    environment = inspect_environment()
+    return {
+        "status": "created",
+        "name": req.name.strip(),
+        "slug": slug,
+        "package": package,
+        "language": metadata["language"],
+        "path": str(project_dir),
+        "build_status": "not_built",
+        "build_tools_ready": bool(
+            shutil.which("java")
+            and shutil.which("gradle")
+            and environment["android_sdk"]["exists"]
+        ),
+        "message": "Se creó la estructura y el código fuente. Todavía no se ha compilado ni instalado.",
+    }
+
+
+HTML = r"""<!doctype html>
 <html lang="es">
 <head>
-<meta charset="UTF-8"><title>Infinity Studio (4443)</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090a0f"><title>Infinity Studio</title>
 <style>
-body{{background:linear-gradient(135deg,#1d002b,#3a0057);color:#f0f0f0;font-family:Arial,sans-serif;margin:0;padding:24px;}}
-.card{{max-width:780px;margin:auto;background:#260038;border:2px solid #ffd700;border-radius:14px;padding:24px;box-shadow:0 0 20px rgba(255,215,0,.35);}}
-h1{{color:#ffd700;margin-top:0;}}
-ul{{list-style:none;padding:0;}}
-li{{display:flex;justify-content:space-between;padding:8px 12px;margin:6px 0;background:#180024;border:1px solid #c0c0c0;border-radius:8px;}}
-.badge{{color:#ffd700;font-weight:bold;}}
-.btn{{display:inline-block;margin-top:14px;padding:10px 16px;background:#ffd700;color:#260038;text-decoration:none;border-radius:8px;font-weight:bold;}}
+:root{color-scheme:dark;--bg:#090a0f;--panel:#14131c;--panel2:#0f1018;--gold:#e5c158;--gold2:#ffdf73;--silver:#c8cdd6;--muted:#9ba2b2;--purple:#9d4edd;--border:#40354d;--green:#2bd67b;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top right,#26143b 0,#090a0f 42%);color:#f5f4f8;font:15px system-ui,Segoe UI,sans-serif}
+header{padding:22px max(16px,calc((100% - 1120px)/2));border-bottom:1px solid var(--border);background:#090a0fd9;position:sticky;top:0;z-index:4;backdrop-filter:blur(12px)}
+.brand{font-size:1.35rem;font-weight:850;color:var(--gold2);letter-spacing:.04em}.sub{color:var(--muted);font-size:.88rem;margin-top:4px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}nav a{color:var(--silver);text-decoration:none;padding:8px 11px;border:1px solid var(--border);border-radius:9px}nav a:hover{border-color:var(--gold);color:var(--gold2)}
+main{max-width:1120px;margin:22px auto;padding:0 16px 40px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{background:linear-gradient(145deg,#171520,#101018);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 12px 28px #0005}.wide{grid-column:1/-1}
+h1{font-size:1.35rem;margin:0 0 8px;color:var(--gold2)}h2{font-size:1rem;color:var(--silver);margin:0 0 13px}
+p{color:var(--muted);line-height:1.5}.tool-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tool{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;background:var(--panel2);border:1px solid #282433;border-radius:10px;margin-top:7px}
+.good{color:var(--green)}.bad{color:var(--red)}.pill{font-size:.78rem;font-weight:700}
+label{display:block;color:var(--silver);font-size:.88rem;margin:10px 0 5px}input,textarea,select{width:100%;padding:11px;border:1px solid #4b4058;border-radius:9px;background:#0b0b12;color:#fff;font:inherit}textarea{min-height:140px;resize:vertical}
+button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a440);color:#15121a;font-weight:800;padding:11px 15px;border-radius:10px;cursor:pointer;margin-top:12px}button:disabled{opacity:.5;cursor:wait}
+.status{background:#0b0b12;border:1px solid #332b40;padding:12px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--silver);min-height:44px}
+.project{padding:11px;border:1px solid #30293a;border-radius:10px;margin-top:8px;background:#0e0d15}.project strong{color:var(--gold2)}.small{font-size:.8rem;color:var(--muted)}
+@media(max-width:720px){.grid,.tool-groups{grid-template-columns:1fr}.wide{grid-column:auto}header{position:static}}
 </style>
 </head>
 <body>
-<div class="card"><nav style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px;"><a class="btn" href="http://127.0.0.1:4445/">✦ Chat Infinity</a><a class="btn" href="http://127.0.0.1:4442/">🔧 Taller</a><a class="btn" href="http://127.0.0.1:4443/">📱 Studio</a><a class="btn" href="http://127.0.0.1:4447/">🎨 Media</a><a class="btn" href="http://127.0.0.1:4451/">🔌 MCP</a><a class="btn" href="http://127.0.0.1:3333/">🛍️ Servidor</a></nav>
-  <h1>Infinity Studio — Desarrollo Android &amp; CLIs (Puerto 4443)</h1>
-  <p>Modo actual: <strong>{os.getenv("KDF_AI_MODE", "offline")}</strong></p>
-  <h3>Herramientas detectadas en este dispositivo:</h3>
-  <ul>{tools_status}</ul>
-  <a class="btn" href="http://localhost:4445">← Volver al Chatbot Infinity (4445)</a>
-  <a class="btn" style="background:#c0c0c0" href="http://localhost:4442">Ir a Taller (4442)</a>
-</div>
-</body></html>"""
+<header><div class="brand">∞ INFINITY STUDIO</div><div class="sub">Entorno de creación y desarrollo · Puerto 4443</div>
+<nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4442/">Taller / Tools</a><a href="http://127.0.0.1:4447/">Media</a><a href="http://127.0.0.1:4451/">MCP · Skills</a><a href="http://127.0.0.1:3333/">Catálogo</a></nav></header>
+<main><section class="grid">
+<div class="card wide"><h1>Studio: desarrollo y creación</h1><p>Comprueba las herramientas instaladas y crea estructuras de proyectos Android. La creación genera archivos fuente; no afirma que la app compile hasta pasar una compilación real.</p><div id="summary" class="status">Leyendo el entorno…</div></div>
+<div class="card"><h2>Herramientas del dispositivo</h2><div id="tools" class="tool-groups"></div><button id="refresh" type="button">Actualizar diagnóstico</button></div>
+<div class="card"><h2>SDK Android</h2><div id="sdk" class="status">Consultando…</div><p class="small">La instalación de SDKs o dependencias requiere una acción explícita fuera de esta inspección.</p></div>
+<div class="card"><h2>Crear proyecto Android</h2><form id="create">
+<label for="name">Nombre del proyecto</label><input id="name" required maxlength="64" value="MiProyectoInfinity">
+<label for="package">Paquete</label><input id="package" required value="com.infinity.miproyecto">
+<label for="language">Lenguaje</label><select id="language"><option value="kotlin">Kotlin</option><option value="java">Java</option></select>
+<label for="source">Código de MainActivity (opcional)</label><textarea id="source" placeholder="Deja vacío para generar una pantalla inicial básica."></textarea>
+<button id="submit" type="submit">Crear estructura del proyecto</button></form></div>
+<div class="card"><h2>Resultado</h2><div id="result" class="status">Todavía no se ha creado ningún proyecto desde esta sesión.</div></div>
+<div class="card wide"><h2>Proyectos de Studio</h2><div id="projects" class="status">Cargando proyectos…</div><button id="reloadProjects" type="button">Actualizar proyectos</button></div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);
+async function loadTools(){
+ const r=await fetch("/tools");const d=await r.json();
+ $("summary").textContent="Plataforma: "+d.platform+" · Arquitectura: "+d.architecture+" · Python: "+d.python+"\nDirectorio: "+d.workspace;
+ $("tools").replaceChildren();
+ for(const [group,items] of Object.entries(d.tools||{})){
+  const box=document.createElement("div");const title=document.createElement("strong");title.textContent=group.replaceAll("_"," ");box.appendChild(title);
+  for(const [name,item] of Object.entries(items)){const row=document.createElement("div");row.className="tool";const label=document.createElement("span");label.textContent=name;const state=document.createElement("span");state.className="pill "+(item.available?"good":"bad");state.textContent=item.available?"Disponible":"No instalado";row.append(label,state);box.appendChild(row);}
+  $("tools").appendChild(box);
+ }
+ $("sdk").textContent=JSON.stringify(d.android_sdk,null,2);
+}
+async function loadProjects(){
+ const r=await fetch("/projects");const d=await r.json();$("projects").replaceChildren();
+ if(!d.projects||!d.projects.length){$("projects").textContent="Aún no hay proyectos.";return;}
+ for(const p of d.projects){const el=document.createElement("div");el.className="project";const name=document.createElement("strong");name.textContent=p.name;const meta=document.createElement("div");meta.className="small";meta.textContent=(p.package||"Sin paquete")+" · "+(p.language||"Fuente")+" · "+p.path;el.append(name,meta);$("projects").appendChild(el);}
+}
+$("refresh").onclick=()=>loadTools().catch(e=>$("summary").textContent=e.message);
+$("reloadProjects").onclick=()=>loadProjects().catch(e=>$("projects").textContent=e.message);
+$("create").onsubmit=async e=>{
+ e.preventDefault();$("submit").disabled=true;$("result").textContent="Creando archivos…";
+ try{
+  const payload={name:$("name").value,package:$("package").value};
+  payload[$("language").value+"_code"]=$("source").value||null;
+  const r=await fetch("/create-android-app",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
+  $("result").textContent=JSON.stringify(d,null,2);await loadProjects();
+ }catch(err){$("result").textContent="No se pudo crear el proyecto: "+err.message;}
+ finally{$("submit").disabled=false;}
+};
+loadTools().catch(e=>$("summary").textContent=e.message);loadProjects().catch(e=>$("projects").textContent=e.message);
+</script></body></html>"""
+
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return HTML
 
 
 @app.get("/tools")
 def list_tools():
-    return {t: bool(shutil.which(t)) for t in STUDIO_TOOLS}
+    return inspect_environment()
+
+
+@app.get("/projects")
+def list_projects():
+    WORKSPACE.mkdir(parents=True, exist_ok=True)
+    projects = []
+    for folder in sorted((p for p in WORKSPACE.iterdir() if p.is_dir()), key=lambda p: p.name.lower()):
+        metadata_file = folder / "infinity-project.json"
+        metadata = {}
+        if metadata_file.is_file():
+            try:
+                metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                metadata = {}
+        projects.append({
+            "name": metadata.get("name", folder.name),
+            "package": metadata.get("package"),
+            "language": metadata.get("language"),
+            "path": str(folder),
+        })
+    return {"workspace": str(WORKSPACE), "projects": projects}
 
 
 @app.post("/create-android-app")
-async def create_app(req: AndroidAppRequest):
-    return {
-        "status": "ok",
-        "message": f"Proyecto '{req.name}' ({req.package}) preparado en Studio.",
-        "mode": os.getenv("KDF_AI_MODE", "offline"),
-    }
+def create_app(req: AndroidAppRequest):
+    try:
+        return _write_project(req)
+    except HTTPException:
+        raise
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"No se pudo escribir el proyecto: {exc}") from exc
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "mode": os.getenv("KDF_AI_MODE", "offline")}
+    environment = inspect_environment()
+    ready = sum(
+        1
+        for group in environment["tools"].values()
+        for tool in group.values()
+        if tool["available"]
+    )
+    return {
+        "status": "ok",
+        "service": "studio",
+        "tools_available": ready,
+        "workspace": str(WORKSPACE),
+        "mode": os.getenv("KDF_AI_MODE", "offline"),
+    }
