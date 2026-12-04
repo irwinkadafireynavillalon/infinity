@@ -51,6 +51,7 @@ MCP_SERVICES = {
     "api": {"port": 4446, "label": "Chatbot API"},
     "media": {"port": 4447, "label": "Media (Imagen/Video)"},
     "memory": {"port": 4448, "label": "Memoria FTS5"},
+    "mcp_catalog": {"port": 4451, "label": "MCP Catalog"},
     "mcp": {"port": 8080, "label": "MCP (termux-mcp)"},
 }
 
