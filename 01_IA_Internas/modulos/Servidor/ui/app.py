@@ -26,7 +26,9 @@ from modulos.Infinity.audio_voz.texto_a_voz import sintetizar as sintetizar_voz
 from modulos.Memoria.vector_store.store import add_vector, list_vectors, search_vector, stats as vector_stats
 from modulos.Infinity.orchestrator import capability_status, plan_request
 from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, service_url
-from modulos.Infinity.service_manager import start as start_registered_service, stop as stop_registered_service
+from modulos.Infinity.extension_manager import (extension_catalog, sync_extensions, reassign_capability, port_pool_status, allocate_port, activate_module, service_definitions)
+from modulos.Infinity.integrations import (provider_catalog, save_credential, remove_credential, google_authorization_url, put_pending, get_pending, clear_pending, VaultUnavailable)
+from modulos.Infinity.service_manager import start as start_registered_service, stop as stop_registered_service, status as service_status
 
 app = FastAPI(title="Infinity UI")
 
@@ -591,6 +593,251 @@ async def orchestrator_plan(request: Request):
     plan = plan_request(prompt)
     record_event("orchestrator", f"Plan: {plan['capability']}")
     return plan
+
+
+
+
+@app.get("/modules/catalog")
+async def modules_catalog_endpoint():
+    rows = []
+    registered = dict(REGISTRY.get("services", {}))
+    registered.update(service_definitions())
+    for service_id, spec in registered.items():
+        state = service_status(service_id)
+        rows.append({
+            "id": service_id,
+            "label": spec.get("label", service_id),
+            "port": int(spec["port"]),
+            "url": f"http://127.0.0.1:{int(spec['port'])}/",
+            "status": state.get("status", "unknown"),
+            "implemented": bool(spec.get("app")),
+            "running": bool(state.get("listening")),
+            "managed_by_infinity": bool(state.get("managed_by_infinity")),
+        })
+    return {"modules": rows, "host": "127.0.0.1", "extension_catalog": extension_catalog()}
+
+
+@app.post("/modules/action")
+async def modules_action_endpoint(request: Request):
+    data = await request.json()
+    service_id = str(data.get("service", ""))
+    action = str(data.get("action", ""))
+    if data.get("confirm") is not True:
+        raise HTTPException(status_code=400, detail="Iniciar o detener un módulo requiere confirmación explícita.")
+    try:
+        if action == "start":
+            result = start_registered_service(service_id)
+        elif action == "stop":
+            result = stop_registered_service(service_id)
+        else:
+            raise HTTPException(status_code=400, detail="Acción no válida.")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if result.get("status") in ("failed", "port_conflict", "not_implemented"):
+        raise HTTPException(status_code=409, detail=result)
+    return result
+
+
+@app.get("/extensions/catalog")
+async def extensions_catalog_endpoint():
+    return extension_catalog()
+
+
+@app.post("/extensions/sync")
+async def extensions_sync_endpoint():
+    return sync_extensions()
+
+
+@app.get("/extensions/ports")
+async def extensions_ports_endpoint():
+    return port_pool_status()
+
+
+@app.post("/extensions/reassign")
+async def extensions_reassign_endpoint(request: Request):
+    data = await request.json()
+    try:
+        return reassign_capability(
+            str(data.get("capability", "")),
+            str(data.get("module", "")),
+            data.get("confirm") is True,
+            data.get("expected_revision"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/extensions/ports/allocate")
+async def extensions_allocate_port_endpoint(request: Request):
+    data = await request.json()
+    try:
+        return allocate_port(str(data.get("module", "")), data.get("confirm") is True)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/extensions/activate")
+async def extensions_activate_endpoint(request: Request):
+    data = await request.json()
+    try:
+        return activate_module(str(data.get("module", "")), data.get("confirm") is True)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/extensions/start")
+async def extensions_start_endpoint(request: Request):
+    data = await request.json()
+    if data.get("confirm") is not True:
+        raise HTTPException(status_code=400, detail="Iniciar una extensión requiere confirmación.")
+    result = start_registered_service("extension_" + str(data.get("module", "")))
+    if result.get("status") in ("failed", "port_conflict", "not_implemented"):
+        raise HTTPException(status_code=409, detail=result)
+    return result
+
+
+@app.get("/integrations/catalog")
+async def integrations_catalog_endpoint():
+    return provider_catalog()
+
+
+@app.post("/integrations/{provider_id}/credential")
+async def integrations_save_credential_endpoint(provider_id: str, request: Request):
+    data = await request.json()
+    if data.get("confirm") is not True:
+        raise HTTPException(status_code=400, detail="Guardar credenciales requiere confirmación explícita.")
+    try:
+        return {"status": "connected", **save_credential(provider_id, str(data.get("secret", "")))}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except VaultUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/integrations/{provider_id}/disconnect")
+async def integrations_disconnect_endpoint(provider_id: str, request: Request):
+    data = await request.json()
+    if data.get("confirm") is not True:
+        raise HTTPException(status_code=400, detail="Desvincular cuenta requiere confirmación explícita.")
+    try:
+        return remove_credential(provider_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except VaultUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/integrations/google/oauth/start")
+async def integrations_google_oauth_start():
+    try:
+        return google_authorization_url()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/integrations/google/oauth/callback", response_class=HTMLResponse)
+async def integrations_google_oauth_callback(request: Request):
+    if request.query_params.get("error"):
+        return HTMLResponse("<h2>Infinity: autorización de Google cancelada.</h2><a href='/static/extensions.html'>Volver</a>", status_code=400)
+    state = request.query_params.get("state", "")
+    pending = get_pending("google:" + state) if state else None
+    code = request.query_params.get("code", "")
+    if not pending or not code:
+        raise HTTPException(status_code=400, detail="Estado OAuth inválido o expirado. Vuelve a iniciar la vinculación.")
+    clear_pending("google:" + state)
+    form = {
+        "client_id": pending["client_id"],
+        "code": code,
+        "code_verifier": pending["verifier"],
+        "grant_type": "authorization_code",
+        "redirect_uri": pending["redirect_uri"],
+    }
+    client_secret = os.getenv("INFINITY_GOOGLE_CLIENT_SECRET", "").strip()
+    if client_secret:
+        form["client_secret"] = client_secret
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            response = await client.post("https://oauth2.googleapis.com/token", data=form)
+        response.raise_for_status()
+        token_data = response.json()
+        if not token_data.get("access_token"):
+            raise ValueError("Google no devolvió un token de acceso.")
+        save_credential("google_account", json.dumps(token_data), kind="oauth_tokens")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="No se pudo completar OAuth Google: " + str(exc)) from exc
+    return HTMLResponse("<h2>Cuenta Google vinculada.</h2><p>Tokens cifrados localmente.</p><a href='/static/extensions.html'>Volver</a>")
+
+
+@app.post("/integrations/github/device/start")
+async def integrations_github_device_start():
+    client_id = os.getenv("INFINITY_GITHUB_CLIENT_ID", "").strip()
+    if not client_id:
+        raise HTTPException(status_code=503, detail="Configura INFINITY_GITHUB_CLIENT_ID y activa Device Flow en tu OAuth App.")
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.post(
+                "https://github.com/login/device/code",
+                data={"client_id": client_id, "scope": "read:user"},
+                headers={"Accept": "application/json", "User-Agent": "Infinity"},
+            )
+        response.raise_for_status()
+        payload = response.json()
+        if not payload.get("device_code"):
+            raise ValueError(payload.get("error_description") or payload.get("error") or "GitHub no emitió device_code.")
+        put_pending("github_device", {
+            "device_code": payload["device_code"], "client_id": client_id,
+            "interval": int(payload.get("interval", 5)), "last_poll": 0,
+        }, time.time() + int(payload.get("expires_in", 900)))
+        return {k: payload[k] for k in ("verification_uri", "user_code", "expires_in", "interval") if k in payload}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="No se pudo iniciar OAuth GitHub: " + str(exc)) from exc
+
+
+@app.post("/integrations/github/device/poll")
+async def integrations_github_device_poll():
+    pending = get_pending("github_device")
+    if not pending:
+        raise HTTPException(status_code=410, detail="El código de GitHub expiró. Inicia otra vinculación.")
+    now = time.time()
+    interval = int(pending.get("interval", 5))
+    if now - float(pending.get("last_poll", 0)) < interval:
+        return {"status": "pending", "retry_after": max(1, interval - int(now - float(pending.get("last_poll", 0))))}
+    pending["last_poll"] = now
+    put_pending("github_device", pending, now + 600)
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.post(
+                "https://github.com/login/oauth/access_token",
+                data={
+                    "client_id": pending["client_id"],
+                    "device_code": pending["device_code"],
+                    "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+                },
+                headers={"Accept": "application/json", "User-Agent": "Infinity"},
+            )
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("error") == "authorization_pending":
+            return {"status": "pending", "message": "Autoriza el dispositivo en GitHub y vuelve a comprobar."}
+        if payload.get("error") == "slow_down":
+            pending["interval"] = interval + 5
+            put_pending("github_device", pending, now + 600)
+            return {"status": "pending", "message": "GitHub pidió espaciar las consultas.", "retry_after": pending["interval"]}
+        if payload.get("error"):
+            clear_pending("github_device")
+            raise HTTPException(status_code=400, detail=payload.get("error_description") or payload["error"])
+        token = payload.get("access_token")
+        if not token:
+            raise HTTPException(status_code=502, detail="GitHub no devolvió access_token.")
+        save_credential("github_account", token, kind="oauth_token")
+        clear_pending("github_device")
+        return {"status": "connected", "provider": "github_account"}
+    except VaultUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="No se pudo completar OAuth GitHub: " + str(exc)) from exc
 
 
 @app.get("/health")
