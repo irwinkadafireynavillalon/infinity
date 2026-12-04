@@ -1,0 +1,253 @@
+"""Constructor seguro de Infinity: contexto, Skills/MCP y escritura versionada en Git."""
+from __future__ import annotations
+
+import ast
+import json
+import os
+import re
+import subprocess
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from modulos.Infinity.registry import MODULES_ROOT, INFINITY_DIR
+
+REPO_ROOT = MODULES_ROOT.parent.parent.resolve()
+MCP_URL = "http://127.0.0.1:8080/mcp"
+MAX_FILES = 12
+MAX_FILE_BYTES = 500_000
+MAX_TOTAL_BYTES = 2_000_000
+ALLOWED_SUFFIXES = {
+    ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".html", ".css",
+    ".json", ".md", ".txt", ".sh", ".bash", ".yml", ".yaml", ".toml",
+    ".xml", ".kt", ".kts", ".gradle", ".properties", ".sql",
+}
+BLOCKED_PARTS = {
+    ".git", ".ssh", ".gnupg", ".venv", "venv", "node_modules", "__pycache__",
+    "models", "modelos_gguf", "downloads", "secrets", "credentials",
+}
+SECRET_PATTERNS = [
+    re.compile(r"-----BEGIN (?:OPENSSH |RSA |EC )?PRIVATE KEY-----"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
+    re.compile(r"\bsk-[A-Za-z0-9_-]{24,}\b"),
+]
+
+MCP_READ_TOOLS = {"system_status", "list_files", "read_file", "search_text", "git_status", "git_log", "service_status"}
+
+
+def _run_git(*args: str, timeout: int = 30) -> str:
+    result = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), *args],
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        timeout=timeout, check=False,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stdout[-5000:] or f"git terminó con código {result.returncode}")
+    return result.stdout.strip()
+
+
+def _mcp_request(method: str, params: dict | None = None, timeout: float = 2.0) -> dict:
+    payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}).encode()
+    request = urllib.request.Request(MCP_URL, data=payload, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read(1024 * 1024).decode("utf-8"))
+
+
+def discover_mcp_tools() -> list[dict]:
+    try:
+        response = _mcp_request("tools/list")
+        tools = response.get("result", {}).get("tools", [])
+        return [
+            {"name": item.get("name", ""), "description": str(item.get("description", ""))[:240]}
+            for item in tools if item.get("name") in MCP_READ_TOOLS
+        ]
+    except Exception as exc:
+        return [{"status": "offline_or_protected", "detail": str(exc)[:240]}]
+
+
+def call_mcp_read_tool(name: str, arguments: dict) -> str:
+    if name not in MCP_READ_TOOLS:
+        raise ValueError("El constructor solo invoca herramientas MCP de inspección en esta etapa.")
+    response = _mcp_request("tools/call", {"name": name, "arguments": arguments}, timeout=8.0)
+    if response.get("error"):
+        raise RuntimeError(response["error"].get("message", "Error MCP"))
+    blocks = response.get("result", {}).get("content", [])
+    return "\n".join(str(block.get("text", "")) for block in blocks if block.get("type") == "text")[:12000]
+
+
+def discover_skills(prompt: str, limit: int = 4) -> list[dict]:
+    words = {word.casefold() for word in re.findall(r"[a-zA-ZáéíóúñÁÉÍÓÚÑ0-9_-]{4,}", prompt)}
+    roots = [INFINITY_DIR / "skills", MODULES_ROOT / "Sistema" / "skills"]
+    found: list[tuple[int, dict]] = []
+    seen: set[str] = set()
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for base, dirs, files in os.walk(root):
+            dirs[:] = [d for d in dirs if d not in BLOCKED_PARTS and not d.startswith(".")]
+            for filename in files:
+                if filename.casefold() not in {"skill.md", "readme.md"}:
+                    continue
+                file_path = Path(base) / filename
+                rel = str(file_path.relative_to(MODULES_ROOT))
+                if rel in seen:
+                    continue
+                seen.add(rel)
+                try:
+                    body = file_path.read_text(encoding="utf-8", errors="replace")[:5000]
+                except OSError:
+                    continue
+                searchable = (file_path.parent.name + " " + body[:1800]).casefold()
+                score = sum(1 for word in words if word in searchable)
+                if score:
+                    found.append((score, {"name": file_path.parent.name, "path": rel, "instructions": body[:2600]}))
+    found.sort(key=lambda item: (-item[0], item[1]["name"]))
+    return [item for _, item in found[:limit]]
+
+
+def build_constructor_context(prompt: str) -> dict[str, Any]:
+    skills = discover_skills(prompt)
+    mcp_tools = discover_mcp_tools()
+    mcp_results: list[dict] = []
+    lower = prompt.casefold()
+    try:
+        if any(word in lower for word in ("interfaz", "interface", "botón", "botones", "css", "html", "frontend", "front-end")):
+            result = call_mcp_read_tool("search_text", {"query": "sidebar", "path": "01_IA_Internas/modulos/Servidor/ui", "limit": 20})
+            mcp_results.append({"tool": "search_text", "result": result[:9000]})
+        elif any(word in lower for word in ("termux", "servicio", "puerto", "mcp", "herramienta")):
+            result = call_mcp_read_tool("service_status", {})
+            mcp_results.append({"tool": "service_status", "result": result[:7000]})
+        else:
+            result = call_mcp_read_tool("git_status", {})
+            mcp_results.append({"tool": "git_status", "result": result[:3000]})
+    except Exception as exc:
+        mcp_results.append({"tool": "MCP", "status": "no_disponible", "detail": str(exc)[:300]})
+    return {
+        "workspace": str(REPO_ROOT),
+        "branch_policy": "main",
+        "write_policy": "Solo archivos de texto dentro del repositorio; sin comandos shell arbitrarios.",
+        "skills": skills,
+        "mcp_tools": mcp_tools,
+        "mcp_results": mcp_results,
+        "antigravity": {
+            "adapter": "KDF AntigravityCLI",
+            "source_reference": "01_IA_Internas/modulos/Studio/apk/studio-lux/.../AntigravityCLI.kt",
+            "status": "referencia_de_integracion; el CLI Kotlin pertenece a la app Android y no es un ejecutable Python de Termux",
+        },
+    }
+
+
+def _safe_target(raw_path: str) -> Path:
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        raise ValueError("Cada cambio debe incluir una ruta relativa.")
+    rel = Path(raw_path)
+    if rel.is_absolute() or any(part in ("..", "") for part in rel.parts):
+        raise ValueError(f"Ruta no permitida: {raw_path}")
+    if any(part.casefold() in BLOCKED_PARTS or part.casefold().startswith(".env") for part in rel.parts):
+        raise ValueError(f"Ruta protegida: {raw_path}")
+    if rel.suffix.casefold() not in ALLOWED_SUFFIXES:
+        raise ValueError(f"Tipo de archivo no permitido: {rel.suffix or '(sin extensión)'}")
+    target = (REPO_ROOT / rel).resolve()
+    if target != REPO_ROOT and REPO_ROOT not in target.parents:
+        raise ValueError("La ruta sale del repositorio.")
+    if target.exists() and target.is_symlink():
+        raise ValueError("No se permiten enlaces simbólicos.")
+    return target
+
+
+def _validate_content(path: Path, content: str) -> None:
+    if not isinstance(content, str):
+        raise ValueError("El contenido del archivo debe ser texto.")
+    encoded = content.encode("utf-8")
+    if len(encoded) > MAX_FILE_BYTES:
+        raise ValueError(f"El archivo {path.name} supera 500 KiB.")
+    for pattern in SECRET_PATTERNS:
+        if pattern.search(content):
+            raise ValueError("El cambio parece contener una clave o secreto. Elimínalo antes de guardar.")
+    suffix = path.suffix.casefold()
+    if suffix == ".py":
+        ast.parse(content, filename=str(path))
+    elif suffix == ".json":
+        json.loads(content)
+    elif suffix in {".js", ".mjs", ".cjs"}:
+        node = subprocess.run(["node", "--check", "-"], input=content, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=12, check=False)
+        if node.returncode == 0:
+            return
+        if "not found" not in node.stdout.casefold() and "no such file" not in node.stdout.casefold():
+            raise ValueError(f"JavaScript inválido en {path.name}: {node.stdout[-1200:]}")
+    elif suffix in {".sh", ".bash"}:
+        bash = subprocess.run(["bash", "-n"], input=content, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=12, check=False)
+        if bash.returncode:
+            raise ValueError(f"Shell inválido en {path.name}: {bash.stdout[-1200:]}")
+    elif suffix == ".css":
+        if content.count("{") != content.count("}"):
+            raise ValueError(f"CSS con llaves desbalanceadas en {path.name}.")
+
+
+def apply_constructor_changes(changes: list[dict], summary: str = "Cambios del modo Constructor") -> dict[str, Any]:
+    if not isinstance(changes, list) or not changes or len(changes) > MAX_FILES:
+        raise ValueError(f"Envía entre 1 y {MAX_FILES} archivos por operación.")
+    if _run_git("branch", "--show-current") != "main":
+        raise RuntimeError("El repositorio Termux no está en main. Infinity no cambiará de rama automáticamente.")
+    remote = _run_git("remote", "get-url", "origin")
+    if "github.com/irwinkadafireynavillalon/infinity" not in remote.casefold():
+        raise RuntimeError("El remoto origin no corresponde al repositorio Infinity esperado.")
+    dirty = _run_git("status", "--porcelain")
+    if dirty:
+        raise RuntimeError("Hay cambios locales previos sin guardar. No los mezclaré con el Constructor; guarda o confirma esos cambios primero.")
+    prepared: list[tuple[Path, str]] = []
+    total = 0
+    seen: set[Path] = set()
+    for item in changes:
+        if not isinstance(item, dict):
+            raise ValueError("Formato de cambio inválido.")
+        target = _safe_target(item.get("path", ""))
+        if target in seen:
+            raise ValueError(f"Ruta repetida: {item.get('path')}")
+        seen.add(target)
+        text = item.get("content")
+        _validate_content(target, text)
+        total += len(text.encode("utf-8"))
+        if total > MAX_TOTAL_BYTES:
+            raise ValueError("El conjunto de cambios supera 2 MiB.")
+        prepared.append((target, text))
+    old_contents = {path: path.read_bytes() if path.exists() else None for path, _ in prepared}
+    try:
+        for path, text in prepared:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="")
+        _run_git("diff", "--check")
+        for path, _ in prepared:
+            rel = str(path.relative_to(REPO_ROOT))
+            _run_git("add", "--", rel)
+        message = re.sub(r"[\r\n]+", " ", str(summary)).strip()[:100]
+        if not message:
+            message = "Infinity Constructor: actualización"
+        _run_git("commit", "-m", message, timeout=45)
+    except Exception:
+        for path, original in old_contents.items():
+            if original is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_bytes(original)
+        raise
+    commit = _run_git("rev-parse", "HEAD")
+    try:
+        push_output = _run_git("push", "origin", "main", timeout=90)
+        pushed = True
+        push_detail = push_output or "Push completado."
+    except Exception as exc:
+        pushed = False
+        push_detail = str(exc)[:2500]
+    return {
+        "status": "saved_and_pushed" if pushed else "saved_locally_push_pending",
+        "commit": commit,
+        "branch": "main",
+        "files": [str(path.relative_to(REPO_ROOT)) for path, _ in prepared],
+        "termux_saved": True,
+        "github_pushed": pushed,
+        "detail": push_detail,
+    }
