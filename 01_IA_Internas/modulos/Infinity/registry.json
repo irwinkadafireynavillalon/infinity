@@ -116,72 +116,86 @@
   "capabilities": {
     "foundation_models": {
       "label": "Modelos fundacionales",
-      "kind": "models"
+      "kind": "models",
+      "owner": "inference"
     },
     "inference": {
       "label": "Inferencia",
       "kind": "service",
-      "service": "inference"
+      "service": "inference",
+      "owner": "inference"
     },
     "agents": {
       "label": "Agentes",
       "kind": "code",
-      "path": "Infinity/chatbot/agents"
+      "path": "Infinity/chatbot/agents",
+      "owner": "infinity"
     },
     "rag": {
       "label": "RAG",
       "kind": "code",
-      "path": "Memoria"
+      "path": "Memoria",
+      "owner": "memory"
     },
     "embeddings": {
       "label": "Embeddings",
       "kind": "code",
-      "path": "Infinity/chatbot/agents/agent_embeddings.py"
+      "path": "Infinity/chatbot/agents/agent_embeddings.py",
+      "owner": "infinity"
     },
     "mcp": {
       "label": "MCP / Skills / Tools",
       "kind": "service",
-      "service": "mcp_catalog"
+      "service": "mcp_catalog",
+      "owner": "mcp_catalog"
     },
     "observability": {
       "label": "Observabilidad",
       "kind": "code",
-      "path": "Seguridad/observability"
+      "path": "Seguridad/observability",
+      "owner": "security"
     },
     "memory": {
       "label": "Memoria",
       "kind": "code",
-      "path": "Memoria"
+      "path": "Memoria",
+      "owner": "memory"
     },
     "automation": {
       "label": "Automatización",
       "kind": "code",
-      "path": "Sistema/automation"
+      "path": "Sistema/automation",
+      "owner": "system"
     },
     "vector_database": {
       "label": "Base vectorial",
       "kind": "code",
-      "path": "Memoria/vector_store"
+      "path": "Memoria/vector_store",
+      "owner": "memory"
     },
     "programming": {
       "label": "Programación",
       "kind": "agent",
-      "path": "Infinity/chatbot/agents"
+      "path": "Infinity/chatbot/agents",
+      "owner": "infinity"
     },
     "research": {
       "label": "Búsqueda e investigación",
       "kind": "code",
-      "path": "Servidor/ui/app.py"
+      "path": "Servidor/ui/app.py",
+      "owner": "infinity"
     },
     "media": {
       "label": "Diseño, edición y creación de imagen/vídeo",
       "kind": "service",
-      "service": "media"
+      "service": "media",
+      "owner": "media"
     },
     "productivity": {
       "label": "Productividad y contenido",
       "kind": "agent",
-      "path": "Infinity/chatbot/agents"
+      "path": "Infinity/chatbot/agents",
+      "owner": "infinity"
     }
   },
   "routes": [
