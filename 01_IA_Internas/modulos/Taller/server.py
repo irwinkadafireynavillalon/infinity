@@ -46,12 +46,27 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <main><div class="grid">
 <section class="card wide"><h1>Diagnóstico del dispositivo</h1><p>Comprueba herramientas, conexión USB, dispositivos ADB/Fastboot y red local. Estas comprobaciones son de solo lectura.</p>
 <div class="notice">Taller no reportará un flasheo como listo si no se ha ejecutado. El borrado, desbloqueo del bootloader y escritura de firmware no están habilitados en esta interfaz.</div></section>
-<section class="card"><h2>Herramientas instaladas</h2><div id="tools" class="tools">Consultando…</div></section>
+<section class="card"><h2>Herramientas instaladas</h2><div class="card wide"><h2>Catálogo de funciones de reparación y diagnóstico</h2><p>Reúne herramientas locales, protocolos y funciones de referencia de KDF-Tools. Las operaciones de lectura se identifican por separado; no se ejecutan flasheos, desbloqueos, borrados ni bypass.</p><div id="catalog" class="status">Cargando catálogo…</div><button id="refreshCatalog" type="button">Actualizar catálogo</button></div><div id="tools" class="tools">Consultando…</div></section>
 <section class="card"><h2>Diagnóstico actual</h2><div id="summary" class="status">Esperando consulta…</div><button id="scan" type="button" style="margin-top:12px">Buscar dispositivos y diagnosticar</button></section>
 <section class="card wide"><h2>Resultados detallados</h2><div id="details" class="status">Todavía no hay diagnóstico.</div></section>
 </div></main>
 <script>
 const $=id=>document.getElementById(id);
+async function loadCatalog(){
+ const r=await fetch("/tool-catalog");const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
+ const box=$("catalog");box.replaceChildren();
+ for(const group of (d.groups||[])){
+  const section=document.createElement("section");section.style.marginBottom="14px";
+  const title=document.createElement("strong");title.textContent=group.name;section.appendChild(title);
+  for(const item of (group.items||[])){
+   const row=document.createElement("div");row.className="tool";
+   const left=document.createElement("span");left.textContent=item.name+" · "+(item.description||"");
+   const right=document.createElement("span");right.className="small";right.textContent=item.status_label||item.status;
+   row.append(left,right);section.appendChild(row);
+  }
+  box.appendChild(section);
+ }
+}
 async function scan(){
  $("scan").disabled=true;$("summary").textContent="Ejecutando comprobaciones de solo lectura…";
  try{
@@ -63,7 +78,7 @@ async function scan(){
  }catch(e){$("summary").textContent="Error: "+e.message;}
  finally{$("scan").disabled=false;}
 }
-$("scan").onclick=scan;scan();
+$("scan").onclick=scan;$("refreshCatalog").onclick=()=>loadCatalog().catch(e=>$("catalog").textContent=e.message);loadCatalog().catch(e=>$("catalog").textContent=e.message);scan();
 </script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="taller";s.dataset.label="Taller";document.head.appendChild(s)})();</script>
 </body></html>"""
 
@@ -78,6 +93,50 @@ def list_tools():
     return {
         name: {"available": bool(shutil.which(name)), "path": shutil.which(name)}
         for name in TALLER_TOOLS
+    }
+
+
+@app.get("/tool-catalog")
+def tool_catalog():
+    """Catálogo seguro de herramientas locales y referencias KDF-Tools."""
+    import json
+    catalog_path = TOOLS_DIR.parent / "herramientas" / "catalogo" / "herramientas.json"
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8")) if catalog_path.is_file() else {}
+    local_items = []
+    for folder in (TOOLS_DIR, TOOLS_DIR.parent / "herramientas"):
+        if folder.is_dir():
+            for item in sorted(folder.rglob("*.py")):
+                if "__pycache__" in item.parts:
+                    continue
+                local_items.append({
+                    "name": item.relative_to(TOOLS_DIR.parent).as_posix(),
+                    "description": "Código de herramienta local; se inspecciona, no se ejecuta desde el catálogo.",
+                    "status": "available",
+                    "status_label": "Código disponible · solo lectura",
+                })
+    reference_items = [
+        {"name": item.get("nombre", item.get("id", "Herramienta")),
+         "description": item.get("nota", "Referencia de protocolo o herramienta.")[:280],
+         "status": item.get("estado", "reference_only"),
+         "status_label": item.get("estado", "reference_only")}
+        for item in catalog.get("herramientas", [])
+    ]
+    blocked = [
+        {"name": name, "description": "Operación destructiva o de elusión no habilitada en Infinity Taller.",
+         "status": "blocked", "status_label": "Bloqueada · no ejecutable"}
+        for name in ("Flasheo de firmware/particiones", "Desbloqueo de bootloader", "Borrado de datos",
+                     "FRP/iCloud/PayJoy bypass", "Reparación o alteración de IMEI", "Carga de loaders EDL/BROM")
+    ]
+    return {
+        "module": "taller",
+        "groups": [
+            {"name": "Herramientas locales", "items": local_items},
+            {"name": "Catálogo KDF-Tools y protocolos", "items": reference_items},
+            {"name": "Límites de seguridad", "items": blocked},
+        ],
+        "categories": catalog.get("categorias", []),
+        "policy": {"read_only_default": True, "execute_scripts_automatically": False,
+                   "destructive_operations_enabled": False},
     }
 
 
