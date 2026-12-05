@@ -1500,7 +1500,7 @@ async def integrations_github_device_start():
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.post(
                 "https://github.com/login/device/code",
-                data={"client_id": client_id, "scope": "read:user"},
+                data={"client_id": client_id, "scope": "read:user repo"},
                 headers={"Accept": "application/json", "User-Agent": "Infinity"},
             )
         response.raise_for_status()
