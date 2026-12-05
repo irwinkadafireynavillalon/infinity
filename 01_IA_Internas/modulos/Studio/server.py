@@ -5,10 +5,12 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
+import zipfile
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
 from .tools.inspeccionar_entorno import inspect_environment
@@ -27,6 +29,11 @@ class AndroidAppRequest(BaseModel):
     kotlin_code: str | None = None
     java_code: str | None = None
 
+
+class WebAppRequest(BaseModel):
+    name: str
+    app_type: str = "pwa"
+    description: str = "Aplicación creada con Infinity Studio"
 
 class ProjectBuildRequest(BaseModel):
     project: str
@@ -250,6 +257,7 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <div class="card"><h2>Resultado</h2><div id="result" class="status">Todavía no se ha creado ningún proyecto desde esta sesión.</div></div>
 <div class="card wide"><h2>Motor Cognitivo de Infinity · GitHub</h2><p>Indexa archivos, símbolos y dependencias; conserva decisiones y revisa GitHub/main cada 5 minutos mientras Studio está abierto. El análisis no sobrescribe el clon local; la actualización local requiere confirmación.</p><div id="cognitiveStatus" class="status">Consultando motor…</div><button id="cognitiveScan" type="button">Analizar repositorio</button><button id="githubSync" type="button">Sincronizar cambios de GitHub</button><button id="githubPull" type="button">Aplicar cambios al clon local</button><div id="githubChanges" class="status" style="margin-top:10px">Cambios recientes pendientes de consulta.</div></div>
 <div class="card wide"><h2>Biblioteca de herramientas y motores</h2><p>Funciones conectadas a los endpoints actuales y componentes de referencia identificados en KDF-STUDIO-TOOLS, KDF-Tools y studio-ao-imagen. Una referencia no se presenta como ejecutable hasta integrar y validar su adaptador.</p><div id="capabilities" class="status">Cargando catálogo de funciones…</div><button id="reloadCapabilities" type="button">Actualizar biblioteca</button></div>
+<div class="card wide"><h2>Crear Web / PWA</h2><p>Genera un proyecto Vite + React 19 + TypeScript + Tailwind. La opción PWA incluye manifiesto y service worker. La descarga ZIP excluye node_modules, .git, build y archivos .env.</p><label for="webName">Nombre del proyecto</label><input id="webName" placeholder="Mi aplicación"><label for="webType">Tipo</label><select id="webType"><option value="pwa">PWA instalable</option><option value="web">Aplicación web</option></select><button id="createWeb" type="button">Crear proyecto web</button><div id="webStatus" class="status">Listo para crear.</div></div>
 <div class="card wide"><h2>Proyectos de Studio</h2><div id="projects" class="status">Cargando proyectos…</div><div class="small" style="margin-top:12px">Compilación local (offline): requiere JDK, Gradle, Android SDK y dependencias Gradle ya disponibles.</div><label for="buildProject">Proyecto a compilar</label><select id="buildProject"><option value="">Selecciona un proyecto</option></select><button id="buildProjectBtn" type="button">Compilar APK Debug</button><button id="reloadProjects" type="button">Actualizar proyectos</button></div>
 <div class="card wide"><h2>Explorador y editor de código</h2><p>Abre archivos de un proyecto generado por Studio. Guardar exige confirmación y crea una copia de respaldo antes de escribir.</p><label for="editorProject">Proyecto</label><select id="editorProject"><option value="">Selecciona un proyecto</option></select><button id="loadProjectFiles" type="button">Cargar archivos</button><label for="editorFile">Archivo</label><select id="editorFile"><option value="">Selecciona un archivo</option></select><textarea id="editorContent" spellcheck="false" placeholder="El contenido del archivo aparecerá aquí."></textarea><button id="readProjectFile" type="button">Abrir archivo</button><button id="saveProjectFile" type="button">Guardar cambios</button><div id="editorStatus" class="status" style="margin-top:10px">Editor listo.</div></div></section></main>
 <script>
@@ -321,6 +329,13 @@ async function loadCapabilities(){
   box.appendChild(section);
  }
 }
+async function createWebProject(){
+ const name=$("webName").value.trim();if(!name)throw new Error("Escribe el nombre del proyecto.");
+ const r=await fetch("/create-web-app",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,app_type:$("webType").value})});
+ const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
+ $("webStatus").textContent=JSON.stringify(d,null,2)+"\nExportar ZIP: "+d.export_url;
+ await loadProjects();
+}
 async function loadProjects(){
  const r=await fetch("/projects");const d=await r.json();$("projects").replaceChildren();
  const select=$("buildProject");select.replaceChildren(new Option("Selecciona un proyecto",""));
@@ -334,6 +349,7 @@ async function loadProjects(){
 }
 $("refresh").onclick=()=>loadTools().catch(e=>$("summary").textContent=e.message);
 $("reloadProjects").onclick=()=>loadProjects().catch(e=>$("projects").textContent=e.message);
+$("createWeb").onclick=()=>createWebProject().catch(e=>$("webStatus").textContent=e.message);
 $("loadProjectFiles").onclick=()=>loadProjectFilesAction().catch(e=>$("editorStatus").textContent=e.message);
 $("readProjectFile").onclick=()=>readProjectFileAction().catch(e=>$("editorStatus").textContent=e.message);
 $("saveProjectFile").onclick=()=>saveProjectFileAction().catch(e=>$("editorStatus").textContent=e.message);
@@ -611,6 +627,76 @@ def create_app(req: AndroidAppRequest):
     except OSError as exc:
         raise HTTPException(status_code=500, detail=f"No se pudo escribir el proyecto: {exc}") from exc
 
+
+@app.post("/create-web-app")
+def create_web_app(req: WebAppRequest):
+    slug = _project_slug(req.name)
+    if req.app_type not in {"web", "pwa"}:
+        raise HTTPException(status_code=422, detail="Tipo de aplicación no admitido; usa web o pwa.")
+    WORKSPACE.mkdir(parents=True, exist_ok=True)
+    project_dir = (WORKSPACE / slug).resolve()
+    if project_dir.parent != WORKSPACE.resolve():
+        raise HTTPException(status_code=400, detail="Ruta de proyecto no permitida.")
+    if project_dir.exists():
+        raise HTTPException(status_code=409, detail="Ya existe un proyecto con ese nombre.")
+    package_name = re.sub(r"[^a-z0-9-]+", "-", slug.lower()).strip("-") or "infinity-app"
+    (project_dir / "src").mkdir(parents=True)
+    (project_dir / "public").mkdir()
+    files = {
+        "package.json": {
+            "name": package_name, "private": True, "version": "1.0.0",
+            "type": "module", "scripts": {"dev": "vite --host 0.0.0.0", "build": "tsc -b && vite build", "preview": "vite preview --host 0.0.0.0"},
+            "dependencies": {"@vitejs/plugin-react": "latest", "vite": "latest", "react": "^19.0.0", "react-dom": "^19.0.0"},
+            "devDependencies": {"typescript": "latest", "tailwindcss": "^3.4.17", "postcss": "latest", "autoprefixer": "latest", "@types/react": "latest", "@types/react-dom": "latest"}
+        },
+        "index.html": "<!doctype html>\n<html lang=\"es\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><meta name=\"theme-color\" content=\"#120d1c\"><title>" + req.name + "</title><link rel=\"manifest\" href=\"/manifest.webmanifest\"></head><body><div id=\"root\"></div><script type=\"module\" src=\"/src/main.tsx\"></script></body></html>\n",
+        "vite.config.ts": "import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\nexport default defineConfig({ plugins: [react()] })\n",
+        "tsconfig.json": json.dumps({"compilerOptions": {"target": "ES2022", "useDefineForClassFields": True, "lib": ["ES2022", "DOM", "DOM.Iterable"], "module": "ESNext", "skipLibCheck": True, "moduleResolution": "Bundler", "allowImportingTsExtensions": True, "resolveJsonModule": True, "isolatedModules": True, "noEmit": True, "jsx": "react-jsx", "strict": True, "noUnusedLocals": True, "noUnusedParameters": True}, "include": ["src"]}, indent=2) + "\n",
+        "tailwind.config.js": "export default { content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'], theme: { extend: {} }, plugins: [] }\n",
+        "postcss.config.js": "export default { plugins: { tailwindcss: {}, autoprefixer: {} } }\n",
+        "src/main.tsx": "import React from 'react'\nimport { createRoot } from 'react-dom/client'\nimport App from './App'\nimport './index.css'\ncreateRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>)\n",
+        "src/App.tsx": "export default function App(){return <main className=\"min-h-screen bg-[#100b18] text-white p-8\"><section className=\"mx-auto max-w-3xl rounded-3xl border border-amber-300/30 bg-[#1a1424] p-8 shadow-2xl\"><p className=\"text-amber-300 tracking-[.3em] text-sm\">INFINITY STUDIO</p><h1 className=\"mt-3 text-4xl font-bold\">" + req.name + "</h1><p className=\"mt-4 text-zinc-300\">" + req.description + "</p><button className=\"mt-7 rounded-xl bg-amber-300 px-5 py-3 font-bold text-black\" onClick={()=>alert('Tu proyecto Infinity está listo para evolucionar.')}>Comenzar</button></section></main>}\n",
+        "src/index.css": "@tailwind base;\n@tailwind components;\n@tailwind utilities;\n:root{font-family:Inter,system-ui,sans-serif;color-scheme:dark}body{margin:0}\n",
+        "README.md": "# " + req.name + "\n\n" + req.description + "\n\n## Desarrollo\n\n```bash\nnpm install\nnpm run dev\n```\n\n## Producción\n\n```bash\nnpm run build\n```\n\nProyecto generado por Infinity Studio.\n",
+    }
+    if req.app_type == "pwa":
+        files["public/manifest.webmanifest"] = json.dumps({"name": req.name, "short_name": req.name[:12], "start_url": "/", "display": "standalone", "background_color": "#100b18", "theme_color": "#120d1c", "icons": []}, ensure_ascii=False, indent=2) + "\n"
+        files["public/sw.js"] = "const CACHE='infinity-pwa-v1';self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['/','/manifest.webmanifest']))));self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))})\n"
+        files["src/main.tsx"] += "if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(console.error));\n"
+    for relative, value in files.items():
+        target = project_dir / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    metadata = {"name": req.name, "slug": slug, "type": req.app_type, "framework": "Vite + React 19 + TypeScript + Tailwind", "created_by": "Infinity Studio", "build_status": "not_built"}
+    (project_dir / "infinity-project.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {"status": "created", "project": slug, "type": req.app_type, "path": str(project_dir), "build_command": "npm install && npm run build", "export_url": "/export/" + slug}
+
+
+@app.get("/export/{project}")
+def export_project(project: str):
+    slug = _project_slug(project)
+    project_dir = (WORKSPACE / slug).resolve()
+    if project_dir.parent != WORKSPACE.resolve() or not project_dir.is_dir():
+        raise HTTPException(status_code=404, detail="No existe el proyecto solicitado.")
+    fd, archive_path = tempfile.mkstemp(prefix="infinity-" + slug + "-", suffix=".zip", dir=str(WORKSPACE))
+    os.close(fd)
+    excluded = {".git", "node_modules", ".gradle", "build", "dist", ".idea", "__pycache__"}
+    try:
+        with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+            for item in project_dir.rglob("*"):
+                if not item.is_file() or item.is_symlink():
+                    continue
+                relative = item.relative_to(project_dir)
+                if any(part in excluded or part.casefold().startswith(".env") for part in relative.parts):
+                    continue
+                archive.write(item, Path(slug) / relative)
+        return FileResponse(archive_path, filename=slug + ".zip", media_type="application/zip", background=None)
+    except Exception:
+        try:
+            os.unlink(archive_path)
+        except OSError:
+            pass
+        raise
 
 @app.get("/health")
 def health():
