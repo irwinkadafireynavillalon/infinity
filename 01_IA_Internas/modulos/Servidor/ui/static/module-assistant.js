@@ -10,6 +10,7 @@
   #infinity-module-assistant{position:fixed;right:16px;bottom:16px;z-index:2147483000;font:14px system-ui,sans-serif;color:#f5f4f8}
   #infinity-module-assistant button{cursor:pointer}
   #infinity-module-assistant .ia-launch{border:1px solid #e5c158;border-radius:999px;padding:12px 17px;background:#17131f;color:#ffdf73;font-weight:800;box-shadow:0 8px 28px #0008}
+  #infinity-module-assistant .ia-terminal{position:fixed;left:16px;bottom:16px;z-index:2147483000;display:inline-block;text-decoration:none;border:1px solid #59476d;border-radius:999px;padding:12px 16px;background:#17131f;color:#ffdf73;font-weight:800;box-shadow:0 8px 28px #0008}
   #infinity-module-assistant .ia-panel{display:none;width:min(370px,calc(100vw - 24px));height:min(520px,72vh);margin-bottom:10px;background:#111019;border:1px solid #59476d;border-radius:16px;box-shadow:0 18px 55px #000b;overflow:hidden;flex-direction:column}
   #infinity-module-assistant.ia-open .ia-panel{display:flex}
   #infinity-module-assistant.ia-open .ia-launch{display:none}
@@ -25,11 +26,11 @@
   #infinity-module-assistant textarea{resize:none;min-width:0;flex:1;min-height:42px;max-height:100px;background:#090910;color:#fff;border:1px solid #50445d;border-radius:9px;padding:9px;font:inherit}
   #infinity-module-assistant .ia-send{background:#e5c158;color:#17131f;border:0;border-radius:9px;padding:0 13px;font-weight:800}
   #infinity-module-assistant .ia-send:disabled{opacity:.5}
-  @media(max-width:480px){#infinity-module-assistant{right:8px;bottom:8px}#infinity-module-assistant .ia-panel{width:calc(100vw - 16px);height:70vh}}
+  @media(max-width:480px){#infinity-module-assistant{right:8px;bottom:8px}#infinity-module-assistant .ia-panel{width:calc(100vw - 16px);height:70vh}#infinity-module-assistant .ia-terminal{left:8px;bottom:8px;padding:11px 13px}}
   `;
   const style = document.createElement("style"); style.textContent = css; document.head.appendChild(style);
   const root = document.createElement("div"); root.id = "infinity-module-assistant";
-  root.innerHTML = '<section class="ia-panel" aria-label="Asistente Infinity"><header class="ia-head"><strong>∞ Infinity · Asistente</strong><button class="ia-close" type="button" aria-label="Cerrar">×</button></header><div class="ia-context"></div><div class="ia-messages" aria-live="polite"></div><form class="ia-form"><textarea aria-label="Escribe a Infinity" placeholder="Pregunta, pide una explicación o describe lo que quieres construir…"></textarea><button class="ia-send" type="submit">Enviar</button></form></section><button class="ia-launch" type="button">∞ Ayuda de Infinity</button>';
+  root.innerHTML = '<section class="ia-panel" aria-label="Asistente Infinity"><header class="ia-head"><strong>∞ Infinity · Asistente</strong><button class="ia-close" type="button" aria-label="Cerrar">×</button></header><div class="ia-context"></div><div class="ia-messages" aria-live="polite"></div><form class="ia-form"><textarea aria-label="Escribe a Infinity" placeholder="Pregunta, pide una explicación o describe lo que quieres construir…"></textarea><button class="ia-send" type="submit">Enviar</button></form></section><button class="ia-launch" type="button">∞ Ayuda de Infinity</button><a class="ia-terminal" href="http://127.0.0.1:4454/" target="_blank" rel="noopener">⌘ Terminal local</a>';
   document.body.appendChild(root);
   const panel = root.querySelector(".ia-panel"), messagesEl = root.querySelector(".ia-messages");
   const input = root.querySelector("textarea"), send = root.querySelector(".ia-send");
