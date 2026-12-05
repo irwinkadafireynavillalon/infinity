@@ -48,20 +48,55 @@
     input.value = ""; add("user", prompt); history.push({role:"user",content:prompt});
     send.disabled = true; send.textContent = "…";
     try {
+      const buildRequested = /\\b(construye|construir|crea|crear|modifica|modificar|implementa|implementar|programa|programar|repara|reparar|añade|agrega)\\b/i.test(prompt);
+      let constructorContext = null;
+      if (buildRequested) {
+        add("assistant","Preparando el contexto del proyecto y revisando archivos, herramientas y permisos…");
+        const contextResponse = await fetch(api + "/constructor/context", {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({prompt:moduleLabel + ": " + prompt})
+        });
+        constructorContext = await contextResponse.json();
+        if (!contextResponse.ok) throw new Error(constructorContext.detail || "No se pudo preparar el Constructor.");
+      }
+      const systemPrompt = "Eres Infinity, asistente integrado en el módulo " + moduleLabel + " (id " + moduleId + "). URL actual: " + location.href + ". Ayuda al usuario a comprender y utilizar este módulo. Distingue entre código propuesto y acciones realmente ejecutadas. Nunca afirmes haber modificado archivos, instalado herramientas ni ejecutado acciones si no ocurrió. Antes de acciones destructivas o cambios persistentes exige confirmación explícita. Responde en español."
+        + (constructorContext ? "\\n\\nCONTEXTO REAL DEL CONSTRUCTOR:\\n" + JSON.stringify(constructorContext).slice(0,18000)
+        + "\\n\\nEl usuario pidió construir o modificar. Diseña cambios concretos para el repositorio. Al final añade un bloque JSON delimitado por tres acentos graves con un objeto {\\\"summary\\\":\\\"resumen breve\\\",\\\"changes\\\":[...]}. Cada elemento debe ser {\\\"path\\\":\\\"ruta relativa desde la raíz del repositorio\\\",\\\"old\\\":\\\"fragmento exacto\\\",\\\"new\\\":\\\"fragmento nuevo\\\"} o {\\\"path\\\":\\\"ruta relativa\\\",\\\"content\\\":\\\"contenido completo\\\"}. No incluyas comandos shell, secretos, archivos binarios, rutas absolutas ni más de 12 archivos. Si falta información, no inventes el parche y explica qué falta."
+        : "");
       const response = await fetch(api + "/chat", {
         method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({
-          provider:"local", model:"auto", stream:false, use_rag:true,
-          messages:history.slice(-8),
-          system_prompt:"Eres Infinity, asistente integrado en el módulo " + moduleLabel + " (id " + moduleId + "). URL actual: " + location.href + ". Ayuda al usuario a comprender y utilizar este módulo. Si pide construir o modificar algo, explica el plan y genera código o pasos concretos adecuados al módulo. Distingue entre código propuesto y acciones realmente ejecutadas. Nunca afirmes haber modificado archivos, instalado herramientas ni ejecutado acciones si no ocurrió. Antes de acciones destructivas o cambios persistentes exige confirmación explícita. Responde en español."
-        })
+        body:JSON.stringify({provider:"local", model:"auto", stream:false, use_rag:true, messages:history.slice(-8), system_prompt:systemPrompt})
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || ("HTTP " + response.status));
-      const answer = data.choices?.[0]?.message?.content || "Infinity no devolvió una respuesta.";
+      const answer = data.choices?.[0]?.message?.content || "Infinity no devolvió una respuesta."; 
       history.push({role:"assistant",content:answer}); add("assistant",answer);
-    } catch (error) {
-      add("assistant","No pude conectar con el cerebro de Infinity: " + error.message + ". Comprueba que el servicio 4445 y el modelo de inferencia estén disponibles.");
-    } finally { send.disabled = false; send.textContent = "Enviar"; input.focus(); }
+      const fence = String.fromCharCode(96).repeat(3);
+      const patchMatch = answer.match(new RegExp(fence + "json\\\\s*([\\\\s\\\\S]*?)" + fence, "i"));
+      if (buildRequested && patchMatch) {
+        try {
+          const patch = JSON.parse(patchMatch[1]);
+          if (Array.isArray(patch.changes) && patch.changes.length > 0 && patch.changes.length <= 12) {
+            const applyButton = document.createElement("button");
+            applyButton.type = "button"; applyButton.className = "ia-send"; applyButton.style.margin = "0 12px 12px";
+            applyButton.textContent = "Revisar y aplicar " + patch.changes.length + " cambio(s)";
+            applyButton.addEventListener("click", async () => {
+              const summary = String(patch.summary || "Cambios preparados por Infinity");
+              if (!window.confirm("Infinity validará, guardará los cambios en el repositorio local y los publicará en GitHub/main.\\n\\n" + summary + "\\n\\n¿Autorizas aplicar estos cambios?")) return;
+              applyButton.disabled = true; applyButton.textContent = "Validando y publicando…";
+              try {
+                const applied = await fetch(api + "/constructor/apply", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({summary,changes:patch.changes})});
+                const result = await applied.json();
+                if (!applied.ok) throw new Error(result.detail || "El Constructor rechazó los cambios.");
+                add("assistant","Resultado del Constructor:\\n" + JSON.stringify(result,null,2) + "\\nSi cambió código de un servicio iniciado, reinicia ese módulo para cargar la versión nueva.");
+                applyButton.remove();
+              } catch (error) { add("assistant","No se aplicaron los cambios: " + error.message); applyButton.disabled=false; applyButton.textContent="Reintentar después de corregir"; }
+            });
+            messagesEl.appendChild(applyButton);
+          }
+        } catch (_) { add("assistant","La propuesta de construcción no pasó la validación JSON. No se aplicó nada."); }
+      }
+    } catch (error) { add("assistant","No pude completar la solicitud: " + error.message + ". Comprueba el servicio 4445, el modelo y el Constructor."); }
+    finally { send.disabled = false; send.textContent = "Enviar"; input.focus(); }
   });
 })();
