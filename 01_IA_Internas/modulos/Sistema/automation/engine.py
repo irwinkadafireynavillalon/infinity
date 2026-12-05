@@ -100,8 +100,10 @@ def _cleanup_preview() -> dict:
                 if item.is_file() and not item.is_symlink() and item.stat().st_mtime < cutoff:
                     size = item.stat().st_size
                     total_bytes += size
+                    stat = item.stat()
                     files.append({"name": item.name, "path": str(item), "size_bytes": size,
-                                  "modified": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(item.stat().st_mtime))})
+                                  "mtime_ns": stat.st_mtime_ns, "inode": stat.st_ino,
+                                  "modified": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(stat.st_mtime))})
             except OSError:
                 continue
     selected = files[:300]
@@ -136,7 +138,8 @@ def task_plan(task_id: str) -> dict:
     if task_id == "index_docs_rag":
         candidates = [BASE_DIR / "README.md", BASE_DIR / "README_ES.md",
                       BASE_DIR / "design_overview.md", BASE_DIR / "config.yaml"]
-        found = [{"path": str(path), "size_bytes": path.stat().st_size}
+        found = [{"path": str(path), "size_bytes": path.stat().st_size,
+                  "mtime_ns": path.stat().st_mtime_ns}
                  for path in candidates if path.is_file()]
         return {"status": "plan_ready", "task": task, "requires_confirmation": True,
                 "action": "index_documents", "preview": found,
@@ -193,18 +196,27 @@ async def run_task(task_id: str, confirm: bool = False, plan_token: str | None =
                              "managed_by_infinity": item["managed_by_infinity"]} for item in services},
                 "termux_mcp_8080": "online" if external_mcp else "offline"}
         elif task_id == "cleanup_outputs":
-            preview = _cleanup_preview()
-            removed, errors = [], []
+            preview = plan["preview"]
+            removed, errors, changed = [], [], []
             for entry in preview["files"]:
                 path = Path(entry["path"])
                 try:
-                    if path.is_file() and not path.is_symlink() and path.parent.resolve() == OUTPUTS_DIR.resolve():
+                    if (path.is_file() and not path.is_symlink()
+                            and path.parent.resolve() == OUTPUTS_DIR.resolve()):
+                        current = path.stat()
+                        if (current.st_size != entry["size_bytes"]
+                                or current.st_mtime_ns != entry["mtime_ns"]
+                                or current.st_ino != entry["inode"]):
+                            changed.append(entry["name"])
+                            continue
                         path.unlink()
                         removed.append({"name": entry["name"], "size_bytes": entry["size_bytes"]})
                 except OSError as exc:
                     errors.append({"path": entry["path"], "error": str(exc)})
-            result = {"status": "ok" if not errors else "partial", "target": str(OUTPUTS_DIR),
-                      "removed": removed, "removed_count": len(removed), "errors": errors,
+            result = {"status": "ok" if not errors and not changed else "partial",
+                      "target": preview["target"], "removed": removed,
+                      "removed_count": len(removed), "errors": errors,
+                      "changed_since_preview": changed,
                       "bytes_freed": sum(item["size_bytes"] for item in removed)}
         elif task_id == "termux_toolchain_audit":
             result = {"status": "ok", "inventory": _termux_package_inventory()}
