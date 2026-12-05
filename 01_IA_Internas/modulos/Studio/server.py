@@ -39,6 +39,7 @@ class WebAppRequest(BaseModel):
 
 class ProjectBuildRequest(BaseModel):
     project: str
+    target: str = "apk"
     timeout_seconds: int = 300
 
 class ProjectFileRequest(BaseModel):
