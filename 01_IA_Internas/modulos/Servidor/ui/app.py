@@ -925,11 +925,28 @@ async def rag_query(request: Request):
 
 @app.get("/rag/stats")
 def rag_stats():
+    errors = {}
+    try:
+        vectors = vector_stats()
+        recent_vectors = list_vectors(15)
+    except Exception as exc:
+        vectors = {"count": 0, "dimensions": [], "available": False,
+                   "error": f"{type(exc).__name__}: {exc}"[:400]}
+        recent_vectors = []
+        errors["vector_store"] = vectors["error"]
+    try:
+        memory_total = count_documents()
+        recent_memory = list_documents(15)
+    except Exception as exc:
+        memory_total, recent_memory = 0, []
+        errors["memory"] = f"{type(exc).__name__}: {exc}"[:400]
     return {
-        "vector_store": vector_stats(),
-        "recent_vectors": list_vectors(15),
-        "memory_documents": count_documents(),
-        "recent_memory": list_documents(15),
+        "status": "degraded" if errors else "available",
+        "vector_store": vectors,
+        "recent_vectors": recent_vectors,
+        "memory_documents": memory_total,
+        "recent_memory": recent_memory,
+        "diagnostics": errors,
     }
 
 
@@ -1378,12 +1395,48 @@ async def task_evidence_endpoint(task_id: str):
 
 @app.get("/orchestrator/status")
 async def orchestrator_status():
-    """Estado real de las capacidades del cerebro unificado Infinity."""
-    snapshot = capability_status()
-    snapshot["loaded_model"] = await _current_loaded_model()
-    snapshot["embedding_model"] = select_embedding_model()
-    snapshot["vector_store"] = vector_stats()
-    snapshot["memory_count"] = count_documents()
+    """Estado del cerebro; cada subsistema falla de forma aislada sin romper el panel."""
+    errors: dict[str, str] = {}
+    try:
+        snapshot = capability_status()
+    except Exception as exc:
+        errors["capabilities"] = f"{type(exc).__name__}: {exc}"[:500]
+        snapshot = {
+            "product": "Infinity",
+            "identity": "Infinity unificado",
+            "role": "cerebro_orquestador",
+            "capabilities": [
+                {"id": key, "name": spec.get("label", key), "module": spec.get("owner", "infinity"),
+                 "status": "degraded", "implemented": True, "port": None}
+                for key, spec in REGISTRY.get("capabilities", {}).items()
+            ],
+            "extensions": {"modules": [], "warnings": ["El inventario dinámico no respondió."]},
+            "models": [],
+            "model_count": 0,
+        }
+    try:
+        snapshot["loaded_model"] = await _current_loaded_model()
+    except Exception as exc:
+        snapshot["loaded_model"] = None
+        errors["loaded_model"] = f"{type(exc).__name__}: {exc}"[:300]
+    try:
+        snapshot["embedding_model"] = select_embedding_model()
+    except Exception as exc:
+        snapshot["embedding_model"] = None
+        errors["embedding_model"] = f"{type(exc).__name__}: {exc}"[:300]
+    try:
+        snapshot["vector_store"] = vector_stats()
+    except Exception as exc:
+        snapshot["vector_store"] = {"count": 0, "dimensions": [], "available": False,
+                                    "backend": "unavailable", "error": f"{type(exc).__name__}: {exc}"[:400]}
+        errors["vector_store"] = snapshot["vector_store"]["error"]
+    try:
+        snapshot["memory_count"] = count_documents()
+    except Exception as exc:
+        snapshot["memory_count"] = 0
+        errors["memory"] = f"{type(exc).__name__}: {exc}"[:300]
+    snapshot["status"] = "degraded" if errors else "available"
+    snapshot["diagnostics"] = errors
     return snapshot
 
 
