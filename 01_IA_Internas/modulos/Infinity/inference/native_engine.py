@@ -48,34 +48,34 @@ def format_prompt(messages: list[dict[str, Any]], model_name: str) -> str:
     if "llama-3" in family or "llama3" in family:
         parts = ["<|begin_of_text|>"]
         if system:
-            parts.append(f"<|start_header_id|>system<|end_header_id|>\\n{system}<|eot_id|>")
+            parts.append(f"<|start_header_id|>system<|end_header_id|>\n{system}<|eot_id|>")
         for item in turns:
             role = item["role"]
-            parts.append(f"<|start_header_id|>{role}<|end_header_id|>\\n{item.get('content', '')}<|eot_id|>")
-        parts.append("<|start_header_id|>assistant<|end_header_id|>\\n")
+            parts.append(f"<|start_header_id|>{role}<|end_header_id|>\n{item.get('content', '')}<|eot_id|>")
+        parts.append("<|start_header_id|>assistant<|end_header_id|>\n")
         return "".join(parts)
     if "qwen" in family:
         parts = []
         if system:
-            parts.append(f"<|im_start|>system\\n{system}<|im_end|>")
+            parts.append(f"<|im_start|>system\n{system}<|im_end|>")
         for item in turns:
-            parts.append(f"<|im_start|>{item['role']}\\n{item.get('content', '')}<|im_end|>")
-        parts.append("<|im_start|>assistant\\n")
-        return "\\n".join(parts)
+            parts.append(f"<|im_start|>{item['role']}\n{item.get('content', '')}<|im_end|>")
+        parts.append("<|im_start|>assistant\n")
+        return "\n".join(parts)
     if "gemma" in family:
         parts = []
         if system:
-            parts.append(f"<start_of_turn>user\\nInstrucciones del sistema: {system}\\n")
+            parts.append(f"<start_of_turn>user\nInstrucciones del sistema: {system}\n")
         for item in turns:
             role = "model" if item["role"] == "assistant" else "user"
-            parts.append(f"<start_of_turn>{role}\\n{item.get('content', '')}<end_of_turn>")
-        parts.append("<start_of_turn>model\\n")
-        return "\\n".join(parts)
-    parts = [f"SYSTEM:\\n{system}"] if system else []
+            parts.append(f"<start_of_turn>{role}\n{item.get('content', '')}<end_of_turn>")
+        parts.append("<start_of_turn>model\n")
+        return "\n".join(parts)
+    parts = [f"SYSTEM:\n{system}"] if system else []
     for item in turns:
-        parts.append(f"{item['role'].upper()}:\\n{item.get('content', '')}")
-    parts.append("ASSISTANT:\\n")
-    return "\\n\\n".join(parts)
+        parts.append(f"{item['role'].upper()}:\n{item.get('content', '')}")
+    parts.append("ASSISTANT:\n")
+    return "\n\n".join(parts)
 
 
 def cli_command(executable: str, model: Path, messages: list[dict[str, Any]], options: dict[str, Any]) -> list[str]:
