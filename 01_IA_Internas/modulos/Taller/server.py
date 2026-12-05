@@ -64,7 +64,7 @@ async function scan(){
  finally{$("scan").disabled=false;}
 }
 $("scan").onclick=scan;scan();
-</script><script src="http://127.0.0.1:4445/static/module-assistant.js" data-module="taller" data-label="Taller"></script>
+</script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="taller";s.dataset.label="Taller";document.head.appendChild(s)})();</script>
 </body></html>"""
 
 
