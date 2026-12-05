@@ -28,7 +28,11 @@ python --version
 node --version
 npm --version
 for tool in termux-microphone-record termux-tts-speak ffmpeg sox; do
-  command -v "$tool" || true
+  if tool_path="$(command -v "$tool")"; then
+    echo "Disponible: $tool ($tool_path)"
+  else
+    echo "AVISO: herramienta opcional no instalada: $tool"
+  fi
 done
 
 echo "== Instalar dependencias Python y detectar motores =="
@@ -51,7 +55,7 @@ curl -fsS http://127.0.0.1:8080/health || {
 
 echo
 echo "== Reiniciar chatbot para cargar las nuevas funciones =="
-python -m modulos.Infinity.service_manager stop infinity || true
+python -m modulos.Infinity.service_manager stop infinity
 
 echo
 echo "== Iniciar servicios principales de Infinity =="
@@ -60,7 +64,9 @@ python -m modulos.Infinity.service_manager start-core
 echo
 echo "== Iniciar interfaces de todos los módulos == "
 if ! python -m modulos.Infinity.service_manager start-modules; then
-  echo "AVISO: uno o más módulos no iniciaron. Revisa sus registros en $LOGS y ejecuta service_manager status."
+  echo "ERROR: uno o más módulos no iniciaron. Se detiene la instalación; revisa sus registros en $LOGS."
+  python -m modulos.Infinity.service_manager status
+  exit 1
 fi
 
 echo
