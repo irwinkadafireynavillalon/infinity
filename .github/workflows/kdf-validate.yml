@@ -97,6 +97,7 @@ jobs:
           bash -n 01_IA_Internas/modulos/Servidor/mcp/run_mcp.sh
           bash -n 01_IA_Internas/modulos/Servidor/lanzadores/start_lx.sh
           bash -n install-termux.sh
+          bash -n 01_IA_Internas/modulos/Infinity/inference/smoke_test_termux.sh
           bash -n setup-github-ssh.sh
       - name: Validate every shell script
         run: |
