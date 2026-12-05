@@ -104,6 +104,16 @@
       "app": "modulos.Estudios.server:app",
       "health": "/health",
       "autostart": false
+    },
+    "terminal": {
+      "label": "Terminal local compartida",
+      "port": 4454,
+      "kind": "asgi",
+      "app": "modulos.Terminal.server:app",
+      "health": "/health",
+      "autostart": true,
+      "shared_runtime": true,
+      "local_only": true
     }
   },
   "runtime": {
@@ -124,7 +134,9 @@
     "skills": "Infinity/skills",
     "studio_tools": "Studio/tools",
     "taller_tools": "Taller/tools",
-    "taller_herramientas": "Taller/herramientas"
+    "taller_herramientas": "Taller/herramientas",
+    "terminal_cli": "Terminal/terminal.py",
+    "terminal_server": "Terminal/server.py"
   },
   "capabilities": {
     "foundation_models": {
