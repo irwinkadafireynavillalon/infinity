@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -e
+set -Eeuo pipefail
 
 PROJECT_DIR="/data/data/com.termux/files/home/Enpresa-O/03_Proyectos_y_Codigo_Apps/KDF-Studio-Tools"
 BUILD_DIR="$PROJECT_DIR/native_termux_build"
@@ -18,9 +18,14 @@ mkdir -p "$BUILD_DIR/res/values"
 mkdir -p "$BUILD_DIR/res/xml"
 mkdir -p "$BUILD_DIR/build/obj"
 
-cp -f "$SRC_RES/drawable/kdf_logo.png" "$BUILD_DIR/res/drawable/kdf_logo.png" 2>/dev/null || true
-cp -f "$SRC_RES/drawable/kdf_ao_banner.png" "$BUILD_DIR/res/drawable/kdf_ao_banner.png" 2>/dev/null || true
-cp -f "$SRC_RES/drawable/kdf_ao_emblem.png" "$BUILD_DIR/res/drawable/kdf_ao_emblem.png" 2>/dev/null || true
+for asset in kdf_logo.png kdf_ao_banner.png kdf_ao_emblem.png; do
+    source="$SRC_RES/drawable/$asset"
+    if [ -f "$source" ]; then
+        cp -f "$source" "$BUILD_DIR/res/drawable/$asset"
+    else
+        echo "AVISO: recurso opcional ausente: $source"
+    fi
+done
 
 cat << 'INNER_EOF' > "$BUILD_DIR/res/values/strings.xml"
 <resources>
