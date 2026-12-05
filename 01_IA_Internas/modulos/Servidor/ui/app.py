@@ -250,7 +250,7 @@ async def chat(request: Request):
             return hits
 
         try:
-            rag_snippets = await asyncio.wait_for(asyncio.to_thread(_do_rag), timeout=3.0)
+            rag_snippets.extend(await asyncio.wait_for(asyncio.to_thread(_do_rag), timeout=3.0))
         except asyncio.TimeoutError:
             rag_warning = "RAG omitido por tiempo (>3s)"
         except Exception:
