@@ -60,7 +60,8 @@ def detect() -> dict:
         "termux_api_microphone": shutil.which("termux-microphone-record"),
         "termux_api_tts": shutil.which("termux-tts-speak"),
         "websockets": importlib.util.find_spec("websockets") is not None,
-        "llama_server": shutil.which("llama-server") or shutil.which("llama.cpp"),
+        "llama_server": shutil.which("llama-server"),
+        "llama_cli": shutil.which("llama-cli") or shutil.which("llama") or shutil.which("llama-completion"),
         "llama_cpp_python": importlib.util.find_spec("llama_cpp") is not None,
         "models_dir": str(module_path(*REGISTRY["runtime"]["model_dir"].split("/"))),
     }
@@ -81,7 +82,8 @@ def install_termux_system() -> dict:
                 "detail": "Instala Termux desde una fuente compatible y ejecuta pkg update."}
     packages = ["python", "python-pip", "python-numpy", "python-pillow",
                 "nodejs-lts", "ffmpeg", "sox", "libsndfile", "git", "openssl",
-                "curl", "wget", "openssh", "termux-api", "termux-services", "jq", "ripgrep"]
+                "curl", "wget", "openssh", "termux-api", "termux-services", "jq", "ripgrep",
+                "llama-cpp"]
     steps = []
     code, output = run(["pkg", "update", "-y"])
     steps.append({"command": "pkg update -y", "exit_code": code, "output": output[-2500:]})
@@ -96,7 +98,8 @@ def install_termux_system() -> dict:
                   "exit_code": code, "output": output[-5000:]})
     return {"ok": code == 0, "state": "installed" if code == 0 else "package-install-failed",
             "packages": packages, "steps": steps,
-            "llama_server": shutil.which("llama-server")}
+            "llama_server": shutil.which("llama-server"),
+            "llama_cli": shutil.which("llama-cli")}
 
 
 def install_core() -> dict:
@@ -131,6 +134,10 @@ def install_core() -> dict:
 def install_backend(family: str) -> dict:
     if importlib.util.find_spec("llama_cpp") is not None:
         return {"ok": True, "backend": "llama-cpp-python", "state": "already-installed"}
+    native_cli = shutil.which("llama-cli") or shutil.which("llama") or shutil.which("llama-completion")
+    if native_cli:
+        return {"ok": True, "backend": "llama-cli", "state": "already-installed",
+                "executable": native_cli, "resident": False}
     # Android/Termux y Python muy reciente: nunca iniciar compilaciones pesadas
     # o incompatibles de forma silenciosa. Solo aceptar wheels precompiladas.
     command = [sys.executable, "-m", "pip", "install", "--upgrade",
@@ -242,7 +249,10 @@ def main() -> int:
     ) if models.is_dir() else []
     report["chat_model"] = prepare_chat_model(models, allow_download=not args.no_model_download)
     report["models"] = sorted(p.name for p in models.glob("*.gguf") if p.is_file() and p.stat().st_size > 1024 * 1024) if models.is_dir() else []
-    report["backend_ready"] = importlib.util.find_spec("llama_cpp") is not None
+    report["backend_ready"] = (importlib.util.find_spec("llama_cpp") is not None
+                            or bool(shutil.which("llama-cli") or shutil.which("llama") or shutil.which("llama-completion")))
+    report["llama_cpp_python_ready"] = importlib.util.find_spec("llama_cpp") is not None
+    report["llama_cli_ready"] = bool(shutil.which("llama-cli") or shutil.which("llama") or shutil.which("llama-completion"))
     report["llama_server_ready"] = shutil.which("llama-server") is not None
     report["recommended_next"] = (
         "Ejecuta install-termux.sh desde la raíz del repositorio para preparar dependencias y servicios."
