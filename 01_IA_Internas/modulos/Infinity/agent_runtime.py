@@ -705,7 +705,7 @@ class AgentToolRuntime:
             "Eres el planificador de Infinity. Devuelve solo JSON con la forma "
             '{"steps":[{"tool":"nombre.exacto","arguments":{},"purpose":"resultado esperado"}]}. '
             "Usa solo las herramientas del catálogo, máximo 6 pasos. No inventes herramientas, "
-            "no incluyas shell ni acciones destructivas. Si no puedes resolverlo, devuelve {\\"steps\\":[]}."
+            'no incluyas shell ni acciones destructivas. Si no puedes resolverlo, devuelve {"steps":[]}.'
         )
         try:
             model_name, model_reason = select_model_for_prompt(goal)
