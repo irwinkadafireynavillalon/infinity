@@ -35,11 +35,18 @@ class AgentToolRuntimeTests(unittest.TestCase):
             self.assertIn("estudios.progress", names)
             self.assertIn("voice.capabilities", names)
             self.assertIn("voice.transcribe", names)
+            self.assertIn("agent.autonomous_task", names)
+            self.assertIn("studio.tool_catalog", names)
+            self.assertIn("studio.write_project_file", names)
+            self.assertIn("taller.tools", names)
+            self.assertIn("taller.devices", names)
 
     def test_natural_language_intent_only_routes_clear_read_only_queries(self):
         with tempfile.TemporaryDirectory() as directory:
             runtime = AgentToolRuntime(EvidenceStore(Path(directory) / 'evidence'), LearningStore(Path(directory) / 'learning.sqlite3'))
             self.assertEqual(runtime.suggest_tool("diagnostica dispositivos conectados")["name"], "taller.diagnostics")
+            self.assertEqual(runtime.suggest_tool("inventario de dispositivos")["name"], "taller.devices")
+            self.assertEqual(runtime.suggest_tool("catálogo de herramientas de studio")["name"], "studio.tool_catalog")
             self.assertEqual(runtime.suggest_tool("qué herramientas tienes")["name"], "system.capabilities")
             self.assertEqual(runtime.suggest_tool("qué modelos tienes instalados")["name"], "models.catalog")
             self.assertEqual(runtime.suggest_tool("qué modelo usar para programar Kotlin")["name"], "models.recommend")
@@ -87,6 +94,57 @@ class AgentToolRuntimeTests(unittest.TestCase):
                 self.assertTrue(result["evidence_integrity"]["valid"])
             finally:
                 offline_cache.CACHE_ROOT = original_root
+
+    def test_autonomous_task_plans_only_allowlisted_tools_and_verifies_steps(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = AgentToolRuntime(
+                EvidenceStore(Path(directory) / "evidence"),
+                LearningStore(Path(directory) / "learning.sqlite3"),
+            )
+            runtime.specs["test.echo"] = {
+                "module": "Tests",
+                "description": "Herramienta local de eco.",
+                "input": {"message": "texto"},
+                "handler": lambda args: {"ok": True, "message": args["message"]},
+            }
+            planner_response = {
+                "choices": [{
+                    "message": {
+                        "content": '{"steps":[{"tool":"test.echo","arguments":{"message":"resultado verificado"},"purpose":"probar ejecución"}]}'
+                    }
+                }]
+            }
+            with patch("modulos.Infinity.agent_runtime._post_json", return_value=planner_response):
+                result = runtime.execute(
+                    "agent.autonomous_task",
+                    {"goal": "Ejecuta una prueba local de eco."},
+                    task_id="autonomous-test",
+                )
+            self.assertEqual(result["status"], "completed")
+            self.assertEqual(result["result"]["completed_steps"], 1)
+            self.assertTrue(result["result"]["steps"][0]["evidence_integrity"]["valid"])
+            self.assertTrue(result["evidence_integrity"]["valid"])
+
+    def test_autonomous_planner_rejects_unregistered_tools(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = AgentToolRuntime(
+                EvidenceStore(Path(directory) / "evidence"),
+                LearningStore(Path(directory) / "learning.sqlite3"),
+            )
+            response = {
+                "choices": [{
+                    "message": {
+                        "content": '{"steps":[{"tool":"shell.arbitrary","arguments":{},"purpose":"invalid"}]}'
+                    }
+                }]
+            }
+            with patch("modulos.Infinity.agent_runtime._post_json", return_value=response):
+                with self.assertRaises(RuntimeError):
+                    runtime._plan_autonomous("Haz algo no permitido.")
 
     def test_unknown_tool_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:

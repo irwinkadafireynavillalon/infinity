@@ -294,9 +294,29 @@
       "kind": "code",
       "path": "Estudios/server.py",
       "owner": "estudios"
+    },
+    "autonomous_planning": {
+      "label": "Planificación y ejecución autónoma multietapa",
+      "kind": "agent",
+      "path": "Infinity/agent_runtime.py",
+      "owner": "infinity"
     }
   },
   "routes": [
+    {
+      "capability": "autonomous_planning",
+      "keywords": [
+        "encárgate de",
+        "encargate de",
+        "construye",
+        "implementa",
+        "integra",
+        "desarrolla",
+        "organiza y crea",
+        "prepara y verifica",
+        "hazlo completo"
+      ]
+    },
     {
       "capability": "study_tutor",
       "keywords": [

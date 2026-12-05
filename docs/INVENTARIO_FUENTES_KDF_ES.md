@@ -61,9 +61,9 @@ Fuentes: Laucher-LuX y Launcher-KDF.
 ## Componentes comunes implementados
 
 - `capability_inventory.py`: inventaría carpetas, scripts y rutas FastAPI mediante AST sin importar ni ejecutar servidores. Incluye rutas anidadas y WebSockets.
-- `agent_runtime.py`: ejecuta herramientas registradas, valida resultados y adjunta evidencias. Inicia servicios bajo demanda.
+- `agent_runtime.py`: ejecuta herramientas registradas, valida resultados y adjunta evidencias. Su herramienta `agent.autonomous_task` pide al modelo local un plan JSON de hasta seis pasos, valida nombres y argumentos contra el allowlist, ejecuta cada paso por separado y exige evidencia íntegra para marcar la tarea completa. Inicia servicios bajo demanda.
 - `task_supervisor.py`: ciclo acotado de ejecución, refutación, corrección y verificación.
-- `task_queue.py`: cola SQLite persistente; retoma tareas en cola al iniciar el servidor. Las tareas interrumpidas se marcan `needs_attention` y no se repiten a ciegas.
+- `task_queue.py`: cola SQLite persistente; retoma tareas en cola al iniciar el servidor. Las tareas interrumpidas se marcan `needs_attention` y no se repiten a ciegas. El endpoint `/chat` deriva encargos de trabajo a esta cola y publica cambios por `/ws/tasks`.
 - `evidence_store.py`: bitácora JSONL, hash de eventos y archivos, redacción básica y verificación de integridad.
 - `learning_store.py`: métricas de éxito/fallo y latencia por herramienta; no guarda prompts ni entrena pesos.
 - `model_registry.py`: perfiles para chat, código, visión, embeddings y análisis; excluye de selección de chat modelos no aptos o dañados.
@@ -89,6 +89,14 @@ Fuentes: Laucher-LuX y Launcher-KDF.
 
 El llama-server legado en 4452 no se elimina hasta completar la migración y verificar el motor interno. Supabase permanece intacto.
 
+## Base Android dentro de Infinity
+
+- El proyecto KDF-Studio bajo `Studio/apk/KDF-Ecosystem/KDF-Studio` es la base Android elegida; los demás árboles Android se conservan como fuentes de componentes hasta migrar y validar sus funciones.
+- La APK conversa con `127.0.0.1:4445/chat`, consume el mismo modelo de inferencia en 4444, escucha `/ws/tasks` y envía audio por `/ws/voice`.
+- Se eliminó del cliente el token maestro fijo y la dependencia de endpoints heredados 8888/4250. La firma release depende de variables seguras, no de contraseñas predeterminadas.
+- Se añadió un servicio foreground con notificación y supervisión de salud de 4445/4444, además de receptor de arranque. Es un monitor; no puede iniciar ni garantizar la supervivencia del proceso Termux.
+- No hay ZIP ni APK binarios en el árbol actual; los proyectos que antes se describían como paquetes están desplegados como fuentes y recursos dentro de `Studio/apk/`.
+
 ## Límites reales y pendientes
 
 1. El inventario no certifica en el dispositivo cada script de KDF-Tools ni cada función Kotlin; las funciones de riesgo quedan etiquetadas y no se ejecutan por simple descubrimiento.
@@ -97,9 +105,9 @@ El llama-server legado en 4452 no se elimina hasta completar la migración y ver
 4. La cola trabaja mientras el proceso del servidor está vivo. Si Android termina Termux, conserva estado y recupera tareas pendientes, pero no puede seguir ejecutándose sin el servicio foreground nativo y las políticas de batería.
 5. La APK y la integración WebView/servicio foreground aún requieren proyecto Android final, SDK/Gradle y permisos Android concedidos por el usuario.
 6. El micrófono exige permiso del navegador o de Android; ningún WebSocket puede concederlo por sí mismo.
-7. GitHub Actions está configurado, pero los últimos commits realizados mediante la integración no generaron un run verificable. Ejecuciones anteriores terminaron sin runner y sin pasos; por tanto, no se declara CI aprobado.
+7. GitHub Actions está configurado, pero las últimas ejecuciones terminaron en fallo sin pasos ni logs accesibles; no se puede atribuir todavía a un test concreto ni declarar CI aprobado.
 8. Las pruebas automatizadas están añadidas al workflow; hasta disponer de runner o ejecución local, no se afirma que hayan pasado.
-9. No se trasladan claves, tokens, contraseñas ni archivos `.env` de los repositorios fuente. Se detectó una credencial embebida en una fuente externa; debe rotarse en su proveedor y no se reutilizó.
+9. No se trasladan claves, tokens, contraseñas ni archivos `.env` de los repositorios fuente. El cliente Android KDF-Studio ya no incluye el token maestro heredado.
 10. La conexión física USB/ADB, permisos de micrófono, notificaciones y ejecución sostenida dependen del dispositivo, Android, Termux y permisos concedidos.
 
 ## Regla de trabajo permanente

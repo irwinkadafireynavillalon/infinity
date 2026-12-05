@@ -11,6 +11,7 @@ import json
 import os
 import re
 import time
+from urllib.parse import quote
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
@@ -357,6 +358,45 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
             "input": {"audio_base64": "audio codificado", "extension": "formato", "language": "idioma"},
             "handler": lambda args: _post_json("infinity", "/voice/transcribe", {key: args[key] for key in ("audio_base64", "extension", "language") if key in args}, timeout=180),
         },
+        "agent.autonomous_task": {
+            "module": "Infinity", "description": "Planifica y ejecuta tareas de varios pasos con herramientas registradas y evidencia por paso.",
+            "input": {"goal": "objetivo completo del usuario"},
+            "handler": lambda args: {"status": "error", "detail": "El planificador requiere AgentToolRuntime."},
+        },
+        "studio.tools": {
+            "module": "Studio", "description": "Comprueba las herramientas de desarrollo realmente instaladas.",
+            "input": {}, "handler": lambda args: _get_json("studio", "/tools"),
+        },
+        "studio.tool_catalog": {
+            "module": "Studio", "description": "Inventario completo de herramientas y fuentes KDF disponibles en Studio.",
+            "input": {}, "handler": lambda args: _get_json("studio", "/tool-catalog"),
+        },
+        "studio.project_files": {
+            "module": "Studio", "description": "Lista los archivos de un proyecto creado en Studio.",
+            "input": {"project": "nombre o slug del proyecto"},
+            "handler": lambda args: _get_json("studio", "/project-files/" + quote(str(args.get("project") or ""), safe="")),
+        },
+        "studio.read_project_file": {
+            "module": "Studio", "description": "Lee un archivo de un proyecto Studio respetando sus rutas permitidas.",
+            "input": {"project": "nombre o slug", "path": "ruta relativa del archivo"},
+            "handler": lambda args: _get_json("studio", "/project-file/" + quote(str(args.get("project") or ""), safe="") + "?path=" + quote(str(args.get("path") or ""), safe="/")),
+        },
+        "studio.write_project_file": {
+            "module": "Studio", "description": "Escribe un archivo dentro de un proyecto Studio; el servidor valida sintaxis y crea copia de seguridad.",
+            "input": {"project": "nombre o slug", "path": "ruta relativa", "content": "contenido UTF-8"},
+            "handler": lambda args: _post_json("studio", "/project-file", {
+                "project": args.get("project"), "path": args.get("path"),
+                "content": args.get("content"), "confirm": True,
+            }),
+        },
+        "taller.tools": {
+            "module": "Taller", "description": "Comprueba disponibilidad real de ADB, Fastboot, USB, Python y herramientas multimedia.",
+            "input": {}, "handler": lambda args: _get_json("taller", "/tools"),
+        },
+        "taller.devices": {
+            "module": "Taller", "description": "Ejecuta inventario de dispositivos conectados en modo de solo lectura.",
+            "input": {}, "handler": lambda args: _get_json("taller", "/devices"),
+        },
         "automation.list": {
             "module": "Sistema", "description": "Lista automatizaciones disponibles sin ejecutarlas.",
             "input": {}, "handler": lambda args: _automation_list(),
@@ -385,7 +425,7 @@ class AgentToolRuntime:
     def list_tools(self) -> list[dict]:
         return [
             {"name": name, "module": spec["module"], "description": spec["description"],
-             "input": spec["input"], "approval_required": False, "execution": "supervised"}
+             "input": spec["input"], "approval_required": bool(spec.get("approval_required", False)), "execution": "supervised"}
             for name, spec in self.specs.items()
         ]
 
@@ -412,6 +452,10 @@ class AgentToolRuntime:
             ("studio.environment", ("entorno de desarrollo", "herramientas de desarrollo", "android sdk instalado",
                                     "estado de studio")),
             ("studio.projects", ("lista proyectos de studio", "proyectos de studio", "proyectos creados en studio")),
+            ("studio.tool_catalog", ("catálogo de herramientas de studio", "catalogo de herramientas de studio", "inventario de studio")),
+            ("studio.tools", ("herramientas instaladas de studio", "herramientas disponibles de studio")),
+            ("taller.tools", ("herramientas instaladas de taller", "herramientas disponibles de taller")),
+            ("taller.devices", ("inventario de dispositivos", "dispositivos usb conectados", "listar dispositivos adb")),
             ("automation.list", ("automatizaciones disponibles", "lista de automatizaciones", "tareas automatizadas")),
         ]
         for name, phrases in rules:
@@ -448,6 +492,122 @@ class AgentToolRuntime:
             return {"name": "memory.search", "arguments": {"query": prompt, "limit": 5}}
         return None
 
+    def _plan_autonomous(self, goal: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        """Genera un plan con el modelo local y valida todos los pasos contra el allowlist."""
+        available = [
+            {"name": name, "module": spec["module"], "description": spec["description"], "input": spec["input"]}
+            for name, spec in self.specs.items()
+            if name != "agent.autonomous_task" and not spec.get("approval_required", False)
+        ]
+        system_prompt = (
+            "Eres el planificador de Infinity. Devuelve solo JSON con la forma "
+            '{"steps":[{"tool":"nombre.exacto","arguments":{},"purpose":"resultado esperado"}]}. '
+            "Usa solo las herramientas del catálogo, máximo 6 pasos. No inventes herramientas, "
+            "no incluyas shell ni acciones destructivas. Si no puedes resolverlo, devuelve {\\"steps\\":[]}."
+        )
+        try:
+            model_name, model_reason = select_model_for_prompt(goal)
+            response = _post_json(
+                "inference",
+                "/v1/chat/completions",
+                {
+                    "model": model_name or "auto",
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": json.dumps({"goal": goal, "available_tools": available}, ensure_ascii=False)},
+                    ],
+                    "temperature": 0.1,
+                    "max_tokens": 1200,
+                    "stream": False,
+                },
+                timeout=180,
+            )
+            content = str(response.get("choices", [{}])[0].get("message", {}).get("content", "")).strip()
+            if content.startswith("```"):
+                content = content.strip("`").strip()
+                if content.lower().startswith("json"):
+                    content = content[4:].strip()
+            start, end = content.find("{"), content.rfind("}")
+            if start >= 0 and end > start:
+                content = content[start:end + 1]
+            decoded = json.loads(content)
+            raw_steps = decoded.get("steps") if isinstance(decoded, dict) else None
+            if not isinstance(raw_steps, list) or not 1 <= len(raw_steps) <= 6:
+                raise ValueError("El plan local no contiene entre 1 y 6 pasos.")
+            plan = []
+            for index, step in enumerate(raw_steps, 1):
+                if not isinstance(step, dict):
+                    raise ValueError(f"El paso {index} no es un objeto.")
+                name = str(step.get("tool") or "")
+                if name not in self.specs or name == "agent.autonomous_task":
+                    raise ValueError(f"Herramienta no permitida en el paso {index}: {name or 'vacía'}.")
+                spec = self.specs[name]
+                if spec.get("approval_required", False):
+                    raise PermissionError(f"El paso {index} requiere aprobación: {name}.")
+                arguments = step.get("arguments") or {}
+                if not isinstance(arguments, dict):
+                    raise ValueError(f"Argumentos inválidos en el paso {index}.")
+                unknown = set(arguments) - set(spec.get("input", {}))
+                if unknown:
+                    raise ValueError(f"Argumentos no reconocidos para {name}: {', '.join(sorted(unknown))}.")
+                plan.append({
+                    "tool": name,
+                    "arguments": arguments,
+                    "purpose": str(step.get("purpose") or spec["description"])[:500],
+                })
+            return plan, {"mode": "local_model", "model": model_name, "reason": model_reason}
+        except Exception as exc:
+            fallback = self.suggest_tool(goal)
+            if fallback and fallback.get("name") in self.specs and fallback.get("name") != "agent.autonomous_task":
+                return [{
+                    "tool": fallback["name"],
+                    "arguments": fallback.get("arguments") or {},
+                    "purpose": "Respaldo por intención reconocida.",
+                }], {"mode": "single_tool_fallback", "reason": f"{type(exc).__name__}: {exc}"[:500]}
+            raise RuntimeError(
+                "Infinity no pudo crear un plan verificable con herramientas locales: "
+                f"{type(exc).__name__}: {exc}"
+            ) from exc
+
+    def _execute_autonomous(self, arguments: dict[str, Any], parent_task_id: str) -> dict:
+        goal = str(arguments.get("goal") or "").strip()
+        if not goal:
+            raise ValueError("Falta el objetivo de la tarea.")
+        if len(goal) > 6000:
+            raise ValueError("El objetivo supera 6000 caracteres.")
+        plan, planner = self._plan_autonomous(goal)
+        results = []
+        for index, step in enumerate(plan, 1):
+            result = self.execute(
+                step["tool"],
+                step["arguments"],
+                task_id=f"{parent_task_id}-s{index}",
+            )
+            results.append({
+                "step": index,
+                "tool": step["tool"],
+                "purpose": step["purpose"],
+                "status": result.get("status", "needs_attention"),
+                "findings": result.get("findings", []),
+                "evidence": result.get("evidence", []),
+                "evidence_integrity": result.get("evidence_integrity", {}),
+                "result": result.get("result"),
+            })
+            if result.get("status") != "completed":
+                break
+        completed = len(results) == len(plan) and all(
+            item["status"] == "completed" and item["evidence_integrity"].get("valid") is True
+            for item in results
+        )
+        return {
+            "status": "completed" if completed else "needs_attention",
+            "goal": goal,
+            "planner": planner,
+            "planned_steps": len(plan),
+            "completed_steps": sum(item["status"] == "completed" for item in results),
+            "steps": results,
+        }
+
     def execute(self, name: str, arguments: dict[str, Any] | None = None, *, task_id: str | None = None) -> dict:
         if name not in self.specs:
             raise KeyError(f"Herramienta no registrada: {name}")
@@ -459,7 +619,7 @@ class AgentToolRuntime:
         output_holder: dict[str, Any] = {}
 
         def run(_description: str, _repairs: list[str]) -> dict:
-            output = spec["handler"](arguments or {})
+            output = (self._execute_autonomous(arguments or {}, current_task_id) if name == "agent.autonomous_task" else spec["handler"](arguments or {}))
             if not isinstance(output, dict):
                 raise TypeError("La herramienta debe devolver un objeto.")
             output_holder["value"] = output
@@ -589,6 +749,36 @@ class AgentToolRuntime:
             elif name == "voice.transcribe":
                 if output.get("ok") is not True or not str(output.get("texto") or "").strip():
                     findings.append("La transcripción de voz no devolvió texto verificable.")
+            elif name == "agent.autonomous_task":
+                steps = output.get("steps")
+                if output.get("status") != "completed" or not isinstance(steps, list) or not steps:
+                    findings.append("La tarea autónoma no completó todos sus pasos.")
+                elif any(
+                    item.get("status") != "completed"
+                    or item.get("evidence_integrity", {}).get("valid") is not True
+                    for item in steps
+                ):
+                    findings.append("Uno o más pasos no tienen evidencia íntegra o requieren atención.")
+                evidence.extend(f"step={item.get('step')}:{item.get('tool')}" for item in steps or [])
+            elif name in {"studio.tools", "taller.tools"}:
+                if not isinstance(output, dict) or not output:
+                    findings.append("El inventario de herramientas está vacío o mal formado.")
+            elif name in {"studio.tool_catalog"}:
+                if not isinstance(output.get("groups"), list):
+                    findings.append("El catálogo de Studio no devolvió grupos.")
+            elif name in {"taller.devices"}:
+                if not isinstance(output.get("checks"), dict):
+                    findings.append("Taller no devolvió las comprobaciones de dispositivos.")
+            elif name == "studio.project_files":
+                if not isinstance(output.get("files"), list):
+                    findings.append("Studio no devolvió la lista de archivos del proyecto.")
+            elif name == "studio.read_project_file":
+                content = str(output.get("content") or "")
+                if len(content.encode("utf-8")) != output.get("size"):
+                    findings.append("El archivo leído no coincide con el tamaño declarado.")
+            elif name == "studio.write_project_file":
+                if output.get("status") != "saved":
+                    findings.append("Studio no confirmó el guardado del archivo.")
             elif name == "automation.list":
                 if not isinstance(output.get("tasks"), list):
                     findings.append("El catálogo de automatizaciones no es una lista.")
@@ -605,6 +795,7 @@ class AgentToolRuntime:
                 "studio.create_android_app", "studio.build_android_app",
                 "media.generate_image", "media.edit_image", "media.generate_video", "media.edit_video",
                 "estudios.create_session", "estudios.add_note", "estudios.add_rule",
+                "agent.autonomous_task",
             } else 2,
             approval_granted=True,
             task_id=current_task_id,

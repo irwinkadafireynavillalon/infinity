@@ -24,7 +24,8 @@
         "evidence",
         "offline_cache",
         "learning",
-        "task_queue"
+        "task_queue",
+        "autonomous_planning"
       ]
     },
     {

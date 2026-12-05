@@ -192,6 +192,22 @@ async def update_settings(request: Request):
     return _SETTINGS
 
 
+def _should_queue_autonomous_task(prompt: str) -> bool:
+    """Detecta encargos de trabajo; preguntas y consultas de solo lectura siguen en chat."""
+    text = str(prompt or "").strip().casefold()
+    if len(text) < 28:
+        return False
+    read_only_starts = ("qué ", "que ", "quién ", "quien ", "cuál ", "cual ", "cómo ", "como ",
+                        "dime ", "explica ", "define ", "lista ", "muestra ", "consulta ",
+                        "busca ", "diagnostica ")
+    if text.startswith(read_only_starts):
+        return False
+    actions = ("construye", "crea", "desarrolla", "integra", "implementa", "modifica",
+               "actualiza", "repara", "organiza", "prepara", "configura", "genera",
+               "diseña", "compila", "automatiza", "encárgate", "encargate", "haz ", "arma")
+    return any(action in text for action in actions)
+
+
 @app.post("/chat")
 async def chat(request: Request):
     t0 = time.time()
@@ -225,10 +241,14 @@ async def chat(request: Request):
     self_review_instruction = ""
     tool_execution: dict[str, Any] | None = None
     if not self_review_requested:
-        suggested_tool = tool_runtime.suggest_tool(str(last_user_text))
+        suggested_tool = (
+            {"name": "agent.autonomous_task", "arguments": {"goal": str(last_user_text)}}
+            if _should_queue_autonomous_task(str(last_user_text))
+            else tool_runtime.suggest_tool(str(last_user_text))
+        )
         if suggested_tool:
             try:
-                if suggested_tool["name"] in {"studio.build_android_app", "studio.create_android_app", "media.generate_image", "media.edit_image", "media.analyze_image", "media.generate_video", "media.edit_video"}:
+                if suggested_tool["name"] in {"agent.autonomous_task", "studio.build_android_app", "studio.create_android_app", "media.generate_image", "media.edit_image", "media.analyze_image", "media.generate_video", "media.edit_video"}:
                     task_queue.start()
                     queued = await asyncio.to_thread(
                         task_queue.submit,

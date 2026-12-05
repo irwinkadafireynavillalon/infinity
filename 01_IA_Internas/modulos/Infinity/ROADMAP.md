@@ -208,3 +208,12 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Sistema expone el mapa de funciones de Launcher-KDF y Laucher-LuX: asistente flotante, HUD, gestos, Termux API, watchdog, persistencia, aceleración y evolución autónoma. Las funciones nativas no se declaran portadas hasta integrarlas en APK.
 - Seguridad expone DeviceShieldManager, KdfDeviceGuard y RiskScannerDialog como referencias auditables, sin fingir que el servidor puede aplicar permisos Android.
 - Servidor publica `/voice/capabilities`; AgentToolRuntime incorpora `voice.capabilities` y `voice.transcribe`. Se conserva el permiso de micrófono del navegador/Android.
+
+
+## Infinity como cerebro maestro y planificador multietapa · 2026-12-04
+
+- Se establece como arquitectura canónica un único cerebro Infinity; los repositorios y proyectos anteriores son fuentes de componentes, no aplicaciones competidoras.
+- AgentToolRuntime incorpora `agent.autonomous_task`: el modelo local propone un plan JSON limitado a seis pasos; el runtime valida cada herramienta y sus argumentos contra el allowlist, ejecuta cada paso con supervisor independiente y conserva evidencia por paso.
+- El chat deriva encargos de construcción, integración, modificación y reparación a la cola SQLite persistente. Los estados se publican por `/ws/tasks`; las tareas interrumpidas no se repiten a ciegas.
+- Se amplió el runtime para exponer el catálogo y las operaciones de lectura/escritura con respaldo de Studio, además de los inventarios y diagnósticos reales de Taller.
+- KDF-Studio Android apunta a Infinity 4445 y al motor 4444, incorpora WebSockets de tareas/voz y un servicio foreground de monitorización. La APK no se declara compilada ni probada hasta ejecutar Gradle con SDK y probar en el dispositivo.
