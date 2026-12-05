@@ -55,6 +55,11 @@ jobs:
             01_IA_Internas/modulos/Infinity/audio_voz/transcribir_a_texto.py \
             01_IA_Internas/modulos/Infinity/audio_voz/texto_a_voz.py \
             01_IA_Internas/modulos/Terminal/terminal.py
+      - name: Test autonomous inference engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}/01_IA_Internas
+        run: |
+          python -m unittest discover -s 01_IA_Internas/modulos/Infinity/inference/tests -p 'test_*.py' -v
       - name: Validate registry integration
         env:
           PYTHONPATH: ${{ github.workspace }}/01_IA_Internas
