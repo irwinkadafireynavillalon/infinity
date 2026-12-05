@@ -46,7 +46,8 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <main><div class="grid">
 <section class="card wide"><h1>Diagnóstico del dispositivo</h1><p>Comprueba herramientas, conexión USB, dispositivos ADB/Fastboot y red local. Estas comprobaciones son de solo lectura.</p>
 <div class="notice">Taller no reportará un flasheo como listo si no se ha ejecutado. El borrado, desbloqueo del bootloader y escritura de firmware no están habilitados en esta interfaz.</div></section>
-<section class="card"><h2>Herramientas instaladas</h2><div class="card wide"><h2>Catálogo de funciones de reparación y diagnóstico</h2><p>Reúne herramientas locales, protocolos y funciones de referencia de KDF-Tools. Las operaciones de lectura se identifican por separado; no se ejecutan flasheos, desbloqueos, borrados ni bypass.</p><div id="catalog" class="status">Cargando catálogo…</div><button id="refreshCatalog" type="button">Actualizar catálogo</button></div><div id="tools" class="tools">Consultando…</div></section>
+<section class="card"><h2>Herramientas instaladas</h2><div id="tools" class="tools">Consultando…</div></section>
+<section class="card wide"><h2>Catálogo de funciones de reparación y diagnóstico</h2><p>Reúne herramientas locales, protocolos y funciones de referencia de KDF-Tools. Las operaciones de lectura se identifican por separado; no se ejecutan flasheos, desbloqueos, borrados ni bypass.</p><div id="catalog" class="status">Cargando catálogo…</div><button id="refreshCatalog" type="button">Actualizar catálogo</button></section>
 <section class="card"><h2>Diagnóstico actual</h2><div id="summary" class="status">Esperando consulta…</div><button id="scan" type="button" style="margin-top:12px">Buscar dispositivos y diagnosticar</button></section>
 <section class="card wide"><h2>Resultados detallados</h2><div id="details" class="status">Todavía no hay diagnóstico.</div></section>
 </div></main>
