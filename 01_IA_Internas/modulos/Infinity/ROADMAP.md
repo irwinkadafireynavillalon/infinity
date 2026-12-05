@@ -275,3 +275,9 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - El endpoint /observability aísla fallos de métricas, modelo LLM, embeddings, vector store y memoria; devuelve estado parcial y diagnósticos en vez de convertir un fallo secundario en HTTP 500.
 - /rag/query limita top_k a 1–100 y responde con error de validación cuando el parámetro no es un entero válido.
 - La validación automatizada sigue pendiente de runner: las ejecuciones observadas terminan con runner_id=0 y sin pasos. No se declaran pruebas ejecutadas ni validación en el teléfono.
+
+## Administración segura de aplicaciones · 2026-12-05
+
+- Sistema (4449) permite desinstalar una aplicación de usuario mediante ADB autorizado, con confirmación explícita y verificación previa contra la lista `pm list packages -3` del dispositivo seleccionado.
+- La operación se limita a `pm uninstall --user 0`; no ofrece desinstalación de paquetes del sistema, desactivación de componentes críticos ni ejecución sobre un dispositivo no autorizado.
+- La interfaz muestra la acción junto a cada aplicación de usuario y presenta el resultado de ADB; el inventario sigue siendo de solo lectura cuando no existe conexión autorizada.
