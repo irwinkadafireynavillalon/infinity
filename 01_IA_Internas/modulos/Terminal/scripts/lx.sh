@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -Eeuo pipefail
 
 HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
 REPO_DIR="$HOME_DIR/Enpresa-O"
@@ -8,7 +9,6 @@ LOG_DIR="$HOME_DIR/logs"
 mkdir -p "$LOG_DIR"
 
 export PYTHONPATH="$REPO_DIR:${PYTHONPATH:-}"
-echo "$REPO_DIR" > "/data/data/com.termux/files/usr/lib/python3.14/site-packages/enpresa_o.pth" 2>/dev/null || true
 
 mkdir -p "$REPO_DIR/Enpresa_O/orchestrator/tasks"
 touch "$REPO_DIR/Enpresa_O/__init__.py" "$REPO_DIR/Enpresa_O/orchestrator/__init__.py" "$REPO_DIR/Enpresa_O/orchestrator/tasks/__init__.py"
@@ -20,7 +20,7 @@ PYEOF
 start_service() {
     local name="$1"
     local script_path="$2"
-    [ -f "$script_path" ] || return 0
+    if [ ! -f "$script_path" ]; then echo "[lx] ERROR: missing service script: $script_path" >&2; return 1; fi
     if pgrep -f "$script_path" >/dev/null 2>&1; then
         echo "[lx] $name already running."
     else
@@ -30,7 +30,8 @@ start_service() {
         if pgrep -f "$script_path" >/dev/null 2>&1; then
             echo "[lx] $name started (pid $(pgrep -f "$script_path" | head -n1))."
         else
-            echo "[lx] Failed to start $name. Check $LOG_DIR/${name}.log"
+            echo "[lx] ERROR: failed to start $name. Check $LOG_DIR/${name}.log" >&2
+            return 1
         fi
     fi
 }
