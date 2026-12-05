@@ -30,6 +30,13 @@ class ProjectBuildRequest(BaseModel):
     project: str
     timeout_seconds: int = 300
 
+class ProjectFileRequest(BaseModel):
+    project: str
+    path: str
+    content: str
+    confirm: bool = False
+
+
 
 def _project_slug(value: str) -> str:
     slug = re.sub(r"[^A-Za-z0-9_-]+", "-", value.strip()).strip("-_")
@@ -242,7 +249,7 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <div class="card wide"><h2>Motor Cognitivo de Infinity · GitHub</h2><p>Indexa archivos, símbolos y dependencias; conserva decisiones y detecta cambios publicados en GitHub/main. El análisis es de solo lectura: no descarga ni sobrescribe tu clon local.</p><div id="cognitiveStatus" class="status">Consultando motor…</div><button id="cognitiveScan" type="button">Analizar repositorio</button><button id="githubSync" type="button">Sincronizar cambios de GitHub</button><button id="githubPull" type="button">Aplicar cambios al clon local</button><div id="githubChanges" class="status" style="margin-top:10px">Cambios recientes pendientes de consulta.</div></div>
 <div class="card wide"><h2>Biblioteca de herramientas y motores</h2><p>Funciones conectadas a los endpoints actuales y componentes de referencia identificados en KDF-STUDIO-TOOLS, KDF-Tools y studio-ao-imagen. Una referencia no se presenta como ejecutable hasta integrar y validar su adaptador.</p><div id="capabilities" class="status">Cargando catálogo de funciones…</div><button id="reloadCapabilities" type="button">Actualizar biblioteca</button></div>
 <div class="card wide"><h2>Proyectos de Studio</h2><div id="projects" class="status">Cargando proyectos…</div><div class="small" style="margin-top:12px">Compilación local (offline): requiere JDK, Gradle, Android SDK y dependencias Gradle ya disponibles.</div><label for="buildProject">Proyecto a compilar</label><select id="buildProject"><option value="">Selecciona un proyecto</option></select><button id="buildProjectBtn" type="button">Compilar APK Debug</button><button id="reloadProjects" type="button">Actualizar proyectos</button></div>
-</section></main>
+<div class="card wide"><h2>Explorador y editor de código</h2><p>Abre archivos de un proyecto generado por Studio. Guardar exige confirmación y crea una copia de respaldo antes de escribir.</p><label for="editorProject">Proyecto</label><select id="editorProject"><option value="">Selecciona un proyecto</option></select><button id="loadProjectFiles" type="button">Cargar archivos</button><label for="editorFile">Archivo</label><select id="editorFile"><option value="">Selecciona un archivo</option></select><textarea id="editorContent" spellcheck="false" placeholder="El contenido del archivo aparecerá aquí."></textarea><button id="readProjectFile" type="button">Abrir archivo</button><button id="saveProjectFile" type="button">Guardar cambios</button><div id="editorStatus" class="status" style="margin-top:10px">Editor listo.</div></div></section></main>
 <script>
 const $=id=>document.getElementById(id);
 async function loadTools(){
@@ -268,6 +275,24 @@ async function loadCognitive(){
  $("cognitiveStatus").textContent=JSON.stringify({engine:s.engine,counts:s.counts,github:g},null,2);
  $("githubChanges").textContent=ch.changes.length?JSON.stringify(ch.changes,null,2):"No hay cambios registrados todavía.";
 }
+async function loadProjectFiles(){
+ const project=$("editorProject").value;if(!project)throw new Error("Selecciona un proyecto.");
+ const r=await fetch("/project-files/"+encodeURIComponent(project));const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
+ const select=$("editorFile");select.replaceChildren(new Option("Selecciona un archivo",""));
+ for(const item of d.files||[])select.appendChild(new Option(item.path+" ("+item.size+" bytes)",item.path));
+ $("editorStatus").textContent="Archivos disponibles: "+(d.files||[]).length;
+}
+async function readProjectFile(){
+ const project=$("editorProject").value,path=$("editorFile").value;if(!project||!path)throw new Error("Selecciona proyecto y archivo.");
+ const r=await fetch("/project-file/"+encodeURIComponent(project)+"?path="+encodeURIComponent(path));const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
+ $("editorContent").value=d.content;$("editorStatus").textContent="Abierto: "+d.path+" · "+d.size+" bytes";
+}
+async function saveProjectFile(){
+ const project=$("editorProject").value,path=$("editorFile").value;if(!project||!path)throw new Error("Selecciona proyecto y archivo.");
+ if(!confirm("Se guardará el archivo y se creará una copia de respaldo. ¿Continuar?"))return;
+ const r=await fetch("/project-file",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({project,path,content:$("editorContent").value,confirm:true})});
+ const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));$("editorStatus").textContent=JSON.stringify(d,null,2);
+}
 async function loadCapabilities(){
  const r=await fetch("/tool-catalog");const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
  const box=$("capabilities");box.replaceChildren();
@@ -290,10 +315,14 @@ async function loadProjects(){
  for(const p of d.projects){
   const el=document.createElement("div");el.className="project";const name=document.createElement("strong");name.textContent=p.name;const meta=document.createElement("div");meta.className="small";meta.textContent=(p.package||"Sin paquete")+" · "+(p.language||"Fuente")+" · "+p.path;el.append(name,meta);$("projects").appendChild(el);
   select.appendChild(new Option(p.name,p.slug));
+  $("editorProject").appendChild(new Option(p.name,p.slug));
  }
 }
 $("refresh").onclick=()=>loadTools().catch(e=>$("summary").textContent=e.message);
 $("reloadProjects").onclick=()=>loadProjects().catch(e=>$("projects").textContent=e.message);
+$("loadProjectFiles").onclick=()=>loadProjectFiles().catch(e=>$("editorStatus").textContent=e.message);
+$("readProjectFile").onclick=()=>readProjectFile().catch(e=>$("editorStatus").textContent=e.message);
+$("saveProjectFile").onclick=()=>saveProjectFile().catch(e=>$("editorStatus").textContent=e.message);
 $("buildProjectBtn").onclick=async()=>{
  const project=$("buildProject").value;
  if(!project){$("result").textContent="Selecciona primero un proyecto.";return;}
@@ -386,6 +415,99 @@ def list_projects():
             "path": str(folder),
         })
     return {"workspace": str(WORKSPACE), "projects": projects}
+
+
+def _safe_project_file(project: str, relative: str) -> Path:
+    slug = _project_slug(project)
+    project_dir = (WORKSPACE / slug).resolve()
+    if project_dir.parent != WORKSPACE.resolve() or not project_dir.is_dir():
+        raise HTTPException(status_code=404, detail="No existe ese proyecto.")
+    rel = Path(relative)
+    if rel.is_absolute() or not rel.parts or any(part in ("", ".", "..") for part in rel.parts):
+        raise HTTPException(status_code=400, detail="Ruta de archivo no permitida.")
+    if any(part.casefold() in {".git", ".gradle", "build", ".idea", ".infinity-backups"} or part.casefold().startswith(".env") for part in rel.parts):
+        raise HTTPException(status_code=403, detail="Ruta protegida.")
+    if rel.suffix.casefold() not in {".py", ".js", ".ts", ".tsx", ".jsx", ".html", ".css", ".json", ".md", ".txt", ".sh", ".bash", ".yml", ".yaml", ".toml", ".xml", ".kt", ".kts", ".java", ".gradle", ".properties", ".sql"}:
+        raise HTTPException(status_code=415, detail="Tipo de archivo no permitido.")
+    unresolved = project_dir / rel
+    if unresolved.is_symlink():
+        raise HTTPException(status_code=403, detail="No se permiten enlaces simbólicos.")
+    target = unresolved.resolve()
+    if target != project_dir and project_dir not in target.parents:
+        raise HTTPException(status_code=403, detail="La ruta sale del proyecto.")
+    return target
+
+
+@app.get("/project-files/{project}")
+def project_files(project: str):
+    slug = _project_slug(project)
+    project_dir = (WORKSPACE / slug).resolve()
+    if project_dir.parent != WORKSPACE.resolve() or not project_dir.is_dir():
+        raise HTTPException(status_code=404, detail="No existe ese proyecto.")
+    files = []
+    for base, dirs, names in os.walk(project_dir):
+        dirs[:] = [d for d in dirs if d not in {".git", ".gradle", "build", ".idea", ".infinity-backups"}]
+        for name in sorted(names):
+            path = Path(base) / name
+            if path.is_symlink() or path.suffix.casefold() not in {".py", ".js", ".ts", ".tsx", ".jsx", ".html", ".css", ".json", ".md", ".txt", ".sh", ".bash", ".yml", ".yaml", ".toml", ".xml", ".kt", ".kts", ".java", ".gradle", ".properties", ".sql"}:
+                continue
+            files.append({"path": path.relative_to(project_dir).as_posix(), "size": path.stat().st_size})
+            if len(files) >= 500:
+                return {"project": slug, "files": files, "truncated": True}
+    return {"project": slug, "files": files, "truncated": False}
+
+
+@app.get("/project-file/{project}")
+def read_project_file(project: str, path: str):
+    target = _safe_project_file(project, path)
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="El archivo no existe.")
+    size = target.stat().st_size
+    if size > 500_000:
+        raise HTTPException(status_code=413, detail="El archivo supera 500 KB.")
+    try:
+        content = target.read_text(encoding="utf-8")
+    except UnicodeError as exc:
+        raise HTTPException(status_code=415, detail="El archivo no es texto UTF-8.") from exc
+    return {"path": path, "size": size, "content": content}
+
+
+@app.post("/project-file")
+def write_project_file(req: ProjectFileRequest):
+    if req.confirm is not True:
+        raise HTTPException(status_code=400, detail="Confirma explícitamente el guardado.")
+    if len(req.content.encode("utf-8")) > 500_000:
+        raise HTTPException(status_code=413, detail="El archivo supera 500 KB.")
+    target = _safe_project_file(req.project, req.path)
+    suffix = target.suffix.casefold()
+    try:
+        if suffix == ".py":
+            import ast
+            ast.parse(req.content, filename=req.path)
+        elif suffix == ".json":
+            json.loads(req.content)
+        elif suffix in {".js", ".mjs", ".cjs"} and shutil.which("node"):
+            check = subprocess.run(["node", "--check", "-"], input=req.content, text=True,
+                                   capture_output=True, timeout=12, check=False)
+            if check.returncode:
+                raise HTTPException(status_code=400, detail="JavaScript inválido: " + (check.stdout + check.stderr)[-1200:])
+        elif suffix in {".sh", ".bash"}:
+            check = subprocess.run(["bash", "-n"], input=req.content, text=True,
+                                   capture_output=True, timeout=12, check=False)
+            if check.returncode:
+                raise HTTPException(status_code=400, detail="Shell inválido: " + (check.stdout + check.stderr)[-1200:])
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=400, detail=f"JSON inválido: {exc}") from exc
+    target.parent.mkdir(parents=True, exist_ok=True)
+    backup = None
+    if target.exists():
+        backup = WORKSPACE.parent / "backups" / _project_slug(req.project) / Path(req.path)
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(target, backup)
+    target.write_text(req.content, encoding="utf-8")
+    return {"status": "saved", "project": _project_slug(req.project), "path": req.path,
+            "backup": str(backup) if backup else None,
+            "validation": "syntax_checked" if suffix in {".py", ".json", ".js", ".sh", ".bash"} else "saved_build_required"}
 
 
 @app.post("/build")
