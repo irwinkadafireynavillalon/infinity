@@ -102,7 +102,7 @@
     "python": "python3",
     "asgi_server": "uvicorn",
     "host": "127.0.0.1",
-    "model_backend": "llama-cpp-python",
+    "model_backend": "llama-server-native-or-llama-cpp-python",
     "model_dir": "../models/Modelos_GGUF",
     "default_context": 2048,
     "default_threads": 4,
