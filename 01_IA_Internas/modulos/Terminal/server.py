@@ -39,7 +39,7 @@ _LOCK = threading.RLock()
 
 TOOL_GROUPS = {
     "Python": ["python", "python3", "pip", "pip3"],
-    "Java y Android": ["java", "javac", "kotlinc", "gradle", "adb", "fastboot", "sdkmanager", "aapt", "aapt2", "d8", "apksigner", "zipalign", "bundletool"],
+    "Java y Android": ["java", "javac", "kotlinc", "gradle", "adb", "fastboot", "sdkmanager", "aapt", "aapt2", "aidl", "d8", "apksigner", "zipalign", "bundletool", "keytool", "jarsigner", "javap"],
     "Web": ["node", "npm", "pnpm", "npx", "tsc", "vite"],
     "Compilación nativa": ["clang", "clang++", "cmake", "ninja", "make"],
     "Control de versiones": ["git", "gh"],
