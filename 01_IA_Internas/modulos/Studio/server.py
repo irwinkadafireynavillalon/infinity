@@ -429,8 +429,9 @@ def tool_catalog():
     groups.append({"name": "Herramientas locales de Studio", "items": local_tools})
     groups.append({"name": "Funciones de KDF-STUDIO-TOOLS / KDF-Tools", "items": [
         {"name": "Constructor de proyectos Android", "description": "Crear estructura Kotlin/Java desde /create-android-app.", "status": "available", "status_label": "API disponible"},
-        {"name": "Compilación APK Debug", "description": "Gradle offline con verificación de SDK y artefacto.", "status": "available", "status_label": "API disponible · depende del SDK"},
-        {"name": "Inspección del entorno", "description": "Git, Python, Java, Gradle, ADB, multimedia y SDK Android.", "status": "available", "status_label": "API disponible"},
+        {"name": "Compilación APK Debug / AAB Release", "description": "Gradle resuelve dependencias, usa AAPT2 nativo en Termux y verifica el artefacto generado.", "status": "available", "status_label": "API disponible · firma de publicación AAB pendiente"},
+        {"name": "Constructor Web / PWA", "description": "Genera Vite + React 19 + TypeScript + Tailwind, instala dependencias, compila y exporta ZIP.", "status": "available", "status_label": "API disponible · requiere conexión al instalar dependencias"},
+        {"name": "Inspección del entorno", "description": "Git, Python, Node/npm, Java/Kotlin, Gradle, ADB/Fastboot, AAPT/AAPT2/AIDL, firma, multimedia y SDK Android.", "status": "available", "status_label": "API disponible"},
         {"name": "Orquestador de agentes, visor de código y terminal", "description": "Componentes encontrados en el código Android de KDF-STUDIO-TOOLS; falta adaptador web validado.", "status": "reference_only", "status_label": "Referencia · no conectada"},
         {"name": "Antigravity CLI y autocorrección", "description": "Referencias encontradas en Studio APK; no se ejecuta como herramienta Python de Termux.", "status": "reference_only", "status_label": "Referencia · no conectada"},
     ]})
