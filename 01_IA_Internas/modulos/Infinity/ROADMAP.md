@@ -143,3 +143,12 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - El servidor de inferencia rechaza modelos de visión, embeddings, proyectores y modelos no verificados cuando se solicitan como chat.
 - Gemma 3 270M se conserva pero queda en cuarentena por el error de lectura de pesos; IA-LuX queda no seleccionable hasta verificar formato/tokenizer.
 - El runtime ofrece `models.catalog` y `models.recommend`; el chat detecta preguntas claras sobre modelos y pasa el inventario real al modelo.
+
+
+## Cola persistente y tareas en segundo plano · 2026-12-04
+
+- Se añadió cola SQLite persistente con worker en segundo plano, estados, resultados y recuperación segura tras reinicio. Una tarea interrumpida se marca `needs_attention` y no se repite automáticamente.
+- API nueva: `POST /agent/tasks`, `GET /agent/tasks`, `GET /agent/tasks/{task_id}`, `POST /agent/tasks/{task_id}/cancel` y `GET /agent/tasks/health`.
+- WebSocket `/ws/tasks` transmite cambios de estado.
+- Chat Infinity encola creación de proyectos Android y compilaciones APK solicitadas explícitamente; las consultas rápidas siguen usando ejecución supervisada directa.
+- Límite: el worker funciona mientras el proceso del servidor está vivo. La cola conserva el estado si Android termina Termux, pero no garantiza que la tarea siga ejecutándose; falta conectar el servicio foreground Android y el mecanismo de arranque/continuidad.

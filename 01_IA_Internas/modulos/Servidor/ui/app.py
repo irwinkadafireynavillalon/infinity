@@ -31,6 +31,7 @@ from modulos.Infinity.audio_voz.texto_a_voz import sintetizar as sintetizar_voz
 from modulos.Memoria.vector_store.store import add_vector, list_vectors, search_vector, stats as vector_stats
 from modulos.Infinity.orchestrator import capability_status, plan_request
 from modulos.Infinity.agent_runtime import AgentToolRuntime
+from modulos.Infinity.task_queue import PersistentTaskQueue
 from modulos.Infinity.capability_inventory import module_inventory
 from modulos.Infinity.offline_cache import cache_status
 from modulos.Infinity.evidence_store import EvidenceStore
@@ -46,6 +47,7 @@ from modulos.Infinity.cognitive_engine import router as cognitive_router, record
 
 app = FastAPI(title="Infinity UI")
 tool_runtime = AgentToolRuntime()
+task_queue = PersistentTaskQueue(tool_runtime)
 app.include_router(cognitive_router)
 app.add_middleware(
     CORSMiddleware,
@@ -216,11 +218,25 @@ async def chat(request: Request):
         suggested_tool = tool_runtime.suggest_tool(str(last_user_text))
         if suggested_tool:
             try:
-                tool_execution = await asyncio.to_thread(
-                    tool_runtime.execute,
-                    suggested_tool["name"],
-                    suggested_tool.get("arguments", {}),
-                )
+                if suggested_tool["name"] in {"studio.build_android_app", "studio.create_android_app"}:
+                    task_queue.start()
+                    queued = await asyncio.to_thread(
+                        task_queue.submit,
+                        suggested_tool["name"],
+                        suggested_tool.get("arguments", {}),
+                    )
+                    tool_execution = {
+                        "tool": suggested_tool["name"],
+                        "status": queued["status"],
+                        "task_id": queued["task_id"],
+                        "detail": "Tarea enviada al worker persistente; consulta /agent/tasks/{task_id} o WS /ws/tasks.",
+                    }
+                else:
+                    tool_execution = await asyncio.to_thread(
+                        tool_runtime.execute,
+                        suggested_tool["name"],
+                        suggested_tool.get("arguments", {}),
+                    )
                 rag_snippets.append(
                     "[HERRAMIENTA LOCAL EJECUTADA Y SUPERVISADA]\n"
                     + json.dumps(tool_execution, ensure_ascii=False, default=str)[:12000]
@@ -1198,6 +1214,72 @@ async def constructor_status():
         "workspace": "Termux/local clone",
         "publish_target": "origin/main",
     }
+
+
+@app.post("/agent/tasks")
+async def submit_agent_task_endpoint(request: Request):
+    """Encola una herramienta allowlisted para ejecución persistente en segundo plano."""
+    try:
+        body = await request.json()
+        task_queue.start()
+        return await asyncio.to_thread(
+            task_queue.submit,
+            str(body.get("tool") or ""),
+            body.get("arguments") or {},
+            body.get("task_id"),
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/agent/tasks")
+async def list_agent_tasks_endpoint(limit: int = 30):
+    task_queue.start()
+    return {"tasks": await asyncio.to_thread(task_queue.list, limit), "health": task_queue.health()}
+
+
+@app.get("/agent/tasks/health")
+async def agent_tasks_health_endpoint():
+    return task_queue.health()
+
+
+@app.get("/agent/tasks/{task_id}")
+async def get_agent_task_endpoint(task_id: str):
+    try:
+        return await asyncio.to_thread(task_queue.get, task_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/agent/tasks/{task_id}/cancel")
+async def cancel_agent_task_endpoint(task_id: str):
+    try:
+        return await asyncio.to_thread(task_queue.cancel, task_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.websocket("/ws/tasks")
+async def agent_tasks_websocket(websocket: WebSocket):
+    await websocket.accept()
+    task_queue.start()
+    previous = None
+    try:
+        while True:
+            tasks = await asyncio.to_thread(task_queue.list, 30)
+            snapshot = [
+                {key: item.get(key) for key in ("task_id", "tool", "status", "created_at", "updated_at", "error")}
+                for item in tasks
+            ]
+            signature = json.dumps(snapshot, sort_keys=True, default=str)
+            if signature != previous:
+                await websocket.send_json({"type": "task_snapshot", "tasks": snapshot, "health": task_queue.health()})
+                previous = signature
+            await asyncio.sleep(1.0)
+    except WebSocketDisconnect:
+        return
 
 
 @app.get("/agent/tools")
