@@ -31,6 +31,19 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - El Constructor valida rutas y tipos de archivo, analiza Python/JSON/JavaScript/Shell cuando corresponde, limita el número y tamaño de cambios, y publica en `main` si el repositorio local está limpio y la conexión SSH funciona.
 - Las solicitudes de crear imágenes o vídeo no se confunden con solicitudes de construir software.
 
+## Avance nuevo · Motor Cognitivo, Studio y Taller
+
+- cognitive_engine.py: motor persistente SQLite con inventario de archivos, hashes, extracción de símbolos Python/JS, imports, relaciones, registro de decisiones y escaneos.
+- API del motor publicada en Chat Infinity: /cognitive/status, /cognitive/scan, /cognitive/graph y /cognitive/memory/*.
+- Integración GitHub preparada para irwinkadafireynavillalon/infinity/main: consulta de commits y archivos modificados, registro del último SHA y webhook opcional con firma HMAC.
+- Sincronización del clon local mediante endpoint explícito y confirmación: solo main, remoto esperado, árbol limpio y git pull --ff-only; después reconstruye el índice. No hace pull automático.
+- OAuth Device Flow solicita repo read:user; una autorización previa que solo tuviera read:user debe volver a autorizarse.
+- Studio (4443): catálogo de funciones y referencias KDF-STUDIO-TOOLS/KDF-Tools/studio-ao-imagen; creación y compilación Android; explorador de archivos y editor con confirmación, validación de sintaxis compatible y respaldo previo.
+- Taller (4442): catálogo KDF-Tools, diagnóstico ADB/Fastboot/USB, consulta de modelo/Android/batería/almacenamiento y listado de aplicaciones de usuario. Las nuevas consultas son de solo lectura.
+- Los scripts antiguos de desbloqueo, EDL, flasheo, borrado y deshabilitación masiva no se exponen como acciones ejecutables; algunos se convirtieron en diagnósticos de solo lectura o se deshabilitaron.
+- CI ahora comprueba sintaxis Python del motor, module-assistant.js, todos los scripts Bash y patrones de errores silenciados.
+- Validación pendiente: las ejecuciones recientes de GitHub Actions terminaron antes de asignar un runner (runner_id=0, sin pasos); por tanto, no constituyen una validación de código. Este último conjunto tampoco se ha reiniciado ni probado en Termux.
+
 ## Gestión de servicios
 
 - `service_manager start-core`: inicia Inferencia, Chat Infinity y el catálogo MCP.
