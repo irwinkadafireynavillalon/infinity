@@ -288,7 +288,8 @@ $("create").onsubmit=async e=>{
  finally{$("submit").disabled=false;}
 };
 loadTools().catch(e=>$("summary").textContent=e.message);loadProjects().catch(e=>$("projects").textContent=e.message);
-</script></body></html>"""
+</script><script src="http://127.0.0.1:4445/static/module-assistant.js" data-module="studio" data-label="Studio"></script>
+</body></html>"""
 
 
 @app.get("/", response_class=HTMLResponse)
