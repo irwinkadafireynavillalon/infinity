@@ -74,13 +74,13 @@ def task_preview(task_id: str):
 async def execute_task(task_id: str, req: TaskRunRequest):
     return await run_task(task_id, confirm=req.confirm, plan_token=req.plan_token)
 
-def _run_readonly(command: list[str], timeout: int = 8) -> dict:
+def _run_readonly(command: list[str], timeout: int = 8, max_output: int = 12000) -> dict:
     if not command or not shutil.which(command[0]):
         return {"available": False, "detail": f"No está instalado: {command[0] if command else 'comando'}"}
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
         return {"available": result.returncode == 0, "exit_code": result.returncode,
-                "output": (result.stdout or result.stderr or "").strip()[:12000]}
+                "output": (result.stdout or result.stderr or "").strip()[:max_output]}
     except subprocess.TimeoutExpired:
         return {"available": False, "detail": "Tiempo de espera agotado."}
     except OSError as exc:
@@ -176,10 +176,17 @@ def applications(
     disabled_list = _run_readonly(["adb", "-s", serial, "shell", "pm", "list", "packages", "-d"], timeout=10)
     system_names = {line.split(":", 1)[-1].strip() for line in system_list.get("output", "").splitlines() if line.startswith("package:")}
     disabled_names = {line.split(":", 1)[-1].strip() for line in disabled_list.get("output", "").splitlines() if line.startswith("package:")}
+    # Una sola consulta de dumpsys evita cientos de procesos ADB en el primer render.
+    dump_all = _run_readonly(["adb", "-s", serial, "shell", "dumpsys", "package"], timeout=25, max_output=2_000_000)
+    package_blocks = {}
+    if dump_all.get("available"):
+        matches = list(re.finditer(r"(?m)^\s*Package \[([^\]]+)\] \([^)]*\):", dump_all.get("output", "")))
+        for index, match in enumerate(matches):
+            block_end = matches[index + 1].start() if index + 1 < len(matches) else len(dump_all["output"])
+            package_blocks[match.group(1)] = dump_all["output"][match.end():block_end]
     apps = []
     for package in packages[:200]:
-        info = _run_readonly(["adb", "-s", serial, "shell", "dumpsys", "package", package], timeout=6)
-        details = info.get("output", "")
+        details = package_blocks.get(package, "")
         version_name = re.search(r"versionName=([^\s]+)", details)
         version_code = re.search(r"versionCode=(\d+)", details)
         label_match = re.search(r"nonLocalizedLabel=([^,}]+)", details)
@@ -187,7 +194,7 @@ def applications(
                      "is_system": package in system_names, "disabled": package in disabled_names,
                      "version_name": version_name.group(1) if version_name else None,
                      "version_code": int(version_code.group(1)) if version_code else None,
-                     "details_available": info.get("available", False)})
+                     "details_available": bool(details)})
     return {"available": True, "source": "adb", "device_id": serial,
             "category": category, "count": len(packages), "returned": len(apps), "apps": apps,
             "include_system": include_system}
