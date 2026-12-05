@@ -36,6 +36,7 @@ jobs:
             01_IA_Internas/modulos/Infinity/cognitive_engine.py \
             01_IA_Internas/modulos/Infinity/service_manager.py \
             01_IA_Internas/modulos/Infinity/inference/server.py \
+            01_IA_Internas/modulos/Infinity/inference/native_engine.py \
             01_IA_Internas/modulos/Infinity/libs/orchestrator_router.py \
             01_IA_Internas/modulos/Infinity/libs/nube.py \
             01_IA_Internas/modulos/Servidor/ui/app.py \
