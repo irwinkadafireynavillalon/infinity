@@ -198,6 +198,7 @@ def catalog_page():
 <body>
 <nav style="display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;"><a href="http://127.0.0.1:4445/">✦ Chat Infinity</a><a href="http://127.0.0.1:4442/">🔧 Taller</a><a href="http://127.0.0.1:4443/">📱 Studio</a><a href="http://127.0.0.1:4447/">🎨 Media</a></nav>
   <h1>Catálogo Único MCP · Skills &amp; Tools (4451)</h1>
+  <div id="call-output" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#161b22;padding:12px;border-radius:8px;margin:12px 0;">Las herramientas MCP externas aparecen aquí cuando 8080 está disponible.</div>
   <table>
     <thead><tr><th>Nombre</th><th>Origen</th><th>Estado</th></tr></thead>
     <tbody id="rows"><tr><td colspan="3">Cargando...</td></tr></tbody>
@@ -210,6 +211,41 @@ fetch('/api/catalog').then(r => r.json()).then(d => {
     const row = document.createElement('tr');
     const name = document.createElement('td');
     name.textContent = tool.name || 'Herramienta sin nombre';
+    if (tool.origin === 'termux' && tool.callable) {
+      const invoke = document.createElement('button');
+      invoke.textContent = 'Invocar';
+      invoke.style.marginLeft = '8px';
+      invoke.onclick = async () => {
+        const raw = prompt('Argumentos JSON para ' + tool.name, '{}');
+        if (raw === null) return;
+        let args;
+        try { args = JSON.parse(raw || '{}'); }
+        catch { document.getElementById('call-output').textContent = 'Los argumentos no son JSON válido.'; return; }
+        if (!args || Array.isArray(args) || typeof args !== 'object') {
+          document.getElementById('call-output').textContent = 'Los argumentos deben ser un objeto JSON.';
+          return;
+        }
+        const approved = !tool.requires_confirmation || confirm('Esta herramienta puede modificar datos o ejecutar acciones. ¿Apruebas invocarla?');
+        if (!approved) return;
+        invoke.disabled = true;
+        try {
+          const response = await fetch('/api/tools/call', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-Infinity-MCP-Request': '1'},
+            body: JSON.stringify({name: tool.name, arguments: args, confirm: approved})
+          });
+          const rawResult = await response.text();
+          let result;
+          try { result = rawResult ? JSON.parse(rawResult) : {}; }
+          catch { throw new Error('Respuesta no JSON (HTTP ' + response.status + '): ' + rawResult.slice(0, 200)); }
+          if (!response.ok) throw new Error(result.detail || ('HTTP ' + response.status));
+          document.getElementById('call-output').textContent = JSON.stringify(result, null, 2);
+        } catch (error) {
+          document.getElementById('call-output').textContent = 'Error MCP: ' + error.message;
+        } finally { invoke.disabled = false; }
+      };
+      name.appendChild(invoke);
+    }
     const origin = document.createElement('td');
     const badge = document.createElement('span');
     badge.className = 'badge ' + (tool.origin === 'termux' ? 'termux' : 'Infinity');
