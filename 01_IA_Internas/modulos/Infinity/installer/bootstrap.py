@@ -91,6 +91,7 @@ def install_termux_system() -> dict:
     steps.append({"command": "pkg upgrade -y", "exit_code": code, "output": output[-3000:]})
     if code != 0:
         return {"ok": False, "state": "pkg-upgrade-failed", "steps": steps}
+    code, output = run(["pkg", "install", "-y", *packages])
     steps.append({"command": "pkg install -y " + " ".join(packages),
                   "exit_code": code, "output": output[-5000:]})
     return {"ok": code == 0, "state": "installed" if code == 0 else "package-install-failed",
