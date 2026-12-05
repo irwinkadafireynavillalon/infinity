@@ -55,8 +55,11 @@
     send.disabled = true;
     send.textContent = "…";
     try {
-      const buildWords = ["construye","construir","crea","crear","modifica","modificar","implementa","implementar","programa","programar","repara","reparar","añade","agrega"];
-      const buildRequested = buildWords.some(word => prompt.toLocaleLowerCase().includes(word));
+      const lowerPrompt = prompt.toLocaleLowerCase();
+      const buildWords = ["construye","construir","modifica","modificar","implementa","implementar","programa","programar","añade","agrega"];
+      const createWords = ["crea","crear"];
+      const buildObjects = ["código","codigo","proyecto","aplicación","aplicacion","interfaz","archivo","módulo","modulo","script","función","funcion","servidor"];
+      const buildRequested = buildWords.some(word => lowerPrompt.includes(word)) || (createWords.some(word => lowerPrompt.includes(word)) && buildObjects.some(word => lowerPrompt.includes(word)));
       let constructorContext = null;
       if (buildRequested) {
         add("assistant", "Preparando el contexto del proyecto y revisando archivos, herramientas y permisos…");
