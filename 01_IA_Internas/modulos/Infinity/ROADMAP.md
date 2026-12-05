@@ -122,3 +122,11 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Se añadieron patrones explícitos para crear un proyecto Android nuevo, compilar un proyecto nombrado, leer un archivo solicitado y preparar contexto del Constructor. No se infiere un nombre ni se dispara una escritura ante peticiones ambiguas.
 
 - El refutador de herramientas añade comprobaciones deterministas por capacidad: integridad de lectura, catálogo/estado, estructura de proyecto Android y archivo APK real no vacío con SHA-256. La evidencia se adjunta a la misma tarea supervisada.
+
+
+## Inventario completo de Estudios y Taller · 2026-12-04
+
+- Studio `/tool-catalog` ahora enumera funciones del ViewModel Android, componentes Compose y servicio foreground, distinguiendo APIs disponibles de adaptadores pendientes y funciones restringidas.
+- Taller `/tool-catalog` ahora enumera operaciones de KDF-Tools, protocolos, motores de seguridad, optimización, GSM, StressLab y licencias, con estados disponible/restringido/referencia/bloqueado.
+- Se documentaron hallazgos de seguridad del código fuente: credencial IA embebida, bóveda XOR, secreto maestro por defecto, Auto-Healer con rutas/puertos fijos y ejecución arbitraria. No se trasladan a Infinity.
+- Las capacidades de flasheo, bypass, alteración de IMEI, root y estrés quedan catalogadas pero no ejecutables automáticamente.

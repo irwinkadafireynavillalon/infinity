@@ -406,6 +406,33 @@ def tool_catalog():
     groups.append({"name": "Funciones de Studio AO Imagen", "items": [
         {"name": "Editor por capas, proyectos, proveedores IA y cola de generación", "description": "Funciones identificadas en studio-ao-imagen; requieren integrar proveedor y almacenamiento al servicio Media.", "status": "reference_only", "status_label": "Pendiente de integración"},
     ]})
+    groups.append({"name": "Funciones Android de KDF-STUDIO-TOOLS", "items": [
+        {"name": "Preferencias, temas, navegación y categorías", "description": "Estado Compose, categorías de dispositivo, marca, procesador y modo de conexión.", "status": "android_reference", "status_label": "Android · integrar en APK"},
+        {"name": "Escaneo de entorno y detección automática de endpoints", "description": "Inicialización de preferencias, descubrimiento multi-link y selección de endpoint.", "status": "reference_only", "status_label": "Adaptador pendiente"},
+        {"name": "Selección de modelos IA locales y consulta del orquestador", "description": "Catálogo de modelos, selección de motor local y balanceo de inferencia.", "status": "reference_only", "status_label": "Adaptador pendiente"},
+        {"name": "Función 1 · catálogo, diagnóstico USB y órdenes", "description": "Catálogo de servicios, diagnóstico USB, folio y flujo comercial; pagos requieren proveedor seguro.", "status": "reference_only", "status_label": "Referencia · no conectada"},
+        {"name": "Función 2 · ejecución de servicio IA", "description": "Enrutamiento de solicitudes de servicio a IA y presentación de resultados.", "status": "reference_only", "status_label": "Adaptador pendiente"},
+        {"name": "Función 3 · operaciones de reparación USB", "description": "Selección de plataforma/operación y comandos personalizados; no se habilitan escrituras ni flasheos automáticos.", "status": "restricted", "status_label": "Restringida · diseño seguro pendiente"},
+        {"name": "Función 4 · sincronización de cuentas", "description": "Sincronización de cuentas; requiere bóveda criptográfica segura y consentimiento.", "status": "restricted", "status_label": "Seguridad pendiente"},
+        {"name": "Función 5 · verificación DNS y AdGuard", "description": "Comprobación de configuración DNS y filtrado.", "status": "reference_only", "status_label": "Adaptador pendiente"},
+        {"name": "Agentes ANC Relay y bitácora", "description": "Selección de agente, eventos de misión y consulta de bitácora.", "status": "reference_only", "status_label": "Adaptador pendiente"},
+        {"name": "Observabilidad, telemetría y métricas", "description": "Métricas locales de rendimiento, batería, memoria, temperatura y estado.", "status": "partial", "status_label": "Parcial · depende del dispositivo"},
+        {"name": "RAG y búsqueda vectorial", "description": "Búsqueda semántica y resultados recuperados desde la base vectorial.", "status": "available", "status_label": "Disponible en núcleo Infinity"},
+        {"name": "Voz · reconocimiento, TTS y lectura automática", "description": "Reconocimiento de voz, síntesis y reproducción automática.", "status": "partial", "status_label": "Parcial · permisos Android pendientes"},
+        {"name": "Adjuntar archivos y compartir conversación/logs", "description": "Adjuntos, exportación ZIP y exportación de conversaciones y bitácoras.", "status": "reference_only", "status_label": "Adaptador pendiente"},
+        {"name": "Compilación APK en Termux", "description": "Compilar proyectos Android con Gradle y verificar artefactos.", "status": "available", "status_label": "API de compilación disponible"},
+        {"name": "Preflight de permisos Android", "description": "Revisar permisos requeridos antes de activar funciones USB, voz o segundo plano.", "status": "reference_only", "status_label": "Integración APK pendiente"},
+        {"name": "Editor YAML y visor de scripts", "description": "Inspección de configuración y scripts con validación antes de guardar.", "status": "partial", "status_label": "Editor web disponible"},
+        {"name": "Servicio Android foreground y notificaciones", "description": "KdfForegroundOrchestratorService para operación persistente visible con notificación.", "status": "android_reference", "status_label": "Código Android · integrar en APK"},
+        {"name": "Comandos Cloud Shell y comandos personalizados", "description": "Ejecución arbitraria de comandos en el origen; no se conecta al runtime allowlisted.", "status": "blocked", "status_label": "Bloqueado · no ejecutar comandos arbitrarios"},
+        {"name": "Modo seguro, bloqueadores, limpieza y EDL", "description": "Funciones heredadas de reparación con efectos sobre el dispositivo.", "status": "restricted", "status_label": "Solo revisión manual y permisos explícitos"},
+        {"name": "StressLab · CPU/RAM/almacenamiento/red y pruebas APK", "description": "Banco de estrés con riesgo de sobrecalentamiento, consumo y bloqueo del dispositivo.", "status": "restricted", "status_label": "Sandbox y límites térmicos pendientes"},
+    ]})
+    groups.append({"name": "Componentes visuales y modelos KDF Studio", "items": [
+        {"name": "KdfStudioCompleteScreen y KdfSuperLuxAoScreens", "description": "Pantallas Compose completas y componentes premium de referencia para la APK.", "status": "android_reference", "status_label": "Referencia visual"},
+        {"name": "KdfOrchestratorScreens y KdfScreens", "description": "Pantallas de orquestación, herramientas, diagnóstico y navegación.", "status": "android_reference", "status_label": "Referencia visual"},
+        {"name": "KdfViewModel y KdfModels", "description": "Estado de UI, operaciones, modelos de dispositivo, métricas y resultados.", "status": "android_reference", "status_label": "Modelo Android de referencia"},
+    ]})
     return {"module": "studio", "groups": groups, "policy": {"auto_execute_discovered_code": False, "build_requires_validation": True}}
 
 

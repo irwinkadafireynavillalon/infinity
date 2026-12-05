@@ -137,11 +137,51 @@ def tool_catalog():
         for name in ("Flasheo de firmware/particiones", "Desbloqueo de bootloader", "Borrado de datos",
                      "FRP/iCloud/PayJoy bypass", "Reparación o alteración de IMEI", "Carga de loaders EDL/BROM")
     ]
+    source_operations = [
+        ("connectivity_diagnostics", "Diagnóstico ADB/OTG/Wi-Fi y conectividad", "available", "API de diagnóstico de solo lectura disponible"),
+        ("low_level_tools", "Diagnóstico Fastboot/EDL/Test-Point", "restricted", "Solo lectura y revisión de compatibilidad"),
+        ("partition_backup", "Respaldo de particiones críticas", "restricted", "Requiere permisos, espacio y destino confirmados"),
+        ("mem_cleaner", "Limpieza de memoria y cachés", "restricted", "No ejecutar wipe ni borrar datos automáticamente"),
+        ("app_blocker", "Administración de aplicaciones de usuario", "restricted", "Solo acciones reversibles y selección explícita"),
+        ("mode_safe", "Gestión de modo seguro", "restricted", "Cambio de estado del dispositivo requiere permiso"),
+        ("usb_boot_creator", "Creación de USB booteable", "restricted", "Puede borrar la unidad; confirmar dispositivo y destino"),
+        ("return_home", "Reinicio a estado operativo", "restricted", "Reinicio requiere confirmación explícita"),
+        ("unbrick_bootloop", "Recuperación de bootloop", "restricted", "Diagnóstico primero; escritura de firmware no automática"),
+        ("flash_moto_g24", "Flasheo Motorola Moto G24", "restricted", "Firmware/modelo/particiones deben verificarse manualmente"),
+        ("flash_stock_firmware", "Firmware oficial Stock ROM", "restricted", "Solo fuente oficial, hashes y procedimiento por modelo"),
+        ("flash_aosp_custom", "Instalación AOSP/GSI", "restricted", "Escritura de particiones y riesgo de pérdida de datos"),
+        ("edl_flasher", "Interfaz Qualcomm EDL / MediaTek BROM", "restricted", "No se cargan loaders ni payloads automáticamente"),
+        ("mitool_service", "Diagnóstico Xiaomi/Redmi/POCO y ARB", "restricted", "Lectura permitida; cuenta Mi y flasheo no habilitados"),
+        ("bootloader_unlock", "Desbloqueo de bootloader", "blocked", "No se habilita bypass ni desbloqueo no autorizado"),
+        ("payjoy_unlock", "PayJoy/Finance Lock bypass", "blocked", "No se habilita elusión de bloqueos financieros"),
+        ("icloud_bypass", "Bypass iCloud/Activation Lock", "blocked", "No se habilita elusión de bloqueo de activación"),
+        ("imei_repair", "Alteración o reparación de IMEI/NV", "blocked", "No se habilita modificación de identificadores"),
+        ("nh_root_tool", "Root/Magisk/KernelSU", "restricted", "Privilegios elevados; solo revisión manual"),
+    ]
+    operation_items = [
+        {"name": name, "description": f"{identifier} · {note}", "status": status,
+         "status_label": "Disponible" if status == "available" else "Bloqueada" if status == "blocked" else "Revisión/permiso manual"}
+        for identifier, name, status, note in source_operations
+    ]
+    core_extra = [
+        {"name": "Taxonomía universal de marcas, modelos y chipsets", "description": "Categorías de smartphones, tablets, PC, TV, wearables y automotriz.", "status": "available", "status_label": "Catálogo disponible"},
+        {"name": "Índice de firmware y verificación SHA-256", "description": "Esquema de metadatos; URLs de ejemplo no se tratan como firmware real.", "status": "reference_only", "status_label": "Fuentes y hashes por verificar"},
+        {"name": "Bóveda KDF y gestión de cuentas", "description": "El motor heredado usa cifrado XOR y claves estáticas; no se reutiliza hasta sustituirlo por una bóveda criptográfica auditada.", "status": "blocked", "status_label": "Bloqueado · diseño criptográfico inseguro"},
+        {"name": "URL Sanitizer y defensa contra phishing/tracking", "description": "Sanitización de URL; requiere portado y pruebas antes de activar.", "status": "reference_only", "status_label": "Código fuente de referencia"},
+        {"name": "Optimizer · TRIM, caché y RAM", "description": "Operaciones con efectos sobre almacenamiento y procesos; requieren diagnóstico y confirmación.", "status": "restricted", "status_label": "Manual · no automático"},
+        {"name": "Auto-Healer y Service Sentinel", "description": "El script original usa rutas/puertos fijos y puede terminar procesos; no se copia al supervisor de Infinity.", "status": "blocked", "status_label": "No compatible sin adaptación"},
+        {"name": "Security Guard e integridad de archivos/puertos", "description": "Vigilancia de integridad y puertos; falta adaptar rutas y almacenamiento a Infinity.", "status": "reference_only", "status_label": "Adaptador pendiente"},
+        {"name": "GSM/AT y diagnóstico de módem", "description": "Consultas AT de lectura bajo selección explícita de puerto; no enviar comandos de escritura.", "status": "restricted", "status_label": "Permiso serie y lista segura pendientes"},
+        {"name": "StressLab y pruebas de resiliencia APK", "description": "CPU/RAM/storage/network chaos puede degradar o bloquear el dispositivo; requiere sandbox y límites.", "status": "restricted", "status_label": "Sandbox pendiente"},
+        {"name": "Licencias, cuotas y panel comercial", "description": "El módulo fuente contiene secretos por defecto y necesita rediseño de claves antes de migrarse.", "status": "blocked", "status_label": "Bloqueado · secretos heredados"},
+    ]
     return {
         "module": "taller",
         "groups": [
             {"name": "Herramientas locales", "items": local_items},
             {"name": "Catálogo KDF-Tools y protocolos", "items": reference_items},
+            {"name": "Operaciones heredadas KDF-Tools", "items": operation_items},
+            {"name": "Motores y servicios de KDF-Tools", "items": core_extra},
             {"name": "Límites de seguridad", "items": blocked},
         ],
         "categories": catalog.get("categorias", []),
