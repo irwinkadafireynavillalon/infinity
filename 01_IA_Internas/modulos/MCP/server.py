@@ -205,12 +205,36 @@ def catalog_page():
 <script>
 fetch('/api/catalog').then(r => r.json()).then(d => {
   const tb = document.getElementById('rows');
-  tb.innerHTML = (d.tools || []).map(t => `
-    <tr>
-      <td>${t.name}</td>
-      <td><span class="badge ${t.origin}">${t.origin}</span></td>
-      <td class="${t.active ? 'on' : 'off'}">${t.active ? 'Activa' : 'Inactiva'}</td>
-    </tr>`).join('') || '<tr><td colspan="3">Sin herramientas</td></tr>';
+  tb.replaceChildren();
+  for (const tool of (d.tools || [])) {
+    const row = document.createElement('tr');
+    const name = document.createElement('td');
+    name.textContent = tool.name || 'Herramienta sin nombre';
+    const origin = document.createElement('td');
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + (tool.origin === 'termux' ? 'termux' : 'Infinity');
+    badge.textContent = tool.origin || 'desconocido';
+    origin.appendChild(badge);
+    const state = document.createElement('td');
+    const active = Boolean(tool.active);
+    state.className = active ? 'on' : 'off';
+    state.textContent = active ? 'Disponible' : (tool.service_status || 'No disponible');
+    state.title = tool.description || '';
+    row.append(name, origin, state);
+    tb.appendChild(row);
+  }
+  if (!(d.tools || []).length) {
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    cell.colSpan = 3;
+    cell.textContent = 'Sin herramientas disponibles. Revisa el estado de termux-mcp 8080.';
+    row.appendChild(cell); tb.appendChild(row);
+  }
+}).catch(error => {
+  const tb = document.getElementById('rows');
+  const row = document.createElement('tr'); const cell = document.createElement('td');
+  cell.colSpan = 3; cell.textContent = 'No se pudo cargar el catálogo: ' + error.message;
+  row.appendChild(cell); tb.replaceChildren(row);
 });
 </script>
 <script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="mcp";s.dataset.label="MCP · Skills · Tools";document.head.appendChild(s)})();</script>
