@@ -267,3 +267,11 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 ## Toolchain nativo Android · 2026-12-05 (continuación)
 
 - El instalador también prepara `clang`, `cmake`, `ninja`, `make`, `pkg-config` y `ndk-sysroot` para compilación C/C++ y componentes nativos. La disponibilidad de NDK completo y `ndk-build` se detecta aparte; no se declara instalado si solo existe el sysroot.
+
+## RAG y observabilidad robustos · 2026-12-05
+
+- La memoria textual FTS5 ahora actualiza un documento por ID en lugar de insertar duplicados. Reindexar documentación o repetir una ingestión mantiene una sola entrada y refresca su contenido.
+- Se añadieron pruebas para indexación idempotente, actualización del contenido y rechazo de IDs/contenidos vacíos.
+- El endpoint /observability aísla fallos de métricas, modelo LLM, embeddings, vector store y memoria; devuelve estado parcial y diagnósticos en vez de convertir un fallo secundario en HTTP 500.
+- /rag/query limita top_k a 1–100 y responde con error de validación cuando el parámetro no es un entero válido.
+- La validación automatizada sigue pendiente de runner: las ejecuciones observadas terminan con runner_id=0 y sin pasos. No se declaran pruebas ejecutadas ni validación en el teléfono.
