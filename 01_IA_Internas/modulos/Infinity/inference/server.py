@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from modulos.Infinity.registry import REGISTRY, module_path
 
@@ -281,3 +281,21 @@ async def chat_completions(request: Request):
 @app.get("/")
 def root():
     return {"service": "Infinity Inference", "api": "/v1/chat/completions", "health": "/health"}
+
+
+INFERENCE_HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Infinity Inferencia</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui;background:#0b0b12;color:#f4f1f7}*{box-sizing:border-box}body{margin:0;padding:18px;max-width:1000px;margin:auto}h1,h2{color:#ffdf73}.card{background:#171520;border:1px solid #493b58;border-radius:14px;padding:16px;margin:14px 0}.muted{color:#aaa1b4}select,button{padding:10px;border-radius:9px;border:1px solid #59476d;background:#100b1c;color:#fff;margin:5px}button{background:#e5c158;color:#17131f;font-weight:800}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0b12;padding:12px;border-radius:9px}nav a{color:#ffdf73;margin-right:12px}
+</style></head><body><header><h1>∞ Infinity · Inferencia</h1><p class="muted">Motor local de modelos GGUF. Selecciona y carga un modelo de conversación.</p><nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4453/">Memoria</a><a href="http://127.0.0.1:4448/">Seguridad</a></nav></header>
+<section class="card"><h2>Estado del motor</h2><pre id="health">Consultando…</pre><button id="refresh">Actualizar</button></section>
+<section class="card"><h2>Modelos disponibles</h2><select id="model"></select><button id="load">Cargar modelo seleccionado</button><pre id="result">Selecciona un modelo.</pre></section>
+<script>
+async function refresh(){const [h,m]=await Promise.all([fetch('/health').then(r=>r.json()),fetch('/v1/models').then(r=>r.json())]);document.getElementById('health').textContent=JSON.stringify(h,null,2);const s=document.getElementById('model');s.replaceChildren();for(const x of m.data||[]){const o=document.createElement('option');o.value=x.id;o.textContent=x.id+(m.active===x.id?' · activo':'');s.append(o)}document.getElementById('result').textContent='Modelo activo: '+(m.active||'ninguno')}
+document.getElementById('refresh').onclick=()=>refresh().catch(e=>document.getElementById('health').textContent=e.message);
+document.getElementById('load').onclick=async()=>{const b=document.getElementById('load');b.disabled=true;document.getElementById('result').textContent='Cargando modelo…';try{const r=await fetch('/admin/load',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:document.getElementById('model').value})});const d=await r.json();document.getElementById('result').textContent=JSON.stringify(d,null,2);if(!r.ok)throw new Error(d.detail||'Error al cargar');await refresh()}catch(e){document.getElementById('result').textContent='No se pudo cargar: '+e.message}finally{b.disabled=false}};
+refresh().catch(e=>document.getElementById('health').textContent=e.message);
+</script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="inference";s.dataset.label="Inferencia";document.head.appendChild(s)})();</script></body></html>"""
+
+@app.get("/", response_class=HTMLResponse)
+def inference_home():
+    return INFERENCE_HTML
