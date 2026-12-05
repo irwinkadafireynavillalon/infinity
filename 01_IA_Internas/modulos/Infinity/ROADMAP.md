@@ -335,3 +335,5 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - La limpieza conserva un manifiesto de archivos (ruta, tamaño, inode y mtime de alta resolución) y elimina únicamente los elementos que siguen coincidiendo con lo que el usuario revisó; si un archivo cambió, se omite y se informa.
 - La reparación Termux simula actualizaciones disponibles con apt-get antes de pedir confirmación. Tras refrescar índices vuelve a simular; si cambió la lista de paquetes, se detiene antes de actualizar/instalar y solicita revisar un plan nuevo.
 - Se amplió la protección de componentes esenciales para impedir también forzar detención de SystemUI, Ajustes, telefonía y launchers OEM conocidos.
+- El inventario de Sistema también añade filtro de aplicaciones ocultas a partir del estado de usuario que Android expone en `dumpsys package`; si el fabricante no publica ese estado, se conserva como desconocido/no detectado en vez de inventarlo.
+- El listado se optimizó para consultar el volcado de paquetes una sola vez, en lugar de lanzar un proceso ADB por cada aplicación.
