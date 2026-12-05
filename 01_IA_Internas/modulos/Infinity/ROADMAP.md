@@ -285,3 +285,8 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 ## Endurecimiento de la interfaz de Memoria · 2026-12-05
 
 - El panel de búsqueda de memoria ahora escapa los fragmentos FTS5 antes de insertarlos en la interfaz. El contenido guardado por usuarios ya no se interpreta como HTML al mostrar resultados.
+
+## Límites de entrada para la base vectorial · 2026-12-05
+
+- Vector store limita embeddings a 16,384 dimensiones, textos a 500,000 caracteres, IDs a 256 caracteres y metadatos a 64 KB para evitar entradas desproporcionadas.
+- Se ampliaron las pruebas unitarias para cubrir los límites de dimensiones, texto y metadatos.
