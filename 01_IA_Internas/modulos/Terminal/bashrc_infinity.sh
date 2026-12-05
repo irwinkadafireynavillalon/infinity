@@ -19,7 +19,7 @@ _inf_find_modules_root() {
   done
   if [[ -d "$HOME" ]]; then
     local found
-    found="$(find "$HOME" -maxdepth 9 -type f -path '*/Infinity/registry.json' -print -quit 2>/dev/null || true)"
+    found="$(find "$HOME" -maxdepth 9 -type f -path '*/Infinity/registry.json' -print -quit)"
     if [[ -n "$found" ]]; then
       dirname "$(dirname "$found")"
       return 0
@@ -40,18 +40,24 @@ _inf_prepare() {
 
 Infinity() {
   _inf_prepare || return 1
-  termux-wake-lock 2>/dev/null || true
+  if command -v termux-wake-lock >/dev/null 2>&1; then
+    termux-wake-lock || { local lock_status=$?; echo "ERROR: termux-wake-lock falló." >&2; return "$lock_status"; }
+  else
+    echo "AVISO: termux-wake-lock no está instalado."
+  fi
   echo "Iniciando el cerebro Infinity desde su registro central..."
   python3 -m modulos.Infinity.service_manager start-core
   local result=$?
   if [[ $result -ne 0 ]]; then
     echo "No se pudo iniciar el núcleo Infinity."
-    termux-wake-unlock 2>/dev/null || true
+    if command -v termux-wake-unlock >/dev/null 2>&1; then
+      if ! termux-wake-unlock; then echo "ERROR: también falló termux-wake-unlock." >&2; fi
+    fi
     return "$result"
   fi
   echo "Abriendo la consola de Infinity. La interfaz web está en http://127.0.0.1:4445"
   if command -v termux-open-url >/dev/null 2>&1; then
-    termux-open-url "http://127.0.0.1:4445" >/dev/null 2>&1 || true
+    termux-open-url "http://127.0.0.1:4445" || { local open_status=$?; echo "ERROR: no se pudo abrir la interfaz." >&2; return "$open_status"; }
   fi
   python3 -m modulos.Terminal.terminal
   local terminal_status=$?
@@ -65,8 +71,18 @@ Infinity() {
 off() {
   _inf_prepare || return 1
   echo "Deteniendo únicamente los procesos iniciados y registrados por Infinity..."
-  python3 -m modulos.Infinity.service_manager stop-managed
-  termux-wake-unlock 2>/dev/null || true
+  if python3 -m modulos.Infinity.service_manager stop-managed; then
+    :
+  else
+    local stop_status=$?
+    echo "ERROR: no se pudieron detener todos los servicios administrados." >&2
+    return "$stop_status"
+  fi
+  if command -v termux-wake-unlock >/dev/null 2>&1; then
+    termux-wake-unlock
+  else
+    echo "AVISO: termux-wake-unlock no está instalado."
+  fi
 }
 
 _inf_archivos() {
@@ -76,14 +92,14 @@ _inf_archivos() {
 }
 inf-lock() {
   _inf_prepare || return 1
-  _inf_archivos -exec chmod a-w {} + 2>/dev/null
-  chmod a-w "$INFINITY_MODULES_ROOT" "$INFINITY_MODULES_ROOT/Infinity" 2>/dev/null
+  _inf_archivos -exec chmod a-w {} +
+  chmod a-w "$INFINITY_MODULES_ROOT" "$INFINITY_MODULES_ROOT/Infinity"
   echo "Infinity bloqueado"
 }
 inf-unlock() {
   _inf_prepare || return 1
-  chmod u+w "$INFINITY_MODULES_ROOT" "$INFINITY_MODULES_ROOT/Infinity" 2>/dev/null
-  _inf_archivos -exec chmod u+w {} + 2>/dev/null
+  chmod u+w "$INFINITY_MODULES_ROOT" "$INFINITY_MODULES_ROOT/Infinity"
+  _inf_archivos -exec chmod u+w {} +
   echo "Infinity desbloqueado: usa inf-lock al terminar"
 }
 cambiar-config() {
