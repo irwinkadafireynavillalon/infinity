@@ -64,7 +64,8 @@ async function scan(){
  finally{$("scan").disabled=false;}
 }
 $("scan").onclick=scan;scan();
-</script></body></html>"""
+</script><script src="http://127.0.0.1:4445/static/module-assistant.js" data-module="taller" data-label="Taller"></script>
+</body></html>"""
 
 
 @app.get("/", response_class=HTMLResponse)
