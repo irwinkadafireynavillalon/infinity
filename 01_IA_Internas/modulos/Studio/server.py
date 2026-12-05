@@ -646,6 +646,41 @@ def create_app(req: AndroidAppRequest):
         raise HTTPException(status_code=500, detail=f"No se pudo escribir el proyecto: {exc}") from exc
 
 
+@app.post("/build-web")
+def build_web_project(req: ProjectBuildRequest):
+    slug = _project_slug(req.project)
+    project_dir = (WORKSPACE / slug).resolve()
+    if project_dir.parent != WORKSPACE.resolve() or not project_dir.is_dir():
+        raise HTTPException(status_code=404, detail="No existe ese proyecto web de Studio.")
+    if not (project_dir / "package.json").is_file():
+        raise HTTPException(status_code=400, detail="El proyecto no contiene package.json.")
+    npm = shutil.which("npm")
+    if not npm:
+        raise HTTPException(status_code=503, detail="Node.js/npm no está instalado. Ejecuta el instalador de Infinity para preparar el entorno.")
+    timeout = max(60, min(int(req.timeout_seconds), 900))
+    logs = []
+    started = time.monotonic()
+    for command in ([npm, "install", "--no-audit", "--no-fund"], [npm, "run", "build"]):
+        try:
+            proc = subprocess.run(command, cwd=project_dir, capture_output=True, text=True,
+                                  timeout=max(30, timeout - int(time.monotonic() - started)), check=False,
+                                  env=os.environ.copy())
+        except subprocess.TimeoutExpired as exc:
+            raise HTTPException(status_code=504, detail="La construcción web superó el tiempo límite.") from exc
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"No se pudo ejecutar npm: {exc}") from exc
+        logs.append("$ " + " ".join(command) + "\n" + (proc.stdout or "") + "\n" + (proc.stderr or ""))
+        if proc.returncode != 0:
+            return {"status": "build_failed", "exit_code": proc.returncode,
+                    "log": "\\n".join(logs)[-16000:],
+                    "hint": "Studio instaló dependencias y ejecutó el script build declarado en package.json."}
+    dist = project_dir / "dist"
+    artifacts = [{"path": str(item.relative_to(project_dir)), "size_bytes": item.stat().st_size}
+                 for item in dist.rglob("*") if item.is_file()] if dist.is_dir() else []
+    return {"status": "built", "project": slug, "artifact_directory": str(dist),
+            "artifacts": artifacts, "log": "\\n".join(logs)[-16000:]}
+
+
 @app.post("/create-web-app")
 def create_web_app(req: WebAppRequest):
     slug = _project_slug(req.name)
