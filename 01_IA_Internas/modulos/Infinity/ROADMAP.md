@@ -47,6 +47,14 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - CI ahora comprueba sintaxis Python del motor, module-assistant.js, todos los scripts Bash y patrones de errores silenciados.
 - Validación pendiente: las ejecuciones recientes de GitHub Actions terminaron antes de asignar un runner (runner_id=0, sin pasos); por tanto, no constituyen una validación de código. Este último conjunto tampoco se ha reiniciado ni probado en Termux.
 
+## Avance de Inferencia · 2026-12-04
+
+- Se corrigió el enrutamiento duplicado de `/`: ahora sirve el panel web de Inferencia; la información JSON de la API está en `/api`.
+- Se renovó el panel 4444 con diseño adaptable a móvil/escritorio, estado del motor, biblioteca GGUF, acción de carga y enlaces locales a Chat, Studio y Memoria.
+- El endpoint `/health` ahora distingue backend disponible de modelo realmente cargado e informa backend activo, puerto interno, tiempo activo y estado del proceso.
+- El registro declara ambos backends admitidos: `llama-server` nativo y `llama-cpp-python`; en Termux se mantiene el uso del binario nativo cuando no existe la biblioteca Python.
+- Estado de verificación: cambios confirmados en GitHub `main`; falta validar sintaxis y ejecución real en Termux. No se declara el motor probado ni el rendimiento mejorado por este cambio.
+
 ## Gestión de servicios
 
 - `service_manager start-core`: inicia Inferencia, Chat Infinity y el catálogo MCP.
