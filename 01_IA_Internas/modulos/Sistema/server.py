@@ -190,8 +190,8 @@ def applications(
         version_name = re.search(r"versionName=([^\s]+)", details)
         version_code = re.search(r"versionCode=(\d+)", details)
         label_match = re.search(r"nonLocalizedLabel=([^,}]+)", details)
-        user_state = re.search(r"(?m)^\\s*User 0:.*$", details)
-        hidden = bool(user_state and re.search(r"\\bhidden=true\\b", user_state.group(0)))
+        user_state = re.search(r"(?m)^\s*User 0:.*$", details)
+        hidden = bool(user_state and re.search(r"\bhidden=true\b", user_state.group(0)))
         apps.append({"package": package, "label": label_match.group(1).strip() if label_match else package,
                      "is_system": package in system_names, "disabled": package in disabled_names,
                      "hidden": hidden,
