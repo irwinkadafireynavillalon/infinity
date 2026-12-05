@@ -4,12 +4,14 @@ from pathlib import Path
 
 from modulos.Infinity.agent_runtime import AgentToolRuntime
 from modulos.Infinity.evidence_store import EvidenceStore
+from modulos.Infinity.learning_store import LearningStore
+from modulos.Infinity import offline_cache
 
 
 class AgentToolRuntimeTests(unittest.TestCase):
     def test_tool_registry_exposes_core_modules(self):
         with tempfile.TemporaryDirectory() as directory:
-            runtime = AgentToolRuntime(EvidenceStore(Path(directory)))
+            runtime = AgentToolRuntime(EvidenceStore(Path(directory) / 'evidence'), LearningStore(Path(directory) / 'learning.sqlite3'))
             names = {item["name"] for item in runtime.list_tools()}
             self.assertIn("system.capabilities", names)
             self.assertIn("studio.create_android_app", names)
@@ -24,7 +26,7 @@ class AgentToolRuntimeTests(unittest.TestCase):
 
     def test_natural_language_intent_only_routes_clear_read_only_queries(self):
         with tempfile.TemporaryDirectory() as directory:
-            runtime = AgentToolRuntime(EvidenceStore(Path(directory)))
+            runtime = AgentToolRuntime(EvidenceStore(Path(directory) / 'evidence'), LearningStore(Path(directory) / 'learning.sqlite3'))
             self.assertEqual(runtime.suggest_tool("diagnostica dispositivos conectados")["name"], "taller.diagnostics")
             self.assertEqual(runtime.suggest_tool("qué herramientas tienes")["name"], "system.capabilities")
             self.assertEqual(runtime.suggest_tool("qué modelos tienes instalados")["name"], "models.catalog")
@@ -38,7 +40,7 @@ class AgentToolRuntimeTests(unittest.TestCase):
     def test_registered_tool_runs_through_supervisor_and_writes_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
             ledger = EvidenceStore(Path(directory))
-            runtime = AgentToolRuntime(ledger)
+            runtime = AgentToolRuntime(ledger, LearningStore(Path(directory) / 'learning.sqlite3'))
             runtime.specs["test.echo"] = {
                 "module": "Tests",
                 "description": "Herramienta temporal de prueba.",
@@ -50,9 +52,28 @@ class AgentToolRuntimeTests(unittest.TestCase):
             self.assertEqual(result["result"]["value"], "verified")
             self.assertTrue(result["evidence_integrity"]["valid"])
 
+    def test_offline_cache_tool_copies_and_verifies_workspace_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            original_root = offline_cache.CACHE_ROOT
+            offline_cache.CACHE_ROOT = Path(directory) / "cache"
+            try:
+                runtime = AgentToolRuntime(
+                    EvidenceStore(Path(directory) / "evidence"),
+                    LearningStore(Path(directory) / "learning.sqlite3"),
+                )
+                result = runtime.execute(
+                    "offline.cache_file",
+                    {"path": "Infinity/registry.json", "module": "test", "category": "docs", "name": "registry.json"},
+                    task_id="offline-cache-test",
+                )
+                self.assertEqual(result["status"], "completed")
+                self.assertTrue(result["evidence_integrity"]["valid"])
+            finally:
+                offline_cache.CACHE_ROOT = original_root
+
     def test_unknown_tool_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
-            runtime = AgentToolRuntime(EvidenceStore(Path(directory)))
+            runtime = AgentToolRuntime(EvidenceStore(Path(directory) / 'evidence'), LearningStore(Path(directory) / 'learning.sqlite3'))
             with self.assertRaises(KeyError):
                 runtime.execute("shell.arbitrary", {})
 
