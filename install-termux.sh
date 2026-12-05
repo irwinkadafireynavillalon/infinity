@@ -17,12 +17,20 @@ fi
 echo "== Infinity: preparar Termux =="
 pkg update -y
 pkg upgrade -y
-pkg install -y python python-pip python-numpy python-pillow nodejs-lts ffmpeg sox libsndfile git openssl curl wget openssh termux-api termux-services jq ripgrep llama-cpp
+pkg install -y python python-pip python-numpy python-pillow nodejs-lts ffmpeg sox libsndfile git openssl curl wget unzip zip file which openssh termux-api termux-services jq ripgrep llama-cpp openjdk-21 gradle android-sdk android-tools apksigner d8 zipalign gh
 
 cd "$MODULES"
 export PYTHONPATH="$MODULES${PYTHONPATH:+:$PYTHONPATH}"
 
 echo
+export ANDROID_HOME="${ANDROID_HOME:-$PREFIX/opt/android-sdk}"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export JAVA_HOME="${JAVA_HOME:-$PREFIX/lib/jvm/java-21-openjdk}"
+if [[ -d "$ANDROID_HOME/build-tools" ]]; then
+  ANDROID_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+  export PATH="$ANDROID_BUILD_TOOLS:$ANDROID_HOME/platform-tools:$PATH"
+fi
+
 echo "== Verificar runtimes Python/Node y herramientas de audio =="
 python --version
 node --version
@@ -87,5 +95,6 @@ fi
 
 echo "Infinity terminó la preparación inicial."
 echo "Chat: http://127.0.0.1:4445/"
+echo "Terminal compartida: http://127.0.0.1:4454/"
 echo "MCP local: http://127.0.0.1:8080/health"
 echo "Registros: $LOGS"
