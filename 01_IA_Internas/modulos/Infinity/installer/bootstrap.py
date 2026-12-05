@@ -104,7 +104,23 @@ def install_core() -> dict:
     # reemplazar sus wheels optimizadas por builds pip incompatibles.
     packages = ["fastapi", "uvicorn", "httpx", "pydantic", "pypdf",
                 "websockets", "wsproto", "python-multipart"]
-    return {"ok": code == 0, "packages": packages, "output": output[-5000:]}
+    command = [sys.executable, "-m", "pip", "install", "--upgrade", *packages]
+    code, output = run(command)
+    # Verifica los imports después de instalar; pip puede terminar sin que
+    # todos los módulos queden disponibles en el intérprete activo.
+    missing = [
+        name for name in ("fastapi", "uvicorn", "httpx", "pydantic",
+                          "pypdf", "websockets", "wsproto", "multipart")
+        if importlib.util.find_spec(name) is None
+    ]
+    return {
+        "ok": code == 0 and not missing,
+        "state": "installed" if code == 0 and not missing else "install-failed",
+        "packages": packages,
+        "missing_imports": missing,
+        "pip_exit_code": code,
+        "output": output[-5000:],
+    }
 
 
 def install_backend(family: str) -> dict:
