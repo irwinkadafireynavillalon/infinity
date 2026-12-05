@@ -122,6 +122,26 @@
         "study_rules",
         "learning_progress"
       ]
+    },
+    {
+      "id": "portal",
+      "label": "Portal · Administración",
+      "root": "Servidor/portal",
+      "service_id": "portal",
+      "capabilities": [
+        "portal_admin",
+        "productivity"
+      ]
+    },
+    {
+      "id": "terminal",
+      "label": "Terminal · Compartida",
+      "root": "Terminal",
+      "service_id": "terminal",
+      "capabilities": [
+        "terminal_shared",
+        "programming"
+      ]
     }
   ]
 }
