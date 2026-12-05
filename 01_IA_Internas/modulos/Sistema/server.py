@@ -47,6 +47,121 @@ def tasks():
 async def execute_task(task_id: str, req: TaskRunRequest):
     return await run_task(task_id, confirm=req.confirm)
 
+def _run_readonly(command: list[str], timeout: int = 8) -> dict:
+    if not command or not shutil.which(command[0]):
+        return {"available": False, "detail": f"No está instalado: {command[0] if command else 'comando'}"}
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
+        return {"available": result.returncode == 0, "exit_code": result.returncode,
+                "output": (result.stdout or result.stderr or "").strip()[:12000]}
+    except subprocess.TimeoutExpired:
+        return {"available": False, "detail": "Tiempo de espera agotado."}
+    except OSError as exc:
+        return {"available": False, "detail": str(exc)}
+
+
+def _read_meminfo() -> dict:
+    values = {}
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+            match = re.match(r"^(\w+):\s+(\d+)\s+kB", line)
+            if match:
+                values[match.group(1)] = int(match.group(2)) * 1024
+    except OSError:
+        pass
+    total = values.get("MemTotal")
+    available = values.get("MemAvailable")
+    swaps = []
+    try:
+        lines = Path("/proc/swaps").read_text(encoding="utf-8").splitlines()[1:]
+        for line in lines:
+            parts = line.split()
+            if len(parts) >= 5:
+                swaps.append({"path": parts[0], "type": parts[1], "size_kib": int(parts[2]),
+                              "used_kib": int(parts[3]), "priority": int(parts[4])})
+    except (OSError, ValueError):
+        pass
+    return {"total_bytes": total, "available_bytes": available,
+            "used_bytes": (total - available) if total is not None and available is not None else None,
+            "swap": swaps, "source": "/proc/meminfo and /proc/swaps" if values else "unavailable"}
+
+
+@app.get("/resources")
+def resources():
+    storage = shutil.disk_usage(Path.home())
+    memory = _read_meminfo()
+    battery = _run_readonly(["termux-battery-status"], timeout=5)
+    if battery.get("available"):
+        try:
+            battery["data"] = json.loads(battery.pop("output"))
+        except (ValueError, TypeError):
+            battery["detail"] = battery.get("output", "Respuesta de batería no JSON.")
+    adb = _run_readonly(["adb", "devices"], timeout=5)
+    return {
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "memory": memory,
+        "storage": {"path": str(Path.home()), "total_bytes": storage.total,
+                    "used_bytes": storage.used, "free_bytes": storage.free},
+        "battery": battery,
+        "adb_devices": adb,
+        "note": "Solo se muestran métricas expuestas por el sistema. No se simulan GPU, NPU, temperatura ni mediciones eléctricas."
+    }
+
+
+def _adb_serial(device_id: str) -> str | None:
+    result = _run_readonly(["adb", "devices"], timeout=5)
+    if not result.get("available"):
+        return None
+    rows = [line.split() for line in result.get("output", "").splitlines()[1:] if line.strip()]
+    devices = [row[0] for row in rows if len(row) >= 2 and row[1] == "device"]
+    if device_id != "auto":
+        return device_id if device_id in devices else None
+    return devices[0] if devices else None
+
+
+@app.get("/apps")
+def applications(
+    include_system: bool = Query(default=False),
+    device_id: str = Query(default="auto", max_length=128),
+):
+    app_list = _run_readonly(["termux-app-list"], timeout=10)
+    if app_list.get("available"):
+        try:
+            data = json.loads(app_list.get("output", "[]"))
+            rows = data if isinstance(data, list) else data.get("apps", [])
+            return {"available": True, "source": "termux-api", "count": len(rows),
+                    "apps": rows[:500], "include_system": include_system}
+        except (ValueError, TypeError, AttributeError):
+            pass
+
+    serial = _adb_serial(device_id)
+    if not serial:
+        return {"available": False, "source": None, "count": 0, "apps": [],
+                "detail": "No se detectó termux-app-list ni un dispositivo ADB autorizado.",
+                "include_system": include_system}
+    command = ["adb", "-s", serial, "shell", "pm", "list", "packages"]
+    if not include_system:
+        command.append("-3")
+    listed = _run_readonly(command, timeout=15)
+    if not listed.get("available"):
+        return {"available": False, "source": "adb", "count": 0, "apps": [],
+                "detail": listed.get("detail") or listed.get("output"), "device_id": serial}
+    packages = sorted(line.split(":", 1)[-1].strip() for line in listed["output"].splitlines()
+                      if line.strip().startswith("package:"))
+    apps = []
+    for package in packages[:200]:
+        info = _run_readonly(["adb", "-s", serial, "shell", "dumpsys", "package", package], timeout=6)
+        details = info.get("output", "")
+        version_name = re.search(r"versionName=([^\s]+)", details)
+        version_code = re.search(r"versionCode=(\d+)", details)
+        apps.append({"package": package,
+                     "version_name": version_name.group(1) if version_name else None,
+                     "version_code": int(version_code.group(1)) if version_code else None})
+    return {"available": True, "source": "adb", "device_id": serial,
+            "count": len(packages), "returned": len(apps), "apps": apps,
+            "include_system": include_system}
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "system", "tasks": len(list_tasks())}
