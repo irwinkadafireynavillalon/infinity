@@ -9,6 +9,8 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from .tools.diagnostico_dispositivos import run_diagnostics
+from modulos.Infinity.capability_inventory import module_tools
+from modulos.Infinity.offline_cache import cache_status
 
 app = FastAPI(title="Infinity Taller", version="2.0.0")
 TOOLS_DIR = Path(__file__).resolve().parent / "tools"
@@ -232,3 +234,17 @@ def health():
         "operations": "read_only",
         "tools_available": sum(bool(shutil.which(name)) for name in TALLER_TOOLS),
     }
+
+
+@app.get("/capabilities")
+def capabilities():
+    """Inventario de herramientas Taller descubierto sin ejecutar código."""
+    items = module_tools("taller")
+    return {"module": "taller", "tool_count": len(items), "tools": items,
+            "policy": {"discovery_executes_code": False, "execution_requires_permission": True}}
+
+
+@app.get("/offline-cache")
+def offline_cache():
+    """Uso de caché offline por carpeta, con cuota predeterminada de 200 MiB."""
+    return cache_status()

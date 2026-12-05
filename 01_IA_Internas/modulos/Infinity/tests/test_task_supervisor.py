@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from modulos.Infinity.evidence_store import EvidenceStore
 from modulos.Infinity.task_supervisor import (
     Verification, classify_risk, load_task, run_supervised,
 )
@@ -58,6 +59,21 @@ class TaskSupervisorTests(unittest.TestCase):
             approval_granted=True,
         )
         self.assertEqual(result.status, "completed")
+
+    def test_supervisor_writes_verifiable_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = EvidenceStore(Path(directory))
+            result = run_supervised(
+                "Verifica el inventario",
+                lambda *_: {"ok": True},
+                lambda *_: Verification(True, evidence=["inventory checked"]),
+                evidence_store=ledger,
+                task_id="evidence-task",
+            )
+            self.assertEqual(result.status, "completed")
+            report = ledger.verify("evidence-task")
+            self.assertTrue(report["valid"])
+            self.assertGreaterEqual(report["events"], 4)
 
     def test_state_is_atomically_persisted(self):
         with tempfile.TemporaryDirectory() as directory:

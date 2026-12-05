@@ -12,6 +12,8 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from .tools.inspeccionar_entorno import inspect_environment
+from modulos.Infinity.capability_inventory import module_tools
+from modulos.Infinity.offline_cache import cache_status
 
 app = FastAPI(title="Infinity Studio", version="2.0.0")
 WORKSPACE = Path(
@@ -599,3 +601,17 @@ def health():
         "workspace": str(WORKSPACE),
         "mode": os.getenv("KDF_AI_MODE", "offline"),
     }
+
+
+@app.get("/capabilities")
+def capabilities():
+    """Inventario de herramientas Studio descubierto sin ejecutar código."""
+    items = module_tools("studio")
+    return {"module": "studio", "tool_count": len(items), "tools": items,
+            "policy": {"discovery_executes_code": False, "execution_requires_permission": True}}
+
+
+@app.get("/offline-cache")
+def offline_cache():
+    """Uso de caché offline por carpeta, con cuota predeterminada de 200 MiB."""
+    return cache_status()

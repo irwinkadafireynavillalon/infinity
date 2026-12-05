@@ -17,6 +17,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from .evidence_store import EvidenceStore
+
 
 RISK_PATTERNS = {
     "destructive": re.compile(r"\b(borrar|eliminar|formatear|wipe|destroy|drop database|rm -rf)\b", re.I),
@@ -86,6 +88,7 @@ def run_supervised(
     approval_granted: bool = False,
     state_path: Path | None = None,
     task_id: str | None = None,
+    evidence_store: EvidenceStore | None = None,
 ) -> TaskResult:
     """Ejecuta una tarea y no la declara terminada hasta que el refutador la aprueba.
 
@@ -93,6 +96,7 @@ def run_supervised(
     anterior. verify debe ser independiente del ejecutor y aportar evidencias.
     """
     risk, reason = classify_risk(description)
+    ledger = evidence_store or EvidenceStore()
     result = TaskResult(
         task_id=task_id or uuid.uuid4().hex,
         status="pending",
@@ -100,9 +104,11 @@ def run_supervised(
         requires_approval=risk != "routine" and not approval_granted,
         approval_reason=reason if risk != "routine" else None,
     )
+    ledger.append(result.task_id, "task_received", {"description": description, "risk": risk})
     if result.requires_approval:
         result.status = "awaiting_approval"
         result.history.append({"event": "approval_required", "risk": risk, "at": time.time()})
+        ledger.append(result.task_id, "approval_required", {"reason": reason, "risk": risk})
         _persist(state_path, result)
         return result
 
@@ -111,7 +117,9 @@ def run_supervised(
     for attempt in range(1, max(1, min(int(max_attempts), 5)) + 1):
         result.attempts = attempt
         try:
+            ledger.append(result.task_id, "execution_started", {"attempt": attempt, "repair_instructions": repair_instructions})
             output = execute(description, repair_instructions)
+            ledger.append(result.task_id, "execution_finished", {"attempt": attempt, "output_type": type(output).__name__})
             checked = verify(description, output, attempt)
             if isinstance(checked, dict):
                 checked = Verification(**checked)
@@ -127,7 +135,9 @@ def run_supervised(
             })
             result.findings = list(checked.findings)
             result.evidence.extend(item for item in checked.evidence if item not in result.evidence)
+            ledger.append(result.task_id, "refutation", {"attempt": attempt, "passed": checked.passed, "findings": checked.findings, "evidence": checked.evidence})
             if checked.passed:
+                ledger.append(result.task_id, "task_completed", {"attempts": attempt, "evidence_count": len(result.evidence)})
                 result.status = "completed"
                 result.output = output
                 _persist(state_path, result)
@@ -137,10 +147,15 @@ def run_supervised(
             result.findings = [f"Error de ejecución/verificación: {type(exc).__name__}: {exc}"]
             repair_instructions = result.findings
             result.history.append({"event": "error", "attempt": attempt, "detail": result.findings[0], "at": time.time()})
+            try:
+                ledger.append(result.task_id, "execution_error", {"attempt": attempt, "detail": result.findings[0]})
+            except OSError as ledger_error:
+                result.findings.append(f"No se pudo guardar evidencia: {ledger_error}")
         _persist(state_path, result)
 
     result.status = "needs_attention"
     result.output = output
+    ledger.append(result.task_id, "task_needs_attention", {"attempts": result.attempts, "findings": result.findings})
     result.history.append({
         "event": "retry_limit_reached",
         "detail": "El refutador no aprobó el resultado dentro del límite automático.",
