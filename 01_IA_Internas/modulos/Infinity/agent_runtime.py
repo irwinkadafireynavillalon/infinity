@@ -130,6 +130,8 @@ def _cache_workspace_file(arguments: dict) -> dict:
     module = str(arguments.get("module") or "infinity")
     category = str(arguments.get("category") or "documents")
     name = str(arguments.get("name") or resolved.name)
+    if resolved.stat().st_size > 25 * 1024 * 1024:
+        raise ValueError("La herramienta de caché acepta recursos de hasta 25 MiB por archivo; los modelos GGUF permanecen en su carpeta local.")
     content = resolved.read_bytes()
     return put_bytes(module, category, name, content)
 
