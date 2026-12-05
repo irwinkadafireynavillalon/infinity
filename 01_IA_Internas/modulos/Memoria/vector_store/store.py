@@ -105,16 +105,16 @@ def add_vector(doc_id: str, text: str, embedding: list[float], metadata: dict | 
                 f"Base vectorial llena: cuota de {MAX_VECTOR_STORE_BYTES} bytes. "
                 "No se borró ningún vector; aumenta INFINITY_VECTOR_MAX_BYTES o libera espacio manualmente."
             )
-    now = time.time()
-    with _LOCK, _connection() as conn:
-        conn.execute("""
-            INSERT INTO vectors(id,text,embedding,dimensions,metadata,created_at,updated_at)
-            VALUES(?,?,?,?,?,?,?)
-            ON CONFLICT(id) DO UPDATE SET
-              text=excluded.text, embedding=excluded.embedding,
-              dimensions=excluded.dimensions, metadata=excluded.metadata,
-              updated_at=excluded.updated_at
-        """, (key, content, encoded, len(vector), meta_json, now, now))
+        now = time.time()
+        with _connection() as conn:
+            conn.execute("""
+                INSERT INTO vectors(id,text,embedding,dimensions,metadata,created_at,updated_at)
+                VALUES(?,?,?,?,?,?,?)
+                ON CONFLICT(id) DO UPDATE SET
+                  text=excluded.text, embedding=excluded.embedding,
+                  dimensions=excluded.dimensions, metadata=excluded.metadata,
+                  updated_at=excluded.updated_at
+            """, (key, content, encoded, len(vector), meta_json, now, now))
     return {"id": key, "dimensions": len(vector), "status": "stored"}
 
 
@@ -185,7 +185,7 @@ def stats() -> dict:
                 "SELECT DISTINCT dimensions FROM vectors ORDER BY dimensions"
             ).fetchall()
         ]
-        size = DB_PATH.stat().st_size if DB_PATH.exists() else 0
+        size = _db_size_bytes()
     return {
         "count": count,
         "dimensions": dimensions,
