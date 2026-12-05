@@ -44,7 +44,9 @@ async function run(t){const out=document.getElementById('result');try{const plan
 
 load().catch(e=>document.getElementById('tasks').textContent=e.message);
 document.getElementById('refreshDevice').onclick=()=>refreshDevice().catch(e=>document.getElementById('resources').textContent=e.message);
-refreshApps().catch(e=>document.getElementById('apps').textContent=e.message);\nrefreshApps().catch(e=>document.getElementById('apps').textContent=e.message);\ndocument.getElementById('refreshApps').onclick=()=>refreshApps().catch(e=>document.getElementById('apps').textContent=e.message);\ndocument.getElementById('appFilter').onchange=()=>refreshApps();
+document.getElementById('refreshApps').onclick=()=>refreshApps().catch(e=>document.getElementById('apps').textContent=e.message);
+document.getElementById('appFilter').onchange=()=>refreshApps();
+refreshApps().catch(e=>document.getElementById('apps').textContent=e.message);
 refreshDevice().catch(e=>document.getElementById('resources').textContent=e.message);
 </script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="system";s.dataset.label="Sistema";document.head.appendChild(s)})();</script></body></html>"""
 
