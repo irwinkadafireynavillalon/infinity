@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import shutil
 import socket
@@ -147,7 +148,7 @@ def task_plan(task_id: str) -> dict:
     return {"status": "error", "detail": "La tarea no tiene un plan de ejecución definido."}
 
 
-async def run_task(task_id: str, confirm: bool = False) -> dict:
+async def run_task(task_id: str, confirm: bool = False, plan_token: str | None = None) -> dict:
     tasks = _load_tasks()
     target = next((item for item in tasks if item["id"] == task_id), None)
     if not target:
@@ -155,9 +156,14 @@ async def run_task(task_id: str, confirm: bool = False) -> dict:
     plan = task_plan(task_id)
     if plan.get("status") == "unavailable":
         return {"status": "unavailable", "plan": plan}
+    current_token = hashlib.sha256(json.dumps(plan, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    if plan.get("requires_confirmation") and confirm and plan_token != current_token:
+        return {"status": "plan_changed", "requires_confirmation": True,
+                "detail": "El contenido del plan cambió desde que se mostró. Revisa el nuevo plan y confirma otra vez.",
+                "plan": plan, "plan_token": current_token}
     if plan.get("requires_confirmation") and not confirm:
         return {"status": "confirmation_required", "requires_confirmation": True,
-                "detail": plan.get("summary"), "plan": plan}
+                "detail": plan.get("summary"), "plan": plan, "plan_token": current_token}
 
     started = time.time()
     result: dict
@@ -240,5 +246,5 @@ async def run_task(task_id: str, confirm: bool = False) -> dict:
                      latency_ms=(time.time() - started) * 1000)
     except Exception:
         pass
-    return {"task": target, "plan": plan, "result": result,
+    return {"task": target, "plan": plan, "plan_token": current_token, "result": result,
             "duration_ms": round((time.time() - started) * 1000, 2)}
