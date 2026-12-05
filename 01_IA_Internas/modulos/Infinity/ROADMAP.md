@@ -255,3 +255,10 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - El instalador y bootstrap Termux incorporan paquetes nativos `aapt`, `aapt2` y `aidl`, además de JDK 21, Gradle, SDK, ADB/Fastboot, D8, apksigner y zipalign. La Terminal y el inspector detectan también herramientas Java de firma e inspección.
 - El catálogo MCP muestra disponibilidad real y permite invocar herramientas externas de termux-mcp desde su interfaz. Toda herramienta sin anotación explícita `readOnlyHint=true` requiere confirmación; el servidor externo 8080 sigue sin ser administrado por Infinity.
 - La Terminal compartida 4454 mantiene sesiones, directorio de trabajo e historial persistente. Cada comando se ejecuta en un proceso shell nuevo: aún no es un PTY interactivo persistente con procesos de larga duración ni variables shell conservadas entre comandos.
+
+
+## Terminal compartida · editor integrado · 2026-12-05
+
+- Terminal 4454 añade explorador local con las mismas raíces autorizadas (workspace, HOME y almacenamiento compartido disponible), vista de texto hasta 500 KB y guardado atómico con respaldo `.bak`.
+- Las operaciones de lectura/escritura verifican rutas dentro de las raíces permitidas, rechazan enlaces simbólicos como destino y exigen confirmación antes de guardar.
+- La interfaz de Terminal integra consola, detección de toolchain, historial y editor rápido en una misma pantalla. Los módulos pueden abrir el mismo servicio 4454 desde el asistente contextual.
