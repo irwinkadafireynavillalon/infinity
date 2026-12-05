@@ -46,7 +46,12 @@ def health():
 @app.get("/tool-inventory")
 def tool_inventory():
     items = module_tools("seguridad")
-    return {"module": "seguridad", "tool_count": len(items), "tools": items}
+    return {"module": "seguridad", "tool_count": len(items), "tools": items,
+            "source_references": [
+                {"name": "DeviceShieldManager", "source": "Laucher-LuX", "status": "reference_only_android"},
+                {"name": "KdfDeviceGuard", "source": "Launcher-KDF", "status": "reference_only_android"},
+                {"name": "RiskScannerDialog", "source": "LinguaFlow", "status": "reference_only_rules_review"}
+            ]}
 
 
 @app.get("/offline-cache")

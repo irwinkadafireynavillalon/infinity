@@ -760,6 +760,18 @@ async def get_global_theme_background():
     return FileResponse(target, media_type=media, headers={"Cache-Control": "no-cache"})
 
 
+@app.get("/voice/capabilities")
+async def voice_capabilities():
+    return {
+        "http_transcription": "/voice/transcribe",
+        "websocket_transcription": "/ws/voice",
+        "text_to_speech": "/voice/speak",
+        "websocket_status": "/ws/status",
+        "permission_model": "El navegador/Android solicita RECORD_AUDIO; el servidor no concede permisos.",
+        "websocket_mode": "fragmentos binarios y transcripción final; no hay parciales en vivo",
+    }
+
+
 @app.post("/voice/transcribe")
 async def voice_transcribe(request: Request):
     """Recibe audio base64 y lo transcribe con el motor local configurado."""

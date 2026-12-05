@@ -45,6 +45,13 @@ def health():
 def capabilities():
     items = module_tools("sistema")
     return {"module": "sistema", "tool_count": len(items), "tools": items,
+            "source_references": [
+                {"name": "FloatingAssistantService / HUD / gestos", "source": "Launcher-KDF + Laucher-LuX", "status": "reference_only_android"},
+                {"name": "KdfTermuxApiClient / sincronización Termux", "source": "Launcher-KDF", "status": "reference_only_android"},
+                {"name": "KdfBootReceiver / Watchdog / LauncherPersistence", "source": "Launcher-KDF + Laucher-LuX", "status": "partial"},
+                {"name": "ComputeAccelerationManager / KdfAccelerationEngine", "source": "Laucher-LuX + Launcher-KDF", "status": "reference_only_device_benchmark"},
+                {"name": "AutonomousEvolutionEngine / InternalAiManager", "source": "Laucher-LuX", "status": "reference_only_requires_audit"}
+            ],
             "policy": {"discovery_executes_code": False, "execution_requires_permission": True}}
 
 

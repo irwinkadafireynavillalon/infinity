@@ -346,6 +346,15 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
             "module": "Estudios", "description": "Consulta caché offline y cuota por módulo/categoría.",
             "input": {}, "handler": lambda args: _get_json("estudios", "/offline-cache"),
         },
+        "voice.capabilities": {
+            "module": "Voz", "description": "Consulta contratos de transcripción, WebSocket y síntesis de voz.",
+            "input": {}, "handler": lambda args: _get_json("infinity", "/voice/capabilities"),
+        },
+        "voice.transcribe": {
+            "module": "Voz", "description": "Transcribe audio aportado por el usuario mediante el servicio principal.",
+            "input": {"audio_base64": "audio codificado", "extension": "formato", "language": "idioma"},
+            "handler": lambda args: _post_json("infinity", "/voice/transcribe", {key: args[key] for key in ("audio_base64", "extension", "language") if key in args}, timeout=180),
+        },
         "automation.list": {
             "module": "Sistema", "description": "Lista automatizaciones disponibles sin ejecutarlas.",
             "input": {}, "handler": lambda args: _automation_list(),
@@ -572,6 +581,12 @@ class AgentToolRuntime:
             elif name == "estudios.complete_session":
                 if output.get("status") != "completed":
                     findings.append("La sesión no quedó completada.")
+            elif name == "voice.capabilities":
+                if not output.get("websocket_transcription") or not output.get("text_to_speech"):
+                    findings.append("El contrato de voz no expone WebSocket y TTS.")
+            elif name == "voice.transcribe":
+                if output.get("ok") is not True or not str(output.get("texto") or "").strip():
+                    findings.append("La transcripción de voz no devolvió texto verificable.")
             elif name == "automation.list":
                 if not isinstance(output.get("tasks"), list):
                     findings.append("El catálogo de automatizaciones no es una lista.")

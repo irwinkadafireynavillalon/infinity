@@ -50,8 +50,8 @@ Fuente: studio-ao-imagen.
 ### Sistema, Seguridad y Voz
 Fuentes: Laucher-LuX y Launcher-KDF.
 - Se registran como referencias de integración: asistente flotante, gestos, HUD, watchdog, persistencia, arranque, aceleración y protección del dispositivo.
-- Las funciones que requieren APIs Android nativas se reservan para la APK; el servidor web no puede conceder permisos físicos.
-- El chat ya tiene TTS, transcripción HTTP, WebSocket de voz por fragmentos y WebSocket de tareas. La UI pide permiso de micrófono mediante el navegador.
+- Las funciones que requieren APIs Android nativas se reservan para la APK; Sistema y Seguridad exponen catálogos de referencia para FloatingAssistantService, HUD, gestos, watchdog, aceleración y DeviceShield/KdfDeviceGuard. El servidor web no puede conceder permisos físicos.
+- El chat ya tiene TTS, transcripción HTTP, WebSocket de voz por fragmentos y WebSocket de tareas. `/voice/capabilities` publica el contrato y AgentToolRuntime expone `voice.capabilities` y `voice.transcribe`. La UI pide permiso de micrófono mediante el navegador.
 
 ### Núcleo Infinity
 - Runtime de herramientas allowlisted, supervisor/refutador, bitácora de evidencias, caché offline, métricas de aprendizaje operativo, registro de modelos y cola persistente.

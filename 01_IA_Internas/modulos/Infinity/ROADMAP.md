@@ -201,3 +201,10 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Dictado y lectura de voz usan capacidades nativas del navegador; el APK/WebView aún requiere declarar y conceder permisos Android.
 - La bóveda heredada y la función de camuflaje de LinguaFlow quedan restringidas/referenciales hasta auditoría; no se copia código inseguro ni se ocultan procesos.
 - El orquestador y AgentToolRuntime pueden iniciar Estudios bajo demanda y ejecutar tutor, sesiones, reglas y progreso.
+
+
+## Integración de fuentes Android y voz · 2026-12-04
+
+- Sistema expone el mapa de funciones de Launcher-KDF y Laucher-LuX: asistente flotante, HUD, gestos, Termux API, watchdog, persistencia, aceleración y evolución autónoma. Las funciones nativas no se declaran portadas hasta integrarlas en APK.
+- Seguridad expone DeviceShieldManager, KdfDeviceGuard y RiskScannerDialog como referencias auditables, sin fingir que el servidor puede aplicar permisos Android.
+- Servidor publica `/voice/capabilities`; AgentToolRuntime incorpora `voice.capabilities` y `voice.transcribe`. Se conserva el permiso de micrófono del navegador/Android.

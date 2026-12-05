@@ -33,6 +33,8 @@ class AgentToolRuntimeTests(unittest.TestCase):
             self.assertIn("estudios.tutor_plan", names)
             self.assertIn("estudios.create_session", names)
             self.assertIn("estudios.progress", names)
+            self.assertIn("voice.capabilities", names)
+            self.assertIn("voice.transcribe", names)
 
     def test_natural_language_intent_only_routes_clear_read_only_queries(self):
         with tempfile.TemporaryDirectory() as directory:
