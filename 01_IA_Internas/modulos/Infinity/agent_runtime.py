@@ -186,6 +186,7 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         },
         "offline.cache_file": {
             "module": "Infinity", "description": "Guarda una copia local de un archivo no sensible en una carpeta offline con cuota independiente de 200 MiB.",
+            "approval_required": True,
             "input": {"path": "ruta relativa", "module": "id del módulo", "category": "categoría", "name": "nombre opcional"},
             "handler": lambda args: _cache_workspace_file(args),
         },
@@ -228,6 +229,7 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         },
         "studio.create_android_app": {
             "module": "Studio", "description": "Crea un proyecto Android nuevo sin sobrescribir proyectos existentes.",
+            "approval_required": True,
             "input": {"name": "nombre", "package": "com.ejemplo.app", "kotlin_code": "código Kotlin opcional"},
             "handler": lambda args: _post_json("studio", "/create-android-app", {
                 key: args[key] for key in ("name", "package", "kotlin_code", "java_code") if key in args
@@ -235,6 +237,7 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         },
         "studio.build_android_app": {
             "module": "Studio", "description": "Compila un proyecto Studio existente y devuelve el estado real del APK.",
+            "approval_required": True,
             "input": {"project": "nombre del proyecto", "timeout_seconds": "entero opcional"},
             "handler": lambda args: _post_json("studio", "/build", {
                 "project": args.get("project", ""),
@@ -281,11 +284,13 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         },
         "media.generate_image": {
             "module": "Media", "description": "Genera una imagen con proveedores configurados o respaldo local.",
+            "approval_required": True,
             "input": {"prompt": "descripción", "width": "opcional", "height": "opcional", "model": "opcional"},
             "handler": lambda args: _post_json("media", "/generate-image", {key: args[key] for key in ("prompt", "width", "height", "model") if key in args}, timeout=600),
         },
         "media.edit_image": {
             "module": "Media", "description": "Edita una imagen aportada por el usuario.",
+            "approval_required": True,
             "input": {"prompt": "instrucción", "image_base64": "imagen codificada", "width": "opcional", "height": "opcional"},
             "handler": lambda args: _post_json("media", "/edit-image", {key: args[key] for key in ("prompt", "image_base64", "width", "height", "model") if key in args}, timeout=600),
         },
@@ -296,11 +301,13 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         },
         "media.generate_video": {
             "module": "Media", "description": "Genera vídeo con Veo si está configurado o respaldo local.",
+            "approval_required": True,
             "input": {"prompt": "descripción", "duration": "segundos", "image_base64": "referencia opcional"},
             "handler": lambda args: _post_json("media", "/generate-video", {key: args[key] for key in ("prompt", "duration", "image_base64", "width", "height") if key in args}, timeout=900),
         },
         "media.edit_video": {
             "module": "Media", "description": "Edita vídeo cargado o genera una variante desde imagen de referencia.",
+            "approval_required": True,
             "input": {"prompt": "instrucción", "video_base64": "vídeo codificado", "video_filename": "nombre", "duration": "segundos"},
             "handler": lambda args: _post_json("media", "/edit-video", {key: args[key] for key in ("prompt", "video_base64", "video_filename", "duration", "image_base64", "width", "height") if key in args}, timeout=900),
         },
@@ -310,6 +317,7 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         },
         "estudios.create_session": {
             "module": "Estudios", "description": "Crea una sesión académica con materia y objetivo.",
+            "approval_required": True,
             "input": {"title": "título", "subject": "materia", "goal": "objetivo"},
             "handler": lambda args: _post_json("estudios", "/sessions", {key: args[key] for key in ("title", "subject", "goal") if key in args}),
         },
@@ -320,11 +328,13 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         },
         "estudios.add_note": {
             "module": "Estudios", "description": "Guarda un apunte en una sesión.",
+            "approval_required": True,
             "input": {"session_id": "id", "content": "apunte", "role": "tipo"},
             "handler": lambda args: _post_json("estudios", "/sessions/" + str(args.get("session_id") or "") + "/notes", {key: args[key] for key in ("content", "role") if key in args}),
         },
         "estudios.complete_session": {
             "module": "Estudios", "description": "Marca una sesión académica como completada.",
+            "approval_required": True,
             "input": {"session_id": "id"},
             "handler": lambda args: _post_json("estudios", "/sessions/" + str(args.get("session_id") or "") + "/complete", {}),
         },
@@ -348,6 +358,7 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         },
         "estudios.add_rule": {
             "module": "Estudios", "description": "Añade una regla personal de estudio.",
+            "approval_required": True,
             "input": {"title": "título", "body": "instrucción"},
             "handler": lambda args: _post_json("estudios", "/rules", {key: args[key] for key in ("title", "body") if key in args}),
         },
@@ -393,6 +404,7 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         },
         "studio.write_project_file": {
             "module": "Studio", "description": "Escribe un archivo dentro de un proyecto Studio; el servidor valida sintaxis y crea copia de seguridad.",
+            "approval_required": True,
             "input": {"project": "nombre o slug", "path": "ruta relativa", "content": "contenido UTF-8"},
             "handler": lambda args: _post_json("studio", "/project-file", {
                 "project": args.get("project"), "path": args.get("path"),
