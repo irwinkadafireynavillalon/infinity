@@ -207,9 +207,64 @@
       "kind": "service",
       "service": "files",
       "owner": "files"
+    },
+    "app_development": {
+      "label": "Desarrollo y compilación de aplicaciones",
+      "kind": "service",
+      "service": "studio",
+      "owner": "studio"
+    },
+    "device_diagnostics": {
+      "label": "Diagnóstico de dispositivos",
+      "kind": "service",
+      "service": "taller",
+      "owner": "taller"
     }
   },
   "routes": [
+    {
+      "capability": "device_diagnostics",
+      "keywords": [
+        "adb",
+        "fastboot",
+        "termux-usb",
+        "diagnóstico de dispositivo",
+        "diagnosticar dispositivo",
+        "diagnostico del telefono",
+        "dispositivo usb",
+        "reparar teléfono",
+        "reparar telefono"
+      ]
+    },
+    {
+      "capability": "app_development",
+      "keywords": [
+        "crear apk",
+        "crear aplicación",
+        "crear aplicacion",
+        "compilar apk",
+        "gradle",
+        "proyecto android",
+        "proyecto kotlin",
+        "proyecto java",
+        "studio"
+      ]
+    },
+    {
+      "capability": "observability",
+      "keywords": [
+        "seguridad",
+        "auditoría",
+        "auditoria",
+        "logs",
+        "registro de eventos",
+        "estado de servicios",
+        "servicios caídos",
+        "servicios caidos",
+        "monitorización",
+        "monitorizacion"
+      ]
+    },
     {
       "capability": "file_management",
       "keywords": [
