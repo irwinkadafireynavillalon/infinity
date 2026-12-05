@@ -135,3 +135,11 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - El catálogo de Taller incluye ahora el índice de scripts KDF-Tools, además de las operaciones y motores de origen, con destino y estado explícitos.
 - Se documentó el mapa de rutas de la app fuente hacia Infinity (Taller, Studio, Sistema, Seguridad, Media, Archivos, MCP, Voz y Finanzas), evitando duplicar un segundo servidor Flask.
 - Se identificó una credencial de proveedor IA embebida en el repositorio público KDF-Tools; no se copió. Debe rotarse. La bóveda XOR y el secreto maestro heredado quedan bloqueados.
+
+
+## Registro y selección de modelos · 2026-12-04
+
+- Se centralizó el perfilado de GGUF en `model_registry.py`: chat general (Llama 3.2 1B), operaciones/herramientas (Qwen 2.5 1.5B), programación (Qwen Coder 1.5B), análisis/investigación (Gemma 2 2B), visión (SmolVLM + mmproj), mejora de prompts Flux y embeddings multilingües.
+- El servidor de inferencia rechaza modelos de visión, embeddings, proyectores y modelos no verificados cuando se solicitan como chat.
+- Gemma 3 270M se conserva pero queda en cuarentena por el error de lectura de pesos; IA-LuX queda no seleccionable hasta verificar formato/tokenizer.
+- El runtime ofrece `models.catalog` y `models.recommend`; el chat detecta preguntas claras sobre modelos y pasa el inventario real al modelo.

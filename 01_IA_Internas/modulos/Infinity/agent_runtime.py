@@ -22,6 +22,7 @@ from .offline_cache import cache_status
 from .registry import MODULES_ROOT, service_url
 from .task_supervisor import Verification, run_supervised
 from .service_manager import all_status
+from .model_registry import model_inventory, select_model_for_prompt
 
 
 def _get_json(service_id: str, path: str, *, timeout: float = 15.0) -> dict:
@@ -111,6 +112,14 @@ def _constructor_context(prompt: str) -> dict:
 
 def _tool_specs() -> dict[str, dict[str, Any]]:
     return {
+        "models.catalog": {
+            "module": "Inferencia", "description": "Modelos GGUF instalados, roles, tamaños y estado de compatibilidad.",
+            "input": {}, "handler": lambda args: model_inventory(),
+        },
+        "models.recommend": {
+            "module": "Inferencia", "description": "Selecciona un modelo local compatible según la tarea.",
+            "input": {"prompt": "descripción de tarea"}, "handler": lambda args: _model_recommend(str(args.get("prompt", ""))),
+        },
         "system.capabilities": {
             "module": "Infinity", "description": "Inventario real de módulos y herramientas locales.",
             "input": {}, "handler": lambda args: module_inventory(),
@@ -191,6 +200,11 @@ def _tool_specs() -> dict[str, dict[str, Any]]:
     }
 
 
+def _model_recommend(prompt: str) -> dict:
+    name, reason = select_model_for_prompt(prompt)
+    return {"model": name, "reason": reason}
+
+
 def _automation_list() -> dict:
     from modulos.Sistema.automation.engine import list_tasks
     return {"tasks": list_tasks()}
@@ -222,6 +236,7 @@ class AgentToolRuntime:
             ("system.services", ("estado de servicios", "servicios activos", "qué módulos están activos",
                                  "que modulos estan activos", "qué está funcionando", "que esta funcionando",
                                  "estado de los módulos", "estado de los modulos")),
+            ("models.catalog", ("qué modelos tienes", "que modelos tienes", "modelos instalados", "modelos locales disponibles")),
             ("system.capabilities", ("qué herramientas tienes", "que herramientas tienes", "lista tus herramientas",
                                      "inventario de módulos", "inventario de modulos", "capacidades disponibles")),
             ("system.offline_cache", ("caché offline", "cache offline", "caché sin conexión", "cache sin conexion",
@@ -247,6 +262,8 @@ class AgentToolRuntime:
         read_match = re.search(r"\b(?:lee|abre|muestra)\s+(?:el\s+)?archivo\s+([a-z0-9_./-]{2,180})", text)
         if read_match:
             return {"name": "workspace.read_file", "arguments": {"path": read_match.group(1)}}
+        if any(phrase in text for phrase in ("qué modelo usar para", "que modelo usar para", "recomienda un modelo para")):
+            return {"name": "models.recommend", "arguments": {"prompt": prompt}}
         if any(phrase in text for phrase in ("prepara contexto del constructor", "analiza el repositorio para modificar", "prepara el contexto del repositorio")):
             return {"name": "constructor.context", "arguments": {"prompt": prompt}}
         if any(phrase in text for phrase in ("busca en el repositorio", "busca en el código", "busca en el codigo",

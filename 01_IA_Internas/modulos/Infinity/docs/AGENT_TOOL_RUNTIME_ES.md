@@ -3,7 +3,7 @@
 ## Qué incorpora
 
 `agent_runtime.py` registra adaptadores allowlisted para:
-- Inventario de módulos/capacidades, estado de servicios y caché offline.
+- Inventario de módulos/capacidades, estado de servicios, caché offline y modelos GGUF con perfiles/roles.
 - Búsqueda y lectura acotada del workspace.
 - Búsqueda de memoria local.
 - Preparación de contexto del Constructor.
@@ -28,3 +28,8 @@ No intenta inferir ni ejecutar automáticamente instrucciones destructivas. La c
 ## Límites
 
 Este es el primer conjunto de adaptadores, no todas las herramientas de los repositorios fuente. Las funciones que requieren permisos USB/ADB, Android SDK, modelos, conectividad o servicios externos solo funcionarán cuando esas dependencias estén realmente disponibles. La autonomía de edición general del repositorio y la orquestación multi-paso de todas las herramientas siguen siendo trabajo pendiente.
+
+
+## Modelos locales
+
+`model_registry.py` es la fuente única de selección. Clasifica modelos de chat, programación, análisis, visión, proyección, mejora de prompts y embeddings. El servidor de inferencia solo permite seleccionar modelos reconocidos para chat; un GGUF de visión/embedding no se carga como chat por accidente. Gemma 3 270M queda en cuarentena por el error de límites de archivo observado, sin borrarlo. IA-LuX queda pendiente de verificar arquitectura y tokenizer.
