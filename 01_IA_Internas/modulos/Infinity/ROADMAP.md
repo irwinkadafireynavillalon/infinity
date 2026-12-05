@@ -1,0 +1,60 @@
+# Infinity · Hoja de ruta viva
+
+Última actualización: 2026-12-04  
+Rama de trabajo: `main`  
+Regla: no declarar una función como verificada hasta comprobarla en el dispositivo o entorno donde se ejecuta.
+
+## Arquitectura y servicios
+
+| Módulo | Puerto | Estado de implementación |
+|---|---:|---|
+| Taller | 4442 | Interfaz de diagnóstico de solo lectura |
+| Studio | 4443 | Proyectos Android, estructura y compilación Gradle |
+| Inferencia | 4444 | API local GGUF y nueva interfaz de selección/carga de modelos |
+| Chat Infinity | 4445 | Chat principal, RAG, memoria, autoevaluación y Constructor |
+| Media | 4447 | Generación/edición de imagen y vídeo, visión y aprendizaje por feedback |
+| Seguridad | 4448 | Nueva interfaz de observabilidad, auditoría y estado de servicios |
+| Sistema | 4449 | Nueva interfaz para automatizaciones con confirmación en tareas destructivas |
+| Archivos | 4450 | Nuevo explorador, vista previa y descarga dentro de una raíz permitida |
+| MCP · Skills · Tools | 4451 | Catálogo de herramientas MCP y skills |
+| llama-server interno | 4452 | Backend privado del motor de inferencia cuando se usa el ejecutable nativo |
+| Memoria · RAG | 4453 | Nueva interfaz para consultar, guardar y listar memoria local |
+| Portal / catálogo | 3333 | Catálogo de aplicaciones; su acceso visual se mantiene desde Studio |
+| Termux MCP externo | 8080 | Dependencia externa; Infinity no la administra ni la modifica |
+
+## Integración transversal de Infinity
+
+- Widget contextual de Infinity integrado en Studio, Taller, Media, Inferencia, Memoria, Seguridad, Sistema, Archivos, MCP, Portal y Caja de herramientas.
+- El widget identifica el módulo y la página desde donde se abre.
+- Para solicitudes de construcción, consulta el contexto local del Constructor.
+- Los parches se presentan para revisión; la aplicación exige confirmación explícita.
+- El Constructor valida rutas y tipos de archivo, analiza Python/JSON/JavaScript/Shell cuando corresponde, limita el número y tamaño de cambios, y publica en `main` si el repositorio local está limpio y la conexión SSH funciona.
+- Las solicitudes de crear imágenes o vídeo no se confunden con solicitudes de construir software.
+
+## Gestión de servicios
+
+- `service_manager start-core`: inicia Inferencia, Chat Infinity y el catálogo MCP.
+- `service_manager start-modules`: inicia Taller, Studio, Media, Seguridad, Sistema, Archivos, Memoria y Portal.
+- `service_manager stop-modules`: detiene los módulos administrados.
+- El instalador de Termux prepara las dependencias nativas y Python, inicia los servicios principales y después intenta iniciar las interfaces de todos los módulos.
+- NumPy y Pillow se conservan como paquetes nativos en Termux; en plataformas de escritorio se instalan desde Python junto con psutil.
+
+## Pendiente de validación en el dispositivo
+
+1. Actualizar el clon local y compilar todos los módulos Python y los scripts JavaScript.
+2. Iniciar todos los servicios y confirmar sus endpoints de salud.
+3. Confirmar que el motor carga un modelo conversacional GGUF y que el widget responde en cada módulo.
+4. Confirmar el flujo del Constructor de extremo a extremo: contexto, parche propuesto, confirmación, validación y publicación en GitHub.
+5. Verificar la selección de carpeta compartida de Android y permisos de almacenamiento para Archivos.
+6. Verificar dependencias y proveedores reales de Media para imagen, vídeo y visión.
+7. Verificar permisos de micrófono, WebSockets, grabación, transcripción y reproducción por bocina.
+8. Validar instalación y comportamiento en Android/Termux, Windows, Linux, macOS, tabletas y teléfonos.
+
+## Límites actuales que no deben ocultarse
+
+- Seguridad ofrece observabilidad y auditoría; no es todavía un sistema integral de protección, antivirus o firewall.
+- Archivos es de solo lectura en esta primera versión: no elimina ni sobrescribe archivos.
+- Taller mantiene las operaciones de flasheo, desbloqueo y borrado deshabilitadas.
+- Sistema ejecuta las automatizaciones declaradas; la limpieza de archivos requiere confirmación.
+- La presencia de una interfaz o de un endpoint no significa que el servicio haya sido probado en todos los dispositivos.
+- El Constructor solo puede aplicar cambios que superen sus validaciones y que el repositorio local esté en `main`, sin cambios pendientes, con el remoto esperado y SSH operativo.
