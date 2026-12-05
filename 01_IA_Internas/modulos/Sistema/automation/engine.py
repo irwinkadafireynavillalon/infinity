@@ -241,23 +241,39 @@ async def run_task(task_id: str, confirm: bool = False, plan_token: str | None =
             if not shutil.which("pkg"):
                 result = {"status": "unavailable", "detail": "pkg no está disponible; no es un entorno Termux."}
             else:
-                commands = [
-                    ["pkg", "update", "-y"],
-                    ["pkg", "upgrade", "-y"],
-                    ["pkg", "install", "-y", *TERMUX_PACKAGES],
-                ]
-                logs, failed = [], None
-                for command in commands:
-                    proc = await asyncio.to_thread(subprocess.run, command, capture_output=True,
-                                                   text=True, timeout=1200, check=False)
-                    logs.append({"command": command, "exit_code": proc.returncode,
-                                 "output": ((proc.stdout or "") + (proc.stderr or ""))[-6000:]})
-                    if proc.returncode != 0:
-                        failed = command
-                        break
-                result = {"status": "ok" if failed is None else "error",
-                          "failed_command": failed, "commands": logs,
-                          "inventory_after": _termux_package_inventory()}
+                update_command = ["pkg", "update", "-y"]
+                update_result = await asyncio.to_thread(subprocess.run, update_command,
+                    capture_output=True, text=True, timeout=1200, check=False)
+                logs = [{"command": update_command, "exit_code": update_result.returncode,
+                         "output": ((update_result.stdout or "") + (update_result.stderr or ""))[-6000:]}]
+                if update_result.returncode != 0:
+                    result = {"status": "error", "failed_command": update_command,
+                              "commands": logs, "inventory_after": _termux_package_inventory()}
+                else:
+                    refreshed = _termux_package_inventory()
+                    before_missing = sorted(plan["preview"].get("missing_before", []))
+                    after_missing = sorted(refreshed.get("missing", []))
+                    before_upgradable = sorted(plan["preview"].get("upgradable_before", []))
+                    after_upgradable = sorted(refreshed.get("upgradable", []))
+                    simulation_known = bool((plan["preview"].get("upgrade_simulation") or {}).get("available"))
+                    if before_missing != after_missing or (simulation_known and before_upgradable != after_upgradable):
+                        result = {"status": "plan_changed",
+                                  "detail": "pkg update refrescó los índices y cambió la lista de paquetes. No se ejecutó pkg upgrade ni pkg install; revisa el nuevo plan.",
+                                  "commands": logs, "inventory_after": refreshed}
+                    else:
+                        commands = [["pkg", "upgrade", "-y"], ["pkg", "install", "-y", *TERMUX_PACKAGES]]
+                        failed = None
+                        for command in commands:
+                            proc = await asyncio.to_thread(subprocess.run, command, capture_output=True,
+                                                           text=True, timeout=1200, check=False)
+                            logs.append({"command": command, "exit_code": proc.returncode,
+                                         "output": ((proc.stdout or "") + (proc.stderr or ""))[-6000:]})
+                            if proc.returncode != 0:
+                                failed = command
+                                break
+                        result = {"status": "ok" if failed is None else "error",
+                                  "failed_command": failed, "commands": logs,
+                                  "inventory_after": _termux_package_inventory()}
         else:
             return {"status": "error", "detail": "No existe un ejecutor para esta tarea."}
     except subprocess.TimeoutExpired as exc:
