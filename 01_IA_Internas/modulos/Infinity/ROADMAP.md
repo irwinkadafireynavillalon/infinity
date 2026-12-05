@@ -332,3 +332,6 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Los cambios de permisos especiales que Android exige aprobar se abren en Ajustes del sistema; Infinity no simula la aprobación ni intenta eludir el diálogo del usuario.
 - La confirmación de automatización está vinculada al hash del plan mostrado. Indexar RAG también solicita aprobación porque modifica las memorias.
 - El Centro IA recibe estadísticas de cuota de memoria textual y base vectorial para mostrar espacio ocupado/disponible.
+- La limpieza conserva un manifiesto de archivos (ruta, tamaño, inode y mtime de alta resolución) y elimina únicamente los elementos que siguen coincidiendo con lo que el usuario revisó; si un archivo cambió, se omite y se informa.
+- La reparación Termux simula actualizaciones disponibles con apt-get antes de pedir confirmación. Tras refrescar índices vuelve a simular; si cambió la lista de paquetes, se detiene antes de actualizar/instalar y solicita revisar un plan nuevo.
+- Se amplió la protección de componentes esenciales para impedir también forzar detención de SystemUI, Ajustes, telefonía y launchers OEM conocidos.
