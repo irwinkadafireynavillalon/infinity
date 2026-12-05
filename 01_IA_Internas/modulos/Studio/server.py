@@ -288,7 +288,7 @@ $("create").onsubmit=async e=>{
  finally{$("submit").disabled=false;}
 };
 loadTools().catch(e=>$("summary").textContent=e.message);loadProjects().catch(e=>$("projects").textContent=e.message);
-</script><script src="http://127.0.0.1:4445/static/module-assistant.js" data-module="studio" data-label="Studio"></script>
+</script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="studio";s.dataset.label="Studio";document.head.appendChild(s)})();</script>
 </body></html>"""
 
 
