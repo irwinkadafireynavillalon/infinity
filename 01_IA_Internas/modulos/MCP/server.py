@@ -8,6 +8,8 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from fastapi.responses import HTMLResponse
 
+from modulos.Infinity.agent_runtime import AgentToolRuntime
+
 app = FastAPI(title="Infinity MCP Catalog", version="1.0.0")
 
 MCP_URL = os.getenv("TERMUX_MCP_URL", "http://127.0.0.1:8080/mcp")
@@ -15,8 +17,25 @@ MODULOS_DIR = Path(__file__).resolve().parent.parent
 
 class ToolCallRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
+    origin: str = Field(default="termux", max_length=20)
     arguments: dict = Field(default_factory=dict)
     confirm: bool = False
+
+
+_AGENT_RUNTIME: AgentToolRuntime | None = None
+_LOCAL_CONFIRMATION_TOOLS = {
+    "offline.cache_file",
+    "studio.create_android_app", "studio.build_android_app", "studio.write_project_file",
+    "media.generate_image", "media.edit_image", "media.generate_video", "media.edit_video",
+    "estudios.create_session", "estudios.add_note", "estudios.complete_session", "estudios.add_rule",
+}
+
+
+def _agent_runtime() -> AgentToolRuntime:
+    global _AGENT_RUNTIME
+    if _AGENT_RUNTIME is None:
+        _AGENT_RUNTIME = AgentToolRuntime()
+    return _AGENT_RUNTIME
 
 
 def _get_local_mcp_token() -> str:
@@ -80,35 +99,34 @@ def _call_termux_mcp_tool(name: str, arguments: dict) -> dict:
     return _mcp_rpc("tools/call", {"name": name, "arguments": arguments})
 
 def _get_infinity_tools() -> list[dict]:
-    items = [
-        {"name": "media_generate_image", "origin": "Infinity", "service_id": "media", "description": "Generar imagen local mediante Media (4447)."},
-        {"name": "media_local_stable_diffusion", "origin": "Infinity", "service_id": "media", "description": "Consultar o usar Stable Diffusion local si está instalado."},
-        {"name": "media_provider_status", "origin": "Infinity", "service_id": "media", "description": "Consultar proveedores multimedia configurados."},
-        {"name": "media_edit_image", "origin": "Infinity", "service_id": "media", "description": "Editar imágenes mediante el servicio Media."},
-        {"name": "media_analyze_image", "origin": "Infinity", "service_id": "media", "description": "Analizar imágenes mediante el servicio Media."},
-        {"name": "media_generate_video", "origin": "Infinity", "service_id": "media", "description": "Generar vídeo mediante el servicio Media."},
-        {"name": "media_edit_video", "origin": "Infinity", "service_id": "media", "description": "Editar vídeo mediante el servicio Media."},
-        {"name": "memory_search", "origin": "Infinity", "service_id": "memory", "description": "Buscar en memoria persistente."},
-        {"name": "memory_add", "origin": "Infinity", "service_id": "memory", "description": "Guardar una nota en memoria."},
-        {"name": "files_browse", "origin": "Infinity", "service_id": "files", "description": "Explorar el directorio permitido de Archivos."},
-        {"name": "files_read", "origin": "Infinity", "service_id": "files", "description": "Leer vista previa de texto desde Archivos."},
-        {"name": "security_audit", "origin": "Infinity", "service_id": "security", "description": "Consultar auditoría de Seguridad."},
-        {"name": "system_list_tasks", "origin": "Infinity", "service_id": "system", "description": "Consultar automatizaciones de Sistema."},
-        {"name": "system_run_task", "origin": "Infinity", "service_id": "system", "description": "Ejecutar una automatización de Sistema."},
-        {"name": "inference_load_model", "origin": "Infinity", "service_id": "inference", "description": "Cargar un modelo en el motor de inferencia."},
-    ]
-    try:
-        from modulos.Infinity.service_manager import all_status
-        status_map = {item["id"]: item["status"] for item in all_status()}
-    except Exception:
-        status_map = {}
-    for item in items:
-        status = status_map.get(item["service_id"], "unknown")
-        item["service_status"] = status
-        item["active"] = status in {"available", "degraded"}
-        item["requires_confirmation"] = item["name"] in {"memory_add", "system_run_task", "inference_load_model"}
-        item["callable"] = False
-        item["execution_mode"] = "module_api_not_direct_mcp"
+    runtime = _agent_runtime()
+    service_by_module = {
+        "Studio": "studio", "Taller": "taller", "Media": "media",
+        "Seguridad": "security", "Sistema": "system", "Archivos": "files",
+        "Memoria": "memory", "Estudios": "estudios", "Inferencia": "inference",
+        "Voz": "infinity", "Infinity": "infinity",
+    }
+    items = []
+    for tool in runtime.list_tools():
+        name = tool["name"]
+        # La tarea autónoma necesita un modelo local operativo. No se anuncia
+        # como invocable desde MCP mientras ese backend no esté configurado.
+        if name == "agent.autonomous_task":
+            continue
+        requires_confirmation = bool(tool.get("approval_required")) or name in _LOCAL_CONFIRMATION_TOOLS
+        items.append({
+            "name": name,
+            "origin": "Infinity",
+            "module": tool.get("module"),
+            "service_id": service_by_module.get(tool.get("module")),
+            "active": True,
+            "requires_confirmation": requires_confirmation,
+            "description": tool.get("description", ""),
+            "input_schema": tool.get("input", {}),
+            "callable": True,
+            "execution_mode": "supervised_agent_runtime",
+        })
+
     skills_dir = MODULOS_DIR / "Infinity" / "skills"
     if skills_dir.is_dir():
         for skill in sorted(skills_dir.rglob("SKILL.md")):
@@ -163,6 +181,31 @@ def call_tool(payload: ToolCallRequest, request: Request,
     origin = request.headers.get("origin")
     if origin and origin.split("://", 1)[-1].split("/", 1)[0] != request.headers.get("host"):
         raise HTTPException(status_code=403, detail="Origen no autorizado.")
+
+    if payload.origin == "Infinity":
+        runtime = _agent_runtime()
+        spec = runtime.specs.get(payload.name)
+        if spec is None or payload.name == "agent.autonomous_task":
+            raise HTTPException(status_code=404, detail="Herramienta local no registrada o no disponible desde MCP.")
+        requires_confirmation = bool(spec.get("approval_required")) or payload.name in _LOCAL_CONFIRMATION_TOOLS
+        if requires_confirmation and payload.confirm is not True:
+            raise HTTPException(status_code=403, detail="Esta herramienta requiere aprobación explícita.")
+        try:
+            result = runtime.execute(payload.name, payload.arguments)
+            return {
+                "status": result.get("status", "needs_attention"),
+                "tool": payload.name,
+                "origin": "Infinity",
+                "result": result,
+                "confirmation_required": requires_confirmation,
+            }
+        except (KeyError, ValueError, PermissionError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail="Falló la herramienta local: " + str(exc)) from exc
+
+    if payload.origin != "termux":
+        raise HTTPException(status_code=422, detail="Origen de herramienta no válido.")
     available = {item["name"]: item for item in _fetch_termux_mcp_tools()}
     tool = available.get(payload.name)
     if not tool:
@@ -211,7 +254,7 @@ fetch('/api/catalog').then(r => r.json()).then(d => {
     const row = document.createElement('tr');
     const name = document.createElement('td');
     name.textContent = tool.name || 'Herramienta sin nombre';
-    if (tool.origin === 'termux' && tool.callable) {
+    if ((tool.origin === 'termux' || tool.origin === 'Infinity') && tool.callable) {
       const invoke = document.createElement('button');
       invoke.textContent = 'Invocar';
       invoke.style.marginLeft = '8px';
@@ -232,7 +275,7 @@ fetch('/api/catalog').then(r => r.json()).then(d => {
           const response = await fetch('/api/tools/call', {
             method: 'POST',
             headers: {'Content-Type': 'application/json', 'X-Infinity-MCP-Request': '1'},
-            body: JSON.stringify({name: tool.name, arguments: args, confirm: approved})
+            body: JSON.stringify({name: tool.name, origin: tool.origin, arguments: args, confirm: approved})
           });
           const rawResult = await response.text();
           let result;
