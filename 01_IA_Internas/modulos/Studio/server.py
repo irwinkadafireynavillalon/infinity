@@ -240,6 +240,7 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 @media(max-width:720px){.grid,.tool-groups{grid-template-columns:1fr}.wide{grid-column:auto}header{position:static}}
 @media(max-width:720px){.fusion-grid{grid-template-columns:1fr}.fusion-feature-head{align-items:flex-start}}
 </style>
+<script>document.write('<link rel="stylesheet" href="'+location.protocol+'//'+location.hostname+':4445/static/kdf-theme.css">')</script>
 </head>
 <body>
 <header><div class="brand">∞ INFINITY STUDIO</div><div class="sub">Entorno de creación y desarrollo · Puerto 4443</div>
@@ -415,7 +416,8 @@ $("cognitiveScan").onclick=async()=>{ $("cognitiveScan").disabled=true;$("cognit
 $("githubSync").onclick=async()=>{ $("githubSync").disabled=true;$("githubChanges").textContent="Consultando GitHub…";try{const result=await cognitiveRequest("/cognitive/github/sync","POST");$("githubChanges").textContent=JSON.stringify(result,null,2);await loadCognitive()}catch(e){$("githubChanges").textContent=e.message}finally{$("githubSync").disabled=false}};
 loadCognitive().catch(e=>$("cognitiveStatus").textContent=e.message);autoSyncGithub();setInterval(autoSyncGithub,300000);
 $("githubPull").onclick=async()=>{if(!confirm("Se ejecutará git fetch y git pull --ff-only en main. Solo continuará si el clon está limpio. ¿Actualizar el clon local?"))return;$("githubPull").disabled=true;$("githubChanges").textContent="Actualizando clon local y reconstruyendo el índice…";try{const result=await cognitiveRequest("/cognitive/github/pull","POST",{confirm:true});$("githubChanges").textContent=JSON.stringify(result,null,2);await loadCognitive()}catch(e){$("githubChanges").textContent=e.message}finally{$("githubPull").disabled=false}};
-</script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="studio";s.dataset.label="Studio";document.head.appendChild(s)})();</script>
+</script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/kdf-theme.js";document.body.appendChild(s)})();</script>
+<script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="studio";s.dataset.label="Studio";document.head.appendChild(s)})();</script>
 </body></html>"""
 
 

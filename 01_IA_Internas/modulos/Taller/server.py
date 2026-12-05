@@ -48,7 +48,9 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tool{padding:10px;border:1px solid #30293a;background:#0e0d15;border-radius:9px;display:flex;justify-content:space-between;gap:8px}
 .good{color:var(--green)}.bad{color:var(--red)}.small{color:var(--muted);font-size:.82rem}
 @media(max-width:700px){.grid,.tools{grid-template-columns:1fr}.wide{grid-column:auto}}
-</style></head>
+</style>
+<script>document.write('<link rel="stylesheet" href="'+location.protocol+'//'+location.hostname+':4445/static/kdf-theme.css">')</script>
+</head>
 <body><header><div class="brand">∞ INFINITY TALLER / TOOLS</div><div class="sub">Diagnóstico y mantenimiento autorizado · Puerto 4442</div>
 <nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4443/">Studio</a><a href="http://127.0.0.1:4447/">Media</a><a href="http://127.0.0.1:4451/">MCP · Skills</a></nav></header>
 <main><div class="grid">
@@ -105,7 +107,8 @@ $("deviceInfoBtn").onclick=()=>deviceQuery("/device-details");
 $("deviceAppsBtn").onclick=()=>deviceQuery("/device-apps");
 $("installAndroid").onclick=e=>installTools("android",e.currentTarget);$("installNetwork").onclick=e=>installTools("network",e.currentTarget);
 $("scan").onclick=scan;$("refreshCatalog").onclick=()=>loadCatalog().catch(e=>$("catalog").textContent=e.message);scan();
-</script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="taller";s.dataset.label="Taller";document.head.appendChild(s)})();</script>
+</script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/kdf-theme.js";document.body.appendChild(s)})();</script>
+<script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="taller";s.dataset.label="Taller";document.head.appendChild(s)})();</script>
 </body></html>"""
 
 

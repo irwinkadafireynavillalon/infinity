@@ -238,6 +238,7 @@ def catalog_page():
   .on { color: #3fb950; font-weight: 600; }
   .off { color: #f85149; font-weight: 600; }
 </style>
+<script>document.write('<link rel="stylesheet" href="'+location.protocol+'//'+location.hostname+':4445/static/kdf-theme.css">')</script>
 </head>
 <body>
 <nav style="display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;"><a href="http://127.0.0.1:4445/">✦ Chat Infinity</a><a href="http://127.0.0.1:4442/">🔧 Taller</a><a href="http://127.0.0.1:4443/">📱 Studio</a><a href="http://127.0.0.1:4447/">🎨 Media</a></nav>
@@ -317,6 +318,7 @@ fetch('/api/catalog').then(r => r.json()).then(d => {
   row.appendChild(cell); tb.replaceChildren(row);
 });
 </script>
+<script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/kdf-theme.js";document.body.appendChild(s)})();</script>
 <script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="mcp";s.dataset.label="MCP · Skills · Tools";document.head.appendChild(s)})();</script>
 </body>
 </html>"""
