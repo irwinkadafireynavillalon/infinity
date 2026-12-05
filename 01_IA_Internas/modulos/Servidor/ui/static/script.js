@@ -1556,6 +1556,35 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
+    // ── Autoevaluación de capacidades ─────────────────────
+    const selfReviewBtn = document.getElementById('self-review-btn');
+    const selfReviewStatus = document.getElementById('self-review-status');
+    selfReviewBtn?.addEventListener('click', async () => {
+        selfReviewBtn.disabled = true;
+        if (selfReviewStatus) selfReviewStatus.textContent = 'Analizando capacidades y conexiones…';
+        try {
+            const response = await fetch('/self-improvement/gaps', { signal: AbortSignal.timeout(15000) });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.detail || 'No se pudo analizar Infinity');
+            const gaps = data.recommendations || [];
+            const lines = gaps.length
+                ? gaps.map(item => '- **' + item.name + '** (' + item.status + ', módulo ' + item.module + '): ' + item.suggestion).join('\\n')
+                : '- No se detectaron carencias en el inventario actual.';
+            addMessage(
+                '### Autoevaluación de Infinity\\n' +
+                'Capacidades disponibles: **' + data.capabilities_available + '/' + data.capabilities_total + '**.\\n\\n' +
+                '#### Mejoras sugeridas\\n' + lines +
+                '\\n\\nEstas son recomendaciones basadas en el estado detectado. No se instaló ni modificó nada.',
+                'bot'
+            );
+            if (selfReviewStatus) selfReviewStatus.textContent = gaps.length + ' recomendaciones detectadas. Revisa el chat.';
+        } catch (error) {
+            if (selfReviewStatus) selfReviewStatus.textContent = 'Error: ' + error.message;
+        } finally {
+            selfReviewBtn.disabled = false;
+        }
+    });
+
     // ── Init greeting ─────────────────────────────────────
     // Only show welcome screen (chips), no bot bubble needed
     // The welcome screen already shows in HTML
