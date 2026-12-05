@@ -3,6 +3,7 @@
 # ⚡ KDF MASTER CONTROL · PARA KADAFI (para-kadafi.sh)
 # Ecosistema KDF: Motor Resurrector 24/7, VPN, Memoria en Módem e IA Costo Cero
 # ==============================================================================
+set -Eeuo pipefail
 
 CYAN='\033[1;36m'
 GREEN='\033[1;32m'
@@ -17,7 +18,7 @@ APP="$DIR/app.py"
 POOL_FILE="$DIR/kdf_accounts_pool.json"
 
 mostrar_banner() {
-    clear 2>/dev/null || true
+    if command -v clear >/dev/null 2>&1; then clear; else printf "\033[2J\033[H"; fi
     echo -e "${PURPLE}╔══════════════════════════════════════════════════════════════════════╗${NC}"
     echo -e "${PURPLE}║${NC}   ${CYAN}⚡ KDF MASTER CONTROL · ECOSISTEMA 24/7 PARA KADAFI ⚡${NC}            ${PURPLE}║${NC}"
     echo -e "${PURPLE}╚══════════════════════════════════════════════════════════════════════╝${NC}"
@@ -33,19 +34,19 @@ ver_estado() {
     if [ -f "$ENGINE" ]; then
         python3 "$ENGINE" status
     else
-        echo -e "${RED}❌ Motor no encontrado en $ENGINE${NC}"
+        echo -e "${RED}ERROR: motor no encontrado en $ENGINE${NC}" >&2
+        return 1
     fi
 
     echo -e "\n${CYAN}[2/4] INTERFACES DE RED Y SEGURIDAD...${NC}"
     IP=$(python3 -c "
 import socket
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 try:
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.connect(('192.168.100.1', 80))
     print(s.getsockname()[0])
+finally:
     s.close()
-except:
-    print('192.168.100.17')
 ")
     echo -e "  🟢 ${GREEN}Conexión Local Numérica:${NC} http://127.0.0.1:8888"
     echo -e "  📡 ${GREEN}IP Privada Módem/VPN:${NC}   http://$IP:8888"
@@ -53,11 +54,11 @@ except:
     echo -e "  🚫 ${RED}Host '0.0.0.0':${NC}         BLOQUEADO Y PROHIBIDO (403)"
 
     echo -e "\n${CYAN}[3/4] PRUEBA DE SALUD EN VIVO (HEALTH CHECK)...${NC}"
-    RES=$(curl -s http://127.0.0.1:8888/health 2>/dev/null)
-    if [ -n "$RES" ]; then
+    if RES=$(curl -fsS http://127.0.0.1:8888/health); then
         echo -e "  ✅ ${GREEN}Servidor Respondiendo:${NC} $RES"
     else
-        echo -e "  ⚠️ ${YELLOW}El servidor no responde en loopback; el Motor Resurrector lo revivirá en breve.${NC}"
+        echo -e "  ${RED}ERROR: el servidor no responde en loopback.${NC}" >&2
+        return 1
     fi
 
     echo -e "\n${CYAN}[4/4] CUENTAS EN POOL COSTO CERO (\$0.00 MXN)...${NC}"
@@ -78,7 +79,11 @@ with open('$POOL_FILE') as f:
 iniciar_todo() {
     mostrar_banner
     echo -e "${GREEN}⚡ Arrancando Motor Resurrector Eterno y Orquestador MCP...${NC}"
-    termux-wake-lock 2>/dev/null || true
+    if command -v termux-wake-lock >/dev/null 2>&1; then
+        termux-wake-lock
+    else
+        echo -e "${YELLOW}AVISO: termux-wake-lock no está instalado; el dispositivo puede suspender procesos.${NC}"
+    fi
     python3 "$ENGINE" start
     sleep 3
     ver_estado
@@ -122,14 +127,14 @@ probar_blindaje() {
 ver_logs() {
     mostrar_banner
     echo -e "${CYAN}=== ÚLTIMOS LOGS DEL MOTOR RESURRECTOR ===${NC}"
-    tail -n 25 "$DIR/resurrect_engine.log" 2>/dev/null || echo "Sin logs de motor."
+    if [ -f "$DIR/resurrect_engine.log" ]; then tail -n 25 "$DIR/resurrect_engine.log"; else echo "Sin logs de motor."; fi
     echo ""
     echo -e "${CYAN}=== ÚLTIMOS LOGS DEL SERVIDOR APP ===${NC}"
-    tail -n 20 "$DIR/app.log" 2>/dev/null || echo "Sin logs de app."
+    if [ -f "$DIR/app.log" ]; then tail -n 20 "$DIR/app.log"; else echo "Sin logs de app."; fi
     echo ""
 }
 
-case "$1" in
+case "${1:-}" in
     start) iniciar_todo ;;
     stop) detener_todo ;;
     restart) reiniciar_todo ;;
