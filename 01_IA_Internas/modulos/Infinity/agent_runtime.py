@@ -832,7 +832,11 @@ class AgentToolRuntime:
                 return Verification(False, ["La salida no es un objeto verificable."])
             findings: list[str] = []
             evidence: list[str] = []
-            if output.get("status") in {"error", "failed", "build_failed", "not_implemented"}:
+            if output.get("status") in {
+                "error", "failed", "build_failed", "not_implemented",
+                "needs_attention", "confirmation_required", "plan_changed",
+                "unavailable", "partial",
+            }:
                 findings.append(str(output.get("detail") or output.get("hint") or output.get("status")))
             if name == "system.capabilities":
                 if not isinstance(output.get("modules"), list) or output.get("module_count", 0) < 1:
@@ -984,6 +988,96 @@ class AgentToolRuntime:
             elif name == "automation.list":
                 if not isinstance(output.get("tasks"), list):
                     findings.append("El catálogo de automatizaciones no es una lista.")
+            elif name == "security.snapshot":
+                if not isinstance(output.get("metrics"), dict) or not isinstance(output.get("recent_events"), list):
+                    findings.append("La auditoría de Seguridad no devolvió métricas y eventos estructurados.")
+            elif name == "security.network":
+                if not all(key in output for key in ("interfaces", "routes", "vpn_interfaces_detected")):
+                    findings.append("La auditoría de red no cumple el contrato de solo lectura.")
+            elif name == "security.tool_inventory":
+                if not isinstance(output.get("tools"), list):
+                    findings.append("El inventario de Seguridad no devolvió herramientas.")
+            elif name == "system.tasks":
+                if not isinstance(output.get("tasks"), list):
+                    findings.append("Sistema no devolvió su lista de automatizaciones.")
+            elif name == "system.task_plan":
+                if output.get("status") not in {"plan_ready", "unavailable"}:
+                    findings.append("La previsualización de la automatización no es válida.")
+                elif output.get("status") == "plan_ready" and not output.get("plan_token"):
+                    findings.append("El plan no contiene un token de confirmación.")
+            elif name == "system.run_task":
+                if output.get("status") != "ok":
+                    findings.append(str(output.get("detail") or "La automatización no terminó correctamente."))
+            elif name == "system.resources":
+                if not isinstance(output, dict) or not output:
+                    findings.append("Sistema no devolvió métricas del dispositivo.")
+            elif name == "system.apps":
+                if not isinstance(output.get("apps"), list) or "count" not in output:
+                    findings.append("El inventario Android no devolvió la lista paginada.")
+            elif name == "system.uninstall_user_app":
+                if output.get("status") != "uninstalled" or not output.get("package"):
+                    findings.append("ADB no confirmó la desinstalación de la aplicación de usuario.")
+            elif name == "files.browse":
+                if not isinstance(output.get("entries"), list):
+                    findings.append("Archivos no devolvió una lista de elementos.")
+            elif name == "files.read":
+                if not isinstance(output.get("content"), str):
+                    findings.append("Archivos no devolvió el contenido de la vista previa.")
+            elif name in {"files.create_folder", "files.rename", "files.copy", "files.move", "files.delete"}:
+                expected = {
+                    "files.create_folder": "created", "files.rename": "renamed",
+                    "files.copy": "copied", "files.move": "moved", "files.delete": "deleted",
+                }[name]
+                if output.get("status") != expected:
+                    findings.append(str(output.get("detail") or f"Archivos no confirmó la operación {expected}."))
+            elif name == "files.write":
+                if output.get("status") != "written" or not output.get("path"):
+                    findings.append("Archivos no confirmó la escritura del archivo.")
+            elif name == "memory.stats":
+                if not isinstance(output.get("documents"), int):
+                    findings.append("Memoria no devolvió el contador de documentos.")
+            elif name == "memory.documents":
+                if not isinstance(output.get("documents"), list):
+                    findings.append("Memoria no devolvió la lista de documentos.")
+            elif name == "memory.add_document":
+                if output.get("status") != "saved" or not output.get("id"):
+                    findings.append("Memoria no confirmó el guardado del documento.")
+            elif name == "memory.vector_stats":
+                if not isinstance(output, dict):
+                    findings.append("La base vectorial no devolvió estadísticas.")
+            elif name == "memory.vectors":
+                if not isinstance(output.get("vectors"), list):
+                    findings.append("La base vectorial no devolvió una lista.")
+            elif name == "inference.status":
+                if output.get("status") != "ok" or output.get("backend_available") is not True:
+                    findings.append("No hay un backend de inferencia disponible; no se cargó ningún modelo.")
+            elif name == "inference.models":
+                if not isinstance(output.get("data"), list):
+                    findings.append("La API de inferencia no devolvió su catálogo de modelos.")
+            elif name == "terminal.environment":
+                if not isinstance(output.get("tools"), dict) or not output.get("platform"):
+                    findings.append("Terminal no devolvió el inventario de entorno.")
+            elif name == "terminal.files":
+                if not isinstance(output.get("entries"), list):
+                    findings.append("Terminal no devolvió una lista de archivos.")
+            elif name == "portal.catalog":
+                if not all(isinstance(output.get(key), list) for key in ("repositories", "projects", "workspace_artifacts")):
+                    findings.append("El Portal no devolvió su catálogo completo.")
+            elif name == "portal.services":
+                if not isinstance(output.get("services"), list):
+                    findings.append("El Portal no devolvió los servicios locales.")
+            elif name == "portal.apps":
+                if not isinstance(output.get("apps"), list):
+                    findings.append("El catálogo de aplicaciones publicadas no es válido.")
+            elif name == "portal.support_categories":
+                if not isinstance(output.get("categories"), list):
+                    findings.append("El Portal no devolvió las categorías de soporte.")
+            elif name == "portal.support_ticket":
+                if not output.get("ticket_id"):
+                    findings.append("El Portal no confirmó la solicitud de soporte.")
+            elif name == "portal.create_support_ticket":
+                if not output.get("ticket_id"):
+                    findings.append("El Portal no confirmó la creación de la solicitud.")
             canonical = json.dumps(output, ensure_ascii=False, sort_keys=True, default=str)
             digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
             evidence.extend([f"tool={name}", f"module={spec['module']}", f"result_sha256={digest}"])
@@ -993,7 +1087,7 @@ class AgentToolRuntime:
             f"Ejecutar herramienta local {name}",
             run,
             verify,
-            max_attempts=1 if name in {
+            max_attempts=1 if spec.get("approval_required", False) or name in {
                 "studio.create_android_app", "studio.build_android_app",
                 "media.generate_image", "media.edit_image", "media.generate_video", "media.edit_video",
                 "estudios.create_session", "estudios.add_note", "estudios.add_rule",
