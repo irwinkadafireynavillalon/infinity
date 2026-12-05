@@ -25,6 +25,11 @@ input[type=password]{min-width:190px;flex:1}
 <body>
 <header><div><h1>✦ Infinity · Caja de herramientas y conexiones</h1><div class="muted">El cerebro principal permanece en 4445. Las extensiones se incorporan bajo demanda.</div><div id="device" class="muted">Detectando dispositivo…</div></div><div class="nav"><a href="/">← Chat Infinity</a><a href="http://127.0.0.1:3333/">Catálogo del servidor</a></div></header>
 <section class="panel">
+<h2>Mejoras que Infinity recomienda</h2>
+<p class="muted">Se generan a partir del estado real de módulos, servicios y capacidades. Las propuestas no instalan ni cambian nada hasta que confirmes la acción.</p>
+<div class="grid" id="recommendations">Analizando capacidades…</div>
+</section>
+<section class="panel">
 <h2>Herramientas y módulos disponibles</h2>
 <p class="muted">Sincronizar solo lee manifiestos. Asignar un puerto, activar e iniciar son pasos separados. Puertos nuevos reservados: 4460–4499, enlazados únicamente cuando se inicia un servicio.</p>
 <div class="row"><button class="primary" id="sync">↻ Sincronizar módulos</button><button id="refresh">Actualizar estado</button><span id="revision" class="muted"></span></div>
@@ -49,8 +54,9 @@ const post=async(url,data)=>fetch(url,{method:"POST",headers:{"Content-Type":"ap
 const say=value=>$("status").textContent=typeof value==="string"?value:JSON.stringify(value,null,2);
 let catalog={};
 async function load(){
- const response=await Promise.all([fetch("/extensions/catalog"),fetch("/integrations/catalog"),fetch("/extensions/ports"),fetch("/platform")]);
- const ext=await response[0].json(),accounts=await response[1].json(),ports=await response[2].json(),device=await response[3].json();
+ const response=await Promise.all([fetch("/extensions/catalog"),fetch("/integrations/catalog"),fetch("/extensions/ports"),fetch("/platform"),fetch("/self-improvement/gaps")]);
+ const ext=await response[0].json(),accounts=await response[1].json(),ports=await response[2].json(),device=await response[3].json(),review=await response[4].json();
+ $("recommendations").innerHTML=(review.recommendations||[]).map(item=>'<article class="card"><strong>'+esc(item.name)+'</strong><div class="muted">'+esc(item.status)+' · módulo '+esc(item.module)+'</div><p class="muted">'+esc(item.suggestion)+'</p></article>').join("")||'<article class="card">No se detectaron carencias en el inventario actual.</article>';
  $("device").textContent=device.platform_label+" · Python "+device.python+" · "+device.machine+" · FFmpeg "+(device.tools.ffmpeg?"sí":"no")+" · Llama backend "+(device.libraries.llama_cpp_python?"sí":"no");
  catalog=ext;$("revision").textContent="Catálogo rev. "+ext.revision+" · "+ports.available.length+" puertos libres";
  $("modules").innerHTML=(ext.modules||[]).map(m=>{
