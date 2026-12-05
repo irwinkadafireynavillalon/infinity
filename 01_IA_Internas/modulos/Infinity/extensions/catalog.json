@@ -18,7 +18,13 @@
         "embeddings",
         "programming",
         "research",
-        "productivity"
+        "productivity",
+        "agent_tools",
+        "task_supervisor",
+        "evidence",
+        "offline_cache",
+        "learning",
+        "task_queue"
       ]
     },
     {
@@ -28,7 +34,8 @@
       "service_id": "inference",
       "capabilities": [
         "foundation_models",
-        "inference"
+        "inference",
+        "model_registry"
       ]
     },
     {

@@ -161,3 +161,6 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - No guarda prompts ni contenido de usuario, y no modifica pesos de modelos ni código automáticamente. Es aprendizaje operativo auditable, no entrenamiento de modelos.
 
 - El runtime ya permite copiar archivos locales no sensibles a la caché offline por módulo/categoría y volver a leerlos; verifica tamaño y SHA-256. Se mantiene la cuota independiente de 200 MiB por carpeta.
+
+
+- Se registraron en el núcleo de capacidades y catálogo de extensiones los nuevos subsistemas: runtime de herramientas, supervisor, evidencias, caché offline, aprendizaje operativo, cola persistente y registro de modelos. El orquestador puede descubrirlos y planificar hacia ellos.

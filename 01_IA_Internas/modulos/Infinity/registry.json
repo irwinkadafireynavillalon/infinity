@@ -220,9 +220,117 @@
       "kind": "service",
       "service": "taller",
       "owner": "taller"
+    },
+    "agent_tools": {
+      "label": "Runtime de herramientas allowlisted",
+      "kind": "code",
+      "path": "Infinity/agent_runtime.py",
+      "owner": "infinity"
+    },
+    "task_supervisor": {
+      "label": "Supervisor y refutador de tareas",
+      "kind": "code",
+      "path": "Infinity/task_supervisor.py",
+      "owner": "infinity"
+    },
+    "evidence": {
+      "label": "Bitácora y verificación de evidencias",
+      "kind": "code",
+      "path": "Infinity/evidence_store.py",
+      "owner": "infinity"
+    },
+    "offline_cache": {
+      "label": "Caché offline por módulo y categoría",
+      "kind": "code",
+      "path": "Infinity/offline_cache.py",
+      "owner": "infinity"
+    },
+    "learning": {
+      "label": "Aprendizaje operativo de fiabilidad",
+      "kind": "code",
+      "path": "Infinity/learning_store.py",
+      "owner": "infinity"
+    },
+    "task_queue": {
+      "label": "Cola persistente y segundo plano",
+      "kind": "code",
+      "path": "Infinity/task_queue.py",
+      "owner": "infinity"
+    },
+    "model_registry": {
+      "label": "Registro y selección de modelos GGUF",
+      "kind": "code",
+      "path": "Infinity/model_registry.py",
+      "owner": "inference"
     }
   },
   "routes": [
+    {
+      "capability": "evidence",
+      "keywords": [
+        "evidencia de tarea",
+        "bitácora de tarea",
+        "bitacora de tarea",
+        "integridad de evidencias"
+      ]
+    },
+    {
+      "capability": "agent_tools",
+      "keywords": [
+        "qué herramientas tienes",
+        "que herramientas tienes",
+        "ejecuta herramienta",
+        "usa herramientas",
+        "runtime de herramientas"
+      ]
+    },
+    {
+      "capability": "task_supervisor",
+      "keywords": [
+        "refuta cambios",
+        "verifica cambios",
+        "comprueba la tarea",
+        "revisa la evidencia",
+        "supervisor de tareas"
+      ]
+    },
+    {
+      "capability": "offline_cache",
+      "keywords": [
+        "caché offline",
+        "cache offline",
+        "sin conexión",
+        "sin conexion",
+        "guardar en caché",
+        "guardar en cache"
+      ]
+    },
+    {
+      "capability": "learning",
+      "keywords": [
+        "aprendizaje operativo",
+        "cómo va el aprendizaje",
+        "como va el aprendizaje",
+        "fiabilidad de herramientas"
+      ]
+    },
+    {
+      "capability": "task_queue",
+      "keywords": [
+        "tarea en segundo plano",
+        "cola de tareas",
+        "estado de tarea"
+      ]
+    },
+    {
+      "capability": "model_registry",
+      "keywords": [
+        "qué modelos tienes",
+        "que modelos tienes",
+        "modelo local para programar",
+        "modelos gguf"
+      ]
+    },
     {
       "capability": "device_diagnostics",
       "keywords": [
