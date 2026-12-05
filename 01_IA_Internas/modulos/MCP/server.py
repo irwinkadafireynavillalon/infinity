@@ -241,7 +241,7 @@ def catalog_page():
 <body>
 <nav style="display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;"><a href="http://127.0.0.1:4445/">✦ Chat Infinity</a><a href="http://127.0.0.1:4442/">🔧 Taller</a><a href="http://127.0.0.1:4443/">📱 Studio</a><a href="http://127.0.0.1:4447/">🎨 Media</a></nav>
   <h1>Catálogo Único MCP · Skills &amp; Tools (4451)</h1>
-  <div id="call-output" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#161b22;padding:12px;border-radius:8px;margin:12px 0;">Las herramientas MCP externas aparecen aquí cuando 8080 está disponible.</div>
+  <div id="call-output" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#161b22;padding:12px;border-radius:8px;margin:12px 0;">Las herramientas internas de Infinity funcionan sin depender de termux-mcp. Las herramientas externas aparecen cuando 8080 está disponible.</div>
   <table>
     <thead><tr><th>Nombre</th><th>Origen</th><th>Estado</th></tr></thead>
     <tbody id="rows"><tr><td colspan="3">Cargando...</td></tr></tbody>
@@ -306,7 +306,7 @@ fetch('/api/catalog').then(r => r.json()).then(d => {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
     cell.colSpan = 3;
-    cell.textContent = 'Sin herramientas disponibles. Revisa el estado de termux-mcp 8080.';
+    cell.textContent = 'No se encontraron herramientas disponibles. Revisa el estado de los módulos y del servicio externo si lo utilizas.';
     row.appendChild(cell); tb.appendChild(row);
   }
 }).catch(error => {
