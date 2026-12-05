@@ -84,7 +84,7 @@ def install_termux_system() -> dict:
     packages = ["python", "python-pip", "python-numpy", "python-pillow",
                 "nodejs-lts", "ffmpeg", "sox", "libsndfile", "git", "openssl",
                 "curl", "wget", "unzip", "zip", "file", "which", "openssh", "termux-api", "termux-services", "jq", "ripgrep",
-                "llama-cpp", "openjdk-21", "gradle", "android-sdk", "android-tools", "apksigner", "d8", "zipalign", "gh"]
+                "llama-cpp", "openjdk-21", "gradle", "android-sdk", "android-tools", "aapt", "aapt2", "aidl", "apksigner", "d8", "zipalign", "gh"]
     # Toolchain Android nativa de Termux: usa binarios Bionic del dispositivo.
     os.environ.setdefault("ANDROID_HOME", str(Path(os.getenv("PREFIX", "/data/data/com.termux/files/usr")) / "opt" / "android-sdk"))
     os.environ.setdefault("ANDROID_SDK_ROOT", os.environ["ANDROID_HOME"])
