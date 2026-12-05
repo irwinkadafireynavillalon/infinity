@@ -39,7 +39,8 @@
         "rag",
         "memory",
         "vector_database"
-      ]
+      ],
+      "service_id": "memory"
     },
     {
       "id": "studio",
