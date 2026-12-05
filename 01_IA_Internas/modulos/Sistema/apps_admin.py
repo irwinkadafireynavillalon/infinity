@@ -200,7 +200,7 @@ def app_action(req: AppAction):
     return {
         "status": "success", "action": req.action, "package": package,
         "device_id": serial, "scope": "user_0",
-        "is_system_app": package in installed_system if req.action in {"disable", "uninstall"} else None,
+        "is_system_app": package in installed_system,
         "adb": result["output"],
         "system_app_note": (
             "En apps preinstaladas, uninstall --user 0 las retira solo del usuario; "
