@@ -4,7 +4,7 @@
 # Centinela Anti-Tapjacking, Anti-Overlay y Verificación de Cabeceras HTTP
 # ==============================================================================
 
-set -e
+set -Eeuo pipefail
 
 COLOR_CYAN="\033[1;36m"
 COLOR_GOLD="\033[1;33m"
@@ -24,7 +24,18 @@ mkdir -p "$HOME/.kdf-studio/reportes"
 echo -e "\n${COLOR_CYAN}[1/4] Auditando Permisos SYSTEM_ALERT_WINDOW (Superposición en Pantalla)...${COLOR_RESET}"
 OVERLAY_APPS=""
 if command -v appops >/dev/null 2>&1; then
-    OVERLAY_APPS=$(appops query-op SYSTEM_ALERT_WINDOW allow 2>/dev/null | grep -E "Package" || true)
+    if OVERLAY_RAW=$(appops query-op SYSTEM_ALERT_WINDOW allow); then
+        if OVERLAY_APPS=$(printf '%s\\n' "$OVERLAY_RAW" | grep -E "Package"); then
+            :
+        else
+            grep_status=$?
+            if [ "$grep_status" -ne 1 ]; then echo "ERROR: grep falló al analizar appops ($grep_status)." >&2; exit "$grep_status"; fi
+            OVERLAY_APPS=""
+        fi
+    else
+        echo "ERROR: appops no pudo consultar SYSTEM_ALERT_WINDOW." >&2
+        exit 1
+    fi
 fi
 
 if [ -n "$OVERLAY_APPS" ]; then
@@ -36,7 +47,18 @@ fi
 
 echo -e "\n${COLOR_CYAN}[2/4] Verificando Ventanas Flotantes Activas (WindowManager)...${COLOR_RESET}"
 if command -v dumpsys >/dev/null 2>&1; then
-    ACTIVE_WINDOWS=$(dumpsys window displays 2>/dev/null | grep -i "type=TYPE_APPLICATION_OVERLAY" || true)
+    if WINDOW_DUMP=$(dumpsys window displays); then
+        if ACTIVE_WINDOWS=$(printf '%s\\n' "$WINDOW_DUMP" | grep -i "type=TYPE_APPLICATION_OVERLAY"); then
+            :
+        else
+            grep_status=$?
+            if [ "$grep_status" -ne 1 ]; then echo "ERROR: grep falló al analizar dumpsys ($grep_status)." >&2; exit "$grep_status"; fi
+            ACTIVE_WINDOWS=""
+        fi
+    else
+        echo "ERROR: dumpsys no pudo consultar WindowManager." >&2
+        exit 1
+    fi
     if [ -n "$ACTIVE_WINDOWS" ]; then
         echo -e "${COLOR_RED}[ALERTA] Se detectaron ventanas de superposición activas:${COLOR_RESET}"
         echo "$ACTIVE_WINDOWS"
@@ -48,7 +70,7 @@ else
 fi
 
 echo -e "\n${COLOR_CYAN}[3/4] Verificando Cabeceras de Seguridad Web (KDF-LuX :5000)...${COLOR_RESET}"
-HTTP_HEADERS=$(curl -s -I http://127.0.0.1:5000/ 2>/dev/null || true)
+HTTP_HEADERS=$(curl -fsSI http://127.0.0.1:5000/)
 if echo "$HTTP_HEADERS" | grep -iq "X-Frame-Options"; then
     echo -e "${COLOR_GREEN}[✓] Cabecera X-Frame-Options: SAMEORIGIN activa.${COLOR_RESET}"
 else
