@@ -159,6 +159,16 @@ def _memory_search(query: str, limit: int = 5) -> dict:
     return {"results": search(str(query), limit=max(1, min(int(limit), 20)))}
 
 
+def _memory_vector_stats() -> dict:
+    from modulos.Memoria.vector_store.store import stats
+    return stats()
+
+
+def _memory_vector_list(limit: int = 50) -> list[dict]:
+    from modulos.Memoria.vector_store.store import list_vectors
+    return list_vectors(max(1, min(int(limit), 500)))
+
+
 def _constructor_context(prompt: str) -> dict:
     from .constructor_engine import build_constructor_context
     return build_constructor_context(str(prompt))
@@ -507,6 +517,78 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
             "handler": lambda args: _post_json("files", "/write", {
                 "path": args.get("path", ""), "content": args.get("content", ""),
                 "overwrite": bool(args.get("overwrite", False)), "confirm": True,
+            }),
+        },
+        "memory.stats": {
+            "module": "Memoria", "description": "Consulta el número de documentos y el motor de memoria textual.",
+            "input": {}, "handler": lambda args: _get_json("memory", "/stats"),
+        },
+        "memory.documents": {
+            "module": "Memoria", "description": "Lista documentos guardados en la memoria textual.",
+            "input": {}, "handler": lambda args: _get_json("memory", "/documents"),
+        },
+        "memory.add_document": {
+            "module": "Memoria", "description": "Guarda un documento explícito en la memoria persistente de Infinity.",
+            "input": {"id": "identificador único del documento", "content": "contenido de hasta 20.000 caracteres"},
+            "approval_required": True,
+            "handler": lambda args: _post_json("memory", "/documents", {
+                "id": args.get("id", ""), "content": args.get("content", ""),
+            }),
+        },
+        "memory.vector_stats": {
+            "module": "Memoria", "description": "Consulta dimensiones, cantidad y tamaño de la base vectorial.",
+            "input": {}, "handler": lambda args: _memory_vector_stats(),
+        },
+        "memory.vectors": {
+            "module": "Memoria", "description": "Lista metadatos de vectores guardados sin recalcular embeddings.",
+            "input": {"limit": "1 a 500"},
+            "handler": lambda args: {"vectors": _memory_vector_list(args.get("limit", 50))},
+        },
+        "inference.status": {
+            "module": "Inferencia", "description": "Consulta el estado del backend de inferencia configurado, sin cargar modelos.",
+            "input": {}, "handler": lambda args: _get_json("inference", "/health"),
+        },
+        "inference.models": {
+            "module": "Inferencia", "description": "Consulta modelos visibles en la API de inferencia sin cargar ninguno.",
+            "input": {}, "handler": lambda args: _get_json("inference", "/v1/models"),
+        },
+        "terminal.environment": {
+            "module": "Terminal", "description": "Consulta entorno y herramientas detectadas en la Terminal compartida; no ejecuta comandos.",
+            "input": {}, "handler": lambda args: _get_json("terminal", "/api/environment"),
+        },
+        "terminal.files": {
+            "module": "Terminal", "description": "Explora archivos dentro de las raíces permitidas de Terminal, en modo de solo lectura.",
+            "input": {"path": "directorio permitido opcional"},
+            "handler": lambda args: _get_json("terminal", "/api/files?path=" + quote(str(args.get("path") or ""), safe="/")),
+        },
+        "portal.catalog": {
+            "module": "Portal", "description": "Consulta el catálogo de repositorios, proyectos y artefactos del workspace.",
+            "input": {"q": "filtro opcional"},
+            "handler": lambda args: _get_json("portal", "/api/catalog?q=" + quote(str(args.get("q") or ""), safe="")),
+        },
+        "portal.services": {
+            "module": "Portal", "description": "Consulta disponibilidad TCP de los servicios locales registrados en el Portal.",
+            "input": {}, "handler": lambda args: _get_json("portal", "/api/services"),
+        },
+        "portal.apps": {
+            "module": "Portal", "description": "Lista únicamente aplicaciones publicadas expresamente como listas para descargar.",
+            "input": {}, "handler": lambda args: _get_json("portal", "/api/apps"),
+        },
+        "portal.support_categories": {
+            "module": "Portal", "description": "Lista categorías disponibles para solicitudes de soporte.",
+            "input": {}, "handler": lambda args: _get_json("portal", "/api/support/categories"),
+        },
+        "portal.support_ticket": {
+            "module": "Portal", "description": "Consulta el estado de una solicitud de soporte por su identificador.",
+            "input": {"ticket_id": "identificador de solicitud"},
+            "handler": lambda args: _get_json("portal", "/api/support/tickets/" + quote(str(args.get("ticket_id") or ""), safe="")),
+        },
+        "portal.create_support_ticket": {
+            "module": "Portal", "description": "Registra una solicitud de soporte con datos proporcionados expresamente.",
+            "input": {"category": "categoría", "subject": "asunto", "message": "mensaje", "name": "nombre opcional", "contact": "medio de contacto opcional"},
+            "approval_required": True,
+            "handler": lambda args: _post_json("portal", "/api/support/tickets", {
+                key: args[key] for key in ("category", "subject", "message", "name", "contact") if key in args
             }),
         },
     }
