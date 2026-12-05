@@ -3,7 +3,7 @@
 # KDF · BÓVEDA MAESTRA DE CONFIGURACIONES (~/scripts/respaldar_configuraciones.sh)
 # Respaldar TODAS las configuraciones, reglas, scripts y perfiles creados
 # ==============================================================================
-set -e
+set -Eeuo pipefail
 
 CYAN='\033[1;36m'
 GREEN='\033[1;32m'
@@ -26,6 +26,7 @@ echo -e "\n${YELLOW}[*] Empaquetando configuraciones maestras...${NC}"
 
 # Crear archivo temporal con la lista de configuraciones
 TEMP_TAR="/tmp/$PAQUETE"
+trap 'rm -f "$TEMP_TAR"' EXIT
 tar -czf "$TEMP_TAR" \
     -C "$HOME" \
     AGENTS.md \
@@ -35,8 +36,7 @@ tar -czf "$TEMP_TAR" \
     .termux/boot \
     servidor_eterno/control.sh \
     KDF-LuX/config \
-    KDF-LuX/.env \
-    2>/dev/null || true
+    KDF-LuX/.env
 
 # Copiar a la bóveda local de Termux y a Descargas del teléfono
 cp "$TEMP_TAR" "$LOCAL_VAULT/$PAQUETE"
@@ -61,11 +61,13 @@ if [ -n "$USB_DIR" ]; then
     echo -e "  ✓ Memoria USB OTG      : ${GREEN}$USB_DIR/KDF_CONFIG_VAULT/$PAQUETE${NC}"
 fi
 
-rm -f "$TEMP_TAR"
-
 echo -e "\n${GREEN}==============================================================${NC}"
 echo -e "${GREEN}[✓] ¡TODAS TUS CONFIGURACIONES QUEDARON GUARDADAS Y BLINDADAS!${NC}"
 echo -e "${GREEN}==============================================================${NC}"
 
 # Notificación Android
-termux-notification --title "🛡️ KDF Bóveda de Configs" --content "Respaldo completo de scripts, reglas y perfiles guardado con éxito." --id "kdf-vault-backup" 2>/dev/null || true
+if command -v termux-notification >/dev/null 2>&1; then
+    termux-notification --title "🛡️ KDF Bóveda de Configs" --content "Respaldo de configuraciones guardado con éxito." --id "kdf-vault-backup"
+else
+    echo "AVISO: termux-notification no está instalado; no se envió notificación."
+fi
