@@ -104,6 +104,7 @@ def _get_infinity_tools() -> list[dict]:
         "Studio": "studio", "Taller": "taller", "Media": "media",
         "Seguridad": "security", "Sistema": "system", "Archivos": "files",
         "Memoria": "memory", "Estudios": "estudios", "Inferencia": "inference",
+        "Terminal": "terminal", "Portal": "portal",
         "Voz": "infinity", "Infinity": "infinity",
     }
     items = []
