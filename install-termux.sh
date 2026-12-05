@@ -58,6 +58,12 @@ echo "== Iniciar servicios principales de Infinity =="
 python -m modulos.Infinity.service_manager start-core
 
 echo
+echo "== Iniciar interfaces de todos los módulos == "
+if ! python -m modulos.Infinity.service_manager start-modules; then
+  echo "AVISO: uno o más módulos no iniciaron. Revisa sus registros en $LOGS y ejecuta service_manager status."
+fi
+
+echo
 echo "== Diagnóstico final =="
 python -m modulos.Infinity.service_manager status
 echo
