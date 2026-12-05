@@ -184,3 +184,10 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Archivos, Memoria, Seguridad y Sistema exponen inventario de capacidades/herramientas y estado de caché offline.
 - Seguridad conserva su endpoint `/capabilities` de postura de seguridad y añade `/tool-inventory` para no romper el contrato existente.
 - Studio, Taller y Media ya exponen catálogo de herramientas y caché. El núcleo Servidor conserva el inventario global.
+
+
+## Constructor autónomo y sincronización segura · 2026-12-04
+
+- El Constructor sincroniza `origin/main` mediante fast-forward antes de aplicar parches; si hay commits locales no publicados, divergencia o cambios sin guardar, se detiene sin mezclarlos.
+- La validación de contenido rechaza secretos y asignaciones de credenciales, además de validar sintaxis.
+- La interfaz de asistencia modular ya no solicita confirmación repetitiva para cada parche rutinario validado; muestra el commit y evidencia o el motivo de detención.

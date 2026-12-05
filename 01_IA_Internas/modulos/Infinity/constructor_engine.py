@@ -296,6 +296,18 @@ def _validate_content(path: Path, content: str) -> None:
             raise ValueError(f"CSS con llaves desbalanceadas en {path.name}.")
 
 
+def _sync_clean_main_with_origin() -> dict[str, int]:
+    """Fast-forward seguro de main; nunca mezcla commits locales divergentes."""
+    _run_git("fetch", "origin", "main:refs/remotes/origin/main", timeout=90)
+    ahead = int(_run_git("rev-list", "--count", "origin/main..HEAD") or "0")
+    behind = int(_run_git("rev-list", "--count", "HEAD..origin/main") or "0")
+    if ahead:
+        raise RuntimeError(f"El clon local tiene {ahead} commit(s) no publicados; no se mezclarán automáticamente.")
+    if behind:
+        _run_git("merge", "--ff-only", "origin/main", timeout=60)
+    return {"local_commits_ahead": ahead, "remote_commits_behind": behind}
+
+
 def apply_constructor_changes(changes: list[dict], summary: str = "Cambios del modo Constructor") -> dict[str, Any]:
     if not isinstance(changes, list) or not changes or len(changes) > MAX_FILES:
         raise ValueError(f"Envía entre 1 y {MAX_FILES} archivos por operación.")
@@ -307,6 +319,7 @@ def apply_constructor_changes(changes: list[dict], summary: str = "Cambios del m
     dirty = _run_git("status", "--porcelain")
     if dirty:
         raise RuntimeError("Hay cambios locales previos sin guardar. No los mezclaré con el Constructor; guarda o confirma esos cambios primero.")
+    sync_result = _sync_clean_main_with_origin()
     prepared: list[tuple[Path, str]] = []
     total = 0
     seen: set[Path] = set()
@@ -381,6 +394,7 @@ def apply_constructor_changes(changes: list[dict], summary: str = "Cambios del m
         "files": [str(path.relative_to(REPO_ROOT)) for path, _ in prepared],
         "termux_saved": True,
         "github_pushed": pushed,
+        "sync": sync_result,
         "detail": push_detail,
     }
 

@@ -44,7 +44,7 @@
     messagesEl.appendChild(el);
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
-  add("assistant", "Estoy aquí para ayudarte en " + moduleLabel + ". Puedo explicarte sus herramientas, interpretar errores y ayudarte a diseñar o construir lo que necesites. Los cambios persistentes requieren tu autorización.");
+  add("assistant", "Estoy aquí para ayudarte en " + moduleLabel + ". Puedo explicarte sus herramientas, interpretar errores y ayudarte a diseñar o construir lo que necesites. Realizo tareas rutinarias dentro del repositorio y verifico cada cambio; solo te pediré intervención para permisos físicos, credenciales o acciones irreversibles.");
   root.querySelector(".ia-form").addEventListener("submit", async event => {
     event.preventDefault();
     const prompt = input.value.trim();
@@ -72,7 +72,7 @@
         if (!contextResponse.ok) throw new Error(constructorContext.detail || "No se pudo preparar el Constructor.");
       }
       const nl = String.fromCharCode(10);
-      let systemPrompt = "Eres Infinity, asistente integrado en el módulo " + moduleLabel + " (id " + moduleId + "). URL actual: " + location.href + ". Ayuda al usuario a comprender y utilizar este módulo. Distingue entre código propuesto y acciones realmente ejecutadas. Nunca afirmes haber modificado archivos, instalado herramientas ni ejecutado acciones si no ocurrió. Antes de acciones destructivas o cambios persistentes exige confirmación explícita. Responde en español.";
+      let systemPrompt = "Eres Infinity, asistente integrado en el módulo " + moduleLabel + " (id " + moduleId + "). URL actual: " + location.href + ". Ayuda al usuario a comprender y utilizar este módulo. Distingue entre código propuesto y acciones realmente ejecutadas. Nunca afirmes haber modificado archivos, instalado herramientas ni ejecutado acciones si no ocurrió. No pidas confirmación para cambios rutinarios, reversibles y validados dentro del repositorio. Detente y pide aprobación solo para acciones destructivas/irreversibles, credenciales, pagos, servicios externos no solicitados o permisos físicos. Responde en español.";
       if (constructorContext) {
         systemPrompt += nl + nl + "CONTEXTO REAL DEL CONSTRUCTOR:" + nl + JSON.stringify(constructorContext).slice(0,18000);
         systemPrompt += nl + nl + "El usuario pidió construir o modificar. Diseña cambios concretos para el repositorio. Al final añade un bloque JSON delimitado por tres acentos graves y la palabra json, con un objeto {\"summary\":\"resumen breve\",\"changes\":[...]}. Cada elemento debe ser {\"path\":\"ruta relativa desde la raíz del repositorio\",\"old\":\"fragmento exacto\",\"new\":\"fragmento nuevo\"} o {\"path\":\"ruta relativa\",\"content\":\"contenido completo\"}. No incluyas comandos shell, secretos, archivos binarios, rutas absolutas ni más de 12 archivos. Si falta información, no inventes el parche y explica qué falta.";
@@ -101,35 +101,21 @@
           if (lineEnd < 0 || blockEnd < 0) throw new Error("Bloque incompleto");
           const patch = JSON.parse(answer.slice(lineEnd + 1, blockEnd).trim());
           if (!Array.isArray(patch.changes) || patch.changes.length < 1 || patch.changes.length > 12) throw new Error("Número de cambios no válido");
-          const applyButton = document.createElement("button");
-          applyButton.type = "button";
-          applyButton.className = "ia-send";
-          applyButton.style.margin = "0 12px 12px";
-          applyButton.textContent = "Revisar y aplicar " + patch.changes.length + " cambio(s)";
-          applyButton.addEventListener("click", async () => {
-            const summary = String(patch.summary || "Cambios preparados por Infinity");
-            if (!window.confirm("Infinity validará, guardará los cambios en el repositorio local y los publicará en GitHub/main." + nl + nl + summary + nl + nl + "¿Autorizas aplicar estos cambios?")) return;
-            applyButton.disabled = true;
-            applyButton.textContent = "Validando y publicando…";
-            try {
-              const applied = await fetch(api + "/constructor/apply", {
-                method:"POST",
-                headers:{"Content-Type":"application/json"},
-                body:JSON.stringify({summary,changes:patch.changes})
-              });
-              const result = await applied.json();
-              if (!applied.ok) throw new Error(result.detail || "El Constructor rechazó los cambios.");
-              add("assistant", "Resultado del Constructor:" + nl + JSON.stringify(result,null,2) + nl + "Si cambió código de un servicio iniciado, reinicia ese módulo para cargar la versión nueva.");
-              applyButton.remove();
-            } catch (error) {
-              add("assistant", "No se aplicaron los cambios: " + error.message);
-              applyButton.disabled = false;
-              applyButton.textContent = "Reintentar después de corregir";
-            }
+          add("assistant", "El Constructor va a validar y aplicar " + patch.changes.length + " cambio(s) seguros. No te pediré confirmación para tareas rutinarias; el servidor detendrá cualquier cambio que no pase sus validaciones.");
+          const applied = await fetch(api + "/constructor/apply", {
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({summary:String(patch.summary || "Cambios preparados por Infinity"),changes:patch.changes})
           });
-          messagesEl.appendChild(applyButton);
+          const result = await applied.json().catch(() => ({}));
+          if (!applied.ok) {
+            const detail = typeof result.detail === "object" ? JSON.stringify(result.detail, null, 2) : String(result.detail || "Validación o publicación no completada.");
+            add("assistant", "El Constructor detuvo la tarea y no la marcará como terminada. Revisa el estado y la evidencia que siguen; si el push falló, puede haber cambios guardados localmente:" + nl + detail);
+          } else {
+            add("assistant", "Cambios aplicados, commit verificado y publicación confirmada:" + nl + JSON.stringify(result, null, 2));
+          }
         } catch (error) {
-          add("assistant", "La propuesta de construcción no pasó la validación: " + error.message + ". No se aplicó nada.");
+          add("assistant", "No se completó la aplicación del parche: " + error.message + ". No se marcará como terminado.");
         }
       }
     } catch (error) {
