@@ -239,6 +239,7 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <label for="source">Código de MainActivity (opcional)</label><textarea id="source" placeholder="Deja vacío para generar una pantalla inicial básica."></textarea>
 <button id="submit" type="submit">Crear estructura del proyecto</button></form></div>
 <div class="card"><h2>Resultado</h2><div id="result" class="status">Todavía no se ha creado ningún proyecto desde esta sesión.</div></div>
+<div class="card wide"><h2>Biblioteca de herramientas y motores</h2><p>Funciones conectadas a los endpoints actuales y componentes de referencia identificados en KDF-STUDIO-TOOLS, KDF-Tools y studio-ao-imagen. Una referencia no se presenta como ejecutable hasta integrar y validar su adaptador.</p><div id="capabilities" class="status">Cargando catálogo de funciones…</div><button id="reloadCapabilities" type="button">Actualizar biblioteca</button></div>
 <div class="card wide"><h2>Proyectos de Studio</h2><div id="projects" class="status">Cargando proyectos…</div><div class="small" style="margin-top:12px">Compilación local (offline): requiere JDK, Gradle, Android SDK y dependencias Gradle ya disponibles.</div><label for="buildProject">Proyecto a compilar</label><select id="buildProject"><option value="">Selecciona un proyecto</option></select><button id="buildProjectBtn" type="button">Compilar APK Debug</button><button id="reloadProjects" type="button">Actualizar proyectos</button></div>
 </section></main>
 <script>
@@ -253,6 +254,21 @@ async function loadTools(){
   $("tools").appendChild(box);
  }
  $("sdk").textContent=JSON.stringify(d.android_sdk,null,2);
+}
+async function loadCapabilities(){
+ const r=await fetch("/tool-catalog");const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
+ const box=$("capabilities");box.replaceChildren();
+ for(const group of (d.groups||[])){
+  const section=document.createElement("section");section.style.marginBottom="14px";
+  const title=document.createElement("strong");title.textContent=group.name;section.appendChild(title);
+  for(const item of (group.items||[])){
+   const row=document.createElement("div");row.className="tool";
+   const left=document.createElement("span");left.textContent=item.name+" · "+(item.description||"");
+   const right=document.createElement("span");right.className="pill "+(item.status==="available"?"good":"");
+   right.textContent=item.status_label||item.status;row.append(left,right);section.appendChild(row);
+  }
+  box.appendChild(section);
+ }
 }
 async function loadProjects(){
  const r=await fetch("/projects");const d=await r.json();$("projects").replaceChildren();
@@ -287,7 +303,7 @@ $("create").onsubmit=async e=>{
  }catch(err){$("result").textContent="No se pudo crear el proyecto: "+err.message;}
  finally{$("submit").disabled=false;}
 };
-loadTools().catch(e=>$("summary").textContent=e.message);loadProjects().catch(e=>$("projects").textContent=e.message);
+loadTools().catch(e=>$("summary").textContent=e.message);loadProjects().catch(e=>$("projects").textContent=e.message);$("reloadCapabilities").onclick=()=>loadCapabilities().catch(e=>$("capabilities").textContent=e.message);loadCapabilities().catch(e=>$("capabilities").textContent=e.message);
 </script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="studio";s.dataset.label="Studio";document.head.appendChild(s)})();</script>
 </body></html>"""
 
@@ -300,6 +316,37 @@ def home():
 @app.get("/tools")
 def list_tools():
     return inspect_environment()
+
+
+@app.get("/tool-catalog")
+def tool_catalog():
+    """Inventario real de herramientas Studio; distingue código disponible de referencias aún no adaptadas."""
+    root = Path(__file__).resolve().parent
+    groups = []
+    local_tools = []
+    for folder in (root / "tools", root / "suite"):
+        if folder.is_dir():
+            for item in sorted(folder.rglob("*")):
+                if item.is_file() and item.suffix.lower() in {".py", ".sh", ".json"}:
+                    rel = item.relative_to(root).as_posix()
+                    local_tools.append({
+                        "name": rel,
+                        "description": "Archivo disponible en el repositorio; no se ejecuta automáticamente.",
+                        "status": "available",
+                        "status_label": "Código disponible · ejecución controlada",
+                    })
+    groups.append({"name": "Herramientas locales de Studio", "items": local_tools})
+    groups.append({"name": "Funciones de KDF-STUDIO-TOOLS / KDF-Tools", "items": [
+        {"name": "Constructor de proyectos Android", "description": "Crear estructura Kotlin/Java desde /create-android-app.", "status": "available", "status_label": "API disponible"},
+        {"name": "Compilación APK Debug", "description": "Gradle offline con verificación de SDK y artefacto.", "status": "available", "status_label": "API disponible · depende del SDK"},
+        {"name": "Inspección del entorno", "description": "Git, Python, Java, Gradle, ADB, multimedia y SDK Android.", "status": "available", "status_label": "API disponible"},
+        {"name": "Orquestador de agentes, visor de código y terminal", "description": "Componentes encontrados en el código Android de KDF-STUDIO-TOOLS; falta adaptador web validado.", "status": "reference_only", "status_label": "Referencia · no conectada"},
+        {"name": "Antigravity CLI y autocorrección", "description": "Referencias encontradas en Studio APK; no se ejecuta como herramienta Python de Termux.", "status": "reference_only", "status_label": "Referencia · no conectada"},
+    ]})
+    groups.append({"name": "Funciones de Studio AO Imagen", "items": [
+        {"name": "Editor por capas, proyectos, proveedores IA y cola de generación", "description": "Funciones identificadas en studio-ao-imagen; requieren integrar proveedor y almacenamiento al servicio Media.", "status": "reference_only", "status_label": "Pendiente de integración"},
+    ]})
+    return {"module": "studio", "groups": groups, "policy": {"auto_execute_discovered_code": False, "build_requires_validation": True}}
 
 
 @app.get("/projects")
