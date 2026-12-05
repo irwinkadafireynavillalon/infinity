@@ -12,11 +12,13 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-from modulos.Sistema.automation.engine import list_tasks, run_task
+from modulos.Sistema.automation.engine import list_tasks, run_task, task_plan
+from modulos.Sistema.apps_admin import router as apps_admin_router
 from modulos.Infinity.capability_inventory import module_tools
 from modulos.Infinity.offline_cache import cache_status
 
 app = FastAPI(title="Infinity Sistema", version="1.0.0")
+app.include_router(apps_admin_router)
 
 class TaskRunRequest(BaseModel):
     confirm: bool = False
@@ -48,6 +50,15 @@ def home():
 @app.get("/tasks")
 def tasks():
     return {"tasks": list_tasks()}
+
+
+@app.get("/tasks/{task_id}/plan")
+def task_preview(task_id: str):
+    plan = task_plan(task_id)
+    if plan.get("status") == "error":
+        raise HTTPException(status_code=404, detail=plan.get("detail"))
+    return plan
+
 
 @app.post("/tasks/{task_id}/run")
 async def execute_task(task_id: str, req: TaskRunRequest):
@@ -127,7 +138,8 @@ def _adb_serial(device_id: str) -> str | None:
 
 @app.get("/apps")
 def applications(
-    include_system: bool = Query(default=False),
+    include_system: bool = Query(default=True),
+    category: str = Query(default="all", pattern="^(all|system|user|disabled)$"),
     device_id: str = Query(default="auto", max_length=128),
 ):
     serial = _adb_serial(device_id)
@@ -136,7 +148,13 @@ def applications(
                 "detail": "No se detectó un dispositivo ADB autorizado. Conecta y autoriza ADB para consultar paquetes.",
                 "include_system": include_system}
     command = ["adb", "-s", serial, "shell", "pm", "list", "packages"]
-    if not include_system:
+    if category == "system":
+        command.append("-s")
+    elif category == "user":
+        command.append("-3")
+    elif category == "disabled":
+        command.append("-d")
+    elif not include_system:
         command.append("-3")
     listed = _run_readonly(command, timeout=15)
     if not listed.get("available"):
@@ -150,11 +168,17 @@ def applications(
         details = info.get("output", "")
         version_name = re.search(r"versionName=([^\s]+)", details)
         version_code = re.search(r"versionCode=(\d+)", details)
-        apps.append({"package": package,
+        system_list = _run_readonly(["adb", "-s", serial, "shell", "pm", "list", "packages", "-s", package], timeout=5)
+        system_names = {line.split(":", 1)[-1].strip() for line in system_list.get("output", "").splitlines() if line.startswith("package:")}
+        disabled_list = _run_readonly(["adb", "-s", serial, "shell", "pm", "list", "packages", "-d", package], timeout=5)
+        disabled_names = {line.split(":", 1)[-1].strip() for line in disabled_list.get("output", "").splitlines() if line.startswith("package:")}
+        label_match = re.search(r"nonLocalizedLabel=([^,}]+)", details)
+        apps.append({"package": package, "label": label_match.group(1).strip() if label_match else package,
+                     "is_system": package in system_names, "disabled": package in disabled_names,
                      "version_name": version_name.group(1) if version_name else None,
                      "version_code": int(version_code.group(1)) if version_code else None})
     return {"available": True, "source": "adb", "device_id": serial,
-            "count": len(packages), "returned": len(apps), "apps": apps,
+            "category": category, "count": len(packages), "returned": len(apps), "apps": apps,
             "include_system": include_system}
 
 
