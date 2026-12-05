@@ -22,4 +22,4 @@ No descarga firmware ni modelos por su cuenta: los proveedores y gestores de mod
 
 ## Integración pendiente
 
-El ejecutor genérico del chat todavía debe conectar el inventario de herramientas, los adaptadores de cada módulo y el verificador independiente. No se debe anunciar autonomía de extremo a extremo hasta que el chat use este supervisor para ejecutar tareas reales con herramientas y evidencias.
+El endpoint /constructor/apply ya utiliza este supervisor para aplicar cambios, verificar commit/archivos/push y guardar evidencias. El ejecutor genérico del chat todavía debe conectar el inventario de herramientas y los adaptadores de cada módulo al mismo ciclo. No se debe anunciar autonomía de extremo a extremo hasta que el chat use este supervisor para ejecutar tareas reales en todos los módulos.

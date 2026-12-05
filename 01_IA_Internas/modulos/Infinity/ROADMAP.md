@@ -96,3 +96,14 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Estado de pruebas: los workflows disparados por estos commits siguen fallando antes de asignar runner (`runner_id=0`, `steps=[]`). Por tanto, CI no ha ejecutado las pruebas y todavía no se declara validación aprobada.
 - Estado Android: no hay una sesión Android/Termux remota conectada a esta conversación; el smoke test está preparado, pero todavía debe ejecutarse en el teléfono para confirmar que `llama-cli` instalado acepta los argumentos, carga el GGUF y genera texto.
 - No retirar ni borrar el binario `llama-server` del dispositivo hasta que la prueba real confirme el backend nativo alternativo.
+
+
+## Nueva etapa · Inventario, caché y evidencias · 2026-12-04
+
+- Se añadió un inventario dinámico de módulos y herramientas que inspecciona las carpetas de cada módulo sin importar ni ejecutar scripts.
+- Studio (4443) y Taller (4442) exponen `/capabilities` y `/offline-cache`; Infinity central expone `/capabilities/inventory`, `/offline/cache` y `/tasks/{task_id}/evidence`.
+- La caché offline usa cuotas independientes predeterminadas de 200 MiB por carpeta módulo/categoría. El almacenamiento está implementado; los gestores de modelos y recursos todavía deben conectarse a ella para precargar y administrar contenido offline.
+- El supervisor registra eventos de tarea y refutación en una bitácora privada con hashes e inspección de integridad.
+- El endpoint `/constructor/apply` ya ejecuta los cambios mediante el supervisor, registra hashes de los archivos cambiados y solo marca la tarea como completada si verifica rama `main`, coincidencia del commit, archivos existentes y push confirmado a GitHub. Un push pendiente o evidencia insuficiente escala a `needs_attention`.
+- La autonomía genérica de todas las herramientas desde el chat sigue pendiente: este paso conecta el Constructor y las APIs de evidencia, pero no afirma que cada módulo tenga todavía un ejecutor autónomo.
+- Se corrigió el workflow para validar el conjunto de capacidades requerido sin fijar un total obsoleto. No hay todavía un resultado de CI asociado al commit de esta etapa; se debe revisar la disponibilidad de runners antes de declarar la suite aprobada.

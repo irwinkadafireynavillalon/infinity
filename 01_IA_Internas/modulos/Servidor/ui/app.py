@@ -5,6 +5,8 @@ import os
 import re
 import tempfile
 import time
+import uuid
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +30,10 @@ from modulos.Infinity.audio_voz.transcribir_a_texto import transcribir as transc
 from modulos.Infinity.audio_voz.texto_a_voz import sintetizar as sintetizar_voz
 from modulos.Memoria.vector_store.store import add_vector, list_vectors, search_vector, stats as vector_stats
 from modulos.Infinity.orchestrator import capability_status, plan_request
+from modulos.Infinity.capability_inventory import module_inventory
+from modulos.Infinity.offline_cache import cache_status
+from modulos.Infinity.evidence_store import EvidenceStore
+from modulos.Infinity.task_supervisor import run_supervised, Verification
 from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, service_url
 from modulos.Infinity.extension_manager import (extension_catalog, sync_extensions, reassign_capability, port_pool_status, allocate_port, activate_module, service_definitions)
 from modulos.Infinity.integrations import (provider_catalog, save_credential, remove_credential, put_pending, get_pending, clear_pending, VaultUnavailable, chatgpt_authorization_url, save_chatgpt_profile, get_chatgpt_access_token, load_chatgpt_profile)
@@ -1028,24 +1034,89 @@ async def constructor_context(request: Request):
 
 @app.post("/constructor/apply")
 async def constructor_apply(request: Request):
-    """Guarda parches validados en el workspace Termux y los publica en GitHub/main por SSH."""
+    """Aplica cambios mediante el supervisor y exige evidencia independiente del commit."""
     body = await request.json()
     changes = body.get("changes")
     summary = str(body.get("summary") or "Infinity Constructor: actualización")
-    try:
-        result = await asyncio.to_thread(apply_constructor_changes, changes, summary)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"El Constructor no pudo guardar los cambios: {exc}") from exc
+    task_id = str(body.get("task_id") or uuid.uuid4().hex)
+    ledger = EvidenceStore()
+
+    def verify_constructor(_description: str, output: Any, _attempt: int) -> Verification:
+        from modulos.Infinity.constructor_engine import REPO_ROOT
+        findings: list[str] = []
+        evidence: list[str] = []
+        if not isinstance(output, dict):
+            return Verification(False, ["El Constructor no devolvió un resultado estructurado."])
+        commit = str(output.get("commit") or "")
+        if not re.fullmatch(r"[0-9a-f]{40}", commit):
+            findings.append("No existe un SHA de commit válido.")
+        try:
+            branch = subprocess.run(["git", "branch", "--show-current"], cwd=REPO_ROOT,
+                                    capture_output=True, text=True, timeout=8, check=True).stdout.strip()
+            head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT,
+                                  capture_output=True, text=True, timeout=8, check=True).stdout.strip()
+            if branch != "main":
+                findings.append(f"La rama activa es {branch}, no main.")
+            if head != commit:
+                findings.append("El HEAD local no coincide con el commit informado.")
+            evidence.extend([f"branch={branch}", f"head={head}", f"reported_commit={commit}"])
+        except Exception as exc:
+            findings.append(f"No se pudo verificar Git local: {type(exc).__name__}: {exc}")
+        files = output.get("files") or []
+        if not files:
+            findings.append("El resultado no identifica archivos modificados.")
+        for relative in files:
+            candidate = (REPO_ROOT / str(relative)).resolve()
+            if REPO_ROOT.resolve() not in candidate.parents or not candidate.is_file():
+                findings.append(f"No se encontró un archivo modificado dentro del repositorio: {relative}")
+                continue
+            try:
+                record = ledger.record_file(task_id, candidate, label="constructor_output")
+                evidence.append(f"{relative} sha256={record['details']['sha256']}")
+            except Exception as exc:
+                findings.append(f"No se pudo registrar evidencia de {relative}: {type(exc).__name__}: {exc}")
+        if output.get("github_pushed") is not True:
+            findings.append("Los cambios están guardados localmente, pero el push a GitHub/main no está confirmado.")
+        return Verification(not findings, findings, [], evidence)
+
+    supervised = await asyncio.to_thread(
+        run_supervised,
+        f"Aplicar y verificar cambios del Constructor: {summary}",
+        lambda _description, _repairs: apply_constructor_changes(changes, summary),
+        verify_constructor,
+        max_attempts=1,
+        approval_granted=True,
+        task_id=task_id,
+        evidence_store=ledger,
+    )
+    if supervised.status != "completed":
+        raise HTTPException(status_code=409, detail={
+            "message": "El refutador no aprobó la publicación. La tarea no se marcará como terminada.",
+            "task_id": task_id,
+            "status": supervised.status,
+            "attempts": supervised.attempts,
+            "findings": supervised.findings,
+            "evidence": supervised.evidence,
+            "history": supervised.history,
+            "output": supervised.output,
+            "evidence_integrity": ledger.verify(task_id),
+        })
+    result = dict(supervised.output)
+    result["task_id"] = task_id
+    result["supervision"] = {
+        "status": supervised.status,
+        "attempts": supervised.attempts,
+        "findings": supervised.findings,
+        "evidence": supervised.evidence,
+    }
+    result["evidence_integrity"] = ledger.verify(task_id)
     try:
         result["persistent_memory"] = await asyncio.to_thread(
             cognitive_record_decision,
             "constructor_change",
             json.dumps({"summary": summary, "files": result.get("files", []),
-                        "commit": result.get("commit"), "status": result.get("status")},
+                        "commit": result.get("commit"), "status": result.get("status"),
+                        "task_id": task_id, "evidence": result.get("evidence_integrity")},
                        ensure_ascii=False),
         )
     except Exception as exc:
@@ -1102,6 +1173,28 @@ async def constructor_status():
         "workspace": "Termux/local clone",
         "publish_target": "origin/main",
     }
+
+
+@app.get("/capabilities/inventory")
+async def capabilities_inventory_endpoint():
+    """Inventario de todos los módulos y herramientas descubiertos sin ejecutarlos."""
+    return await asyncio.to_thread(module_inventory)
+
+
+@app.get("/offline/cache")
+async def offline_cache_endpoint():
+    """Cuotas y uso de caché offline por módulo/categoría."""
+    return cache_status()
+
+
+@app.get("/tasks/{task_id}/evidence")
+async def task_evidence_endpoint(task_id: str):
+    """Consulta evidencias y comprueba su integridad SHA-256."""
+    try:
+        store = EvidenceStore()
+        return {"task_id": task_id, "events": store.read(task_id), "integrity": store.verify(task_id)}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/orchestrator/status")
