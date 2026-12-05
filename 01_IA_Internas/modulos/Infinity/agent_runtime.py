@@ -29,7 +29,7 @@ from .model_registry import model_inventory, select_model_for_prompt
 
 def _ensure_service(service_id: str) -> dict:
     current = service_status(service_id)
-    if current.get("status") in {"available", "degraded"}:
+    if current.get("status") in {"available", "degraded", "starting"}:
         return current
     started = start_service(service_id)
     if started.get("status") not in {"started", "already_running", "starting"}:

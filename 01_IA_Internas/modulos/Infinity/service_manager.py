@@ -126,6 +126,8 @@ def start(service_id: str) -> dict:
     current = status(service_id)
     if current["status"] in ("available", "degraded"):
         return {"status": "already_running", **current}
+    if current["status"] == "starting":
+        return {"status": "starting", **current}
     if current["status"] == "port_conflict":
         return {"status": "port_conflict", "service": service_id, "port": spec["port"], "detail": "El puerto está ocupado por un proceso que no corresponde al servicio registrado; Infinity no lo terminará."}
     PID_DIR.mkdir(parents=True, exist_ok=True)
