@@ -81,36 +81,48 @@ def _call_termux_mcp_tool(name: str, arguments: dict) -> dict:
 
 def _get_infinity_tools() -> list[dict]:
     items = [
-        {"name": "media_generate_image", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Generar imagen local (4447)"},
-        {"name": "media_local_stable_diffusion", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Generar o editar imágenes con Stable Diffusion local si está disponible (4447)"},
-        {"name": "media_provider_status", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Consultar disponibilidad de Gemini, OpenAI, Stable Diffusion y Veo (4447)"},
-        {"name": "media_edit_image", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Editar imagen local sin tocar original (4447)"},
-        {"name": "media_analyze_image", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Analizar imagen local (4447)"},
-        {"name": "media_generate_video", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Generar video procedural local (4447)"},
-        {"name": "media_edit_video", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Editar video local (4447)"},
-        {"name": "memory_search", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Buscar en memoria interna de Infinity (4445)"},
-        {"name": "memory_add", "origin": "Infinity", "active": True, "requires_confirmation": True, "description": "Guardar nota en memoria interna de Infinity (4445)"},
-        {"name": "files_browse", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Explorar carpetas permitidas (4450)"},
-        {"name": "files_read", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Leer vista previa de archivos de texto (4450)"},
-        {"name": "security_audit", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Consultar auditoría y estado de servicios (4448)"},
-        {"name": "system_list_tasks", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Consultar automatizaciones disponibles (4449)"},
-        {"name": "system_run_task", "origin": "Infinity", "active": True, "requires_confirmation": True, "description": "Ejecutar una automatización de Infinity (4449)"},
-        {"name": "inference_load_model", "origin": "Infinity", "active": True, "requires_confirmation": True, "description": "Cargar un modelo local en el motor de inferencia (4444)"},
+        {"name": "media_generate_image", "origin": "Infinity", "service_id": "media", "description": "Generar imagen local mediante Media (4447)."},
+        {"name": "media_local_stable_diffusion", "origin": "Infinity", "service_id": "media", "description": "Consultar o usar Stable Diffusion local si está instalado."},
+        {"name": "media_provider_status", "origin": "Infinity", "service_id": "media", "description": "Consultar proveedores multimedia configurados."},
+        {"name": "media_edit_image", "origin": "Infinity", "service_id": "media", "description": "Editar imágenes mediante el servicio Media."},
+        {"name": "media_analyze_image", "origin": "Infinity", "service_id": "media", "description": "Analizar imágenes mediante el servicio Media."},
+        {"name": "media_generate_video", "origin": "Infinity", "service_id": "media", "description": "Generar vídeo mediante el servicio Media."},
+        {"name": "media_edit_video", "origin": "Infinity", "service_id": "media", "description": "Editar vídeo mediante el servicio Media."},
+        {"name": "memory_search", "origin": "Infinity", "service_id": "memory", "description": "Buscar en memoria persistente."},
+        {"name": "memory_add", "origin": "Infinity", "service_id": "memory", "description": "Guardar una nota en memoria."},
+        {"name": "files_browse", "origin": "Infinity", "service_id": "files", "description": "Explorar el directorio permitido de Archivos."},
+        {"name": "files_read", "origin": "Infinity", "service_id": "files", "description": "Leer vista previa de texto desde Archivos."},
+        {"name": "security_audit", "origin": "Infinity", "service_id": "security", "description": "Consultar auditoría de Seguridad."},
+        {"name": "system_list_tasks", "origin": "Infinity", "service_id": "system", "description": "Consultar automatizaciones de Sistema."},
+        {"name": "system_run_task", "origin": "Infinity", "service_id": "system", "description": "Ejecutar una automatización de Sistema."},
+        {"name": "inference_load_model", "origin": "Infinity", "service_id": "inference", "description": "Cargar un modelo en el motor de inferencia."},
     ]
+    try:
+        from modulos.Infinity.service_manager import all_status
+        status_map = {item["id"]: item["status"] for item in all_status()}
+    except Exception:
+        status_map = {}
+    for item in items:
+        status = status_map.get(item["service_id"], "unknown")
+        item["service_status"] = status
+        item["active"] = status in {"available", "degraded"}
+        item["requires_confirmation"] = item["name"] in {"memory_add", "system_run_task", "inference_load_model"}
+        item["callable"] = False
+        item["execution_mode"] = "module_api_not_direct_mcp"
     skills_dir = MODULOS_DIR / "Infinity" / "skills"
-    if skills_dir.exists():
-        for p in sorted(skills_dir.glob("*.py")):
-            if p.name.startswith("_"):
-                continue
+    if skills_dir.is_dir():
+        for skill in sorted(skills_dir.rglob("SKILL.md")):
+            relative = skill.relative_to(skills_dir).as_posix()
             items.append({
-                "name": f"skill_{p.stem}",
+                "name": "skill:" + relative,
                 "origin": "Infinity",
                 "active": True,
-                "requires_confirmation": _requires_confirmation(p.stem),
-                "description": f"Skill local: {p.stem}",
+                "requires_confirmation": False,
+                "callable": False,
+                "execution_mode": "skill_instructions",
+                "description": "Instrucciones de skill: " + relative,
             })
     return items
-
 
 @app.get("/health")
 def health():
@@ -119,15 +131,49 @@ def health():
 
 @app.get("/api/catalog")
 def get_catalog():
+    external = _fetch_termux_mcp_tools()
+    local = _get_infinity_tools()
     seen = set()
     merged = []
-    for item in _fetch_termux_mcp_tools() + _get_infinity_tools():
+    duplicates_removed = 0
+    for item in external + local:
         key = item["name"].strip().lower()
         if key and key not in seen:
             seen.add(key)
             merged.append(item)
-    return {"tools": merged, "total": len(merged)}
+        elif key:
+            duplicates_removed += 1
+    return {
+        "tools": merged,
+        "total": len(merged),
+        "duplicates_removed": duplicates_removed,
+        "sources": {
+            "termux_mcp": {"endpoint": MCP_URL, "status": "available" if external else "offline_or_empty",
+                           "tool_count": len(external), "managed_by_infinity": False},
+            "infinity": {"status": "local_catalog", "tool_count": len(local)},
+        },
+    }
 
+
+@app.post("/api/tools/call")
+def call_tool(payload: ToolCallRequest, request: Request,
+              action_header: str | None = Header(default=None, alias="X-Infinity-MCP-Request")):
+    if action_header != "1":
+        raise HTTPException(status_code=403, detail="La llamada debe iniciarse desde la interfaz del catálogo Infinity.")
+    origin = request.headers.get("origin")
+    if origin and origin.split("://", 1)[-1].split("/", 1)[0] != request.headers.get("host"):
+        raise HTTPException(status_code=403, detail="Origen no autorizado.")
+    available = {item["name"]: item for item in _fetch_termux_mcp_tools()}
+    tool = available.get(payload.name)
+    if not tool:
+        raise HTTPException(status_code=404, detail="Herramienta ausente o termux-mcp 8080 desconectado.")
+    if tool.get("requires_confirmation") and not payload.confirm:
+        raise HTTPException(status_code=403, detail="La herramienta requiere aprobación explícita.")
+    try:
+        result = _call_termux_mcp_tool(payload.name, payload.arguments)
+        return {"status": "completed", "tool": payload.name, "origin": "termux-mcp", "result": result}
+    except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Falló la llamada MCP: " + str(exc)) from exc
 
 @app.get("/", response_class=HTMLResponse)
 def catalog_page():
