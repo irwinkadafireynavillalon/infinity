@@ -165,21 +165,22 @@ def applications(
                 "detail": listed.get("detail") or listed.get("output"), "device_id": serial}
     packages = sorted(line.split(":", 1)[-1].strip() for line in listed["output"].splitlines()
                       if line.strip().startswith("package:"))
+    system_list = _run_readonly(["adb", "-s", serial, "shell", "pm", "list", "packages", "-s"], timeout=10)
+    disabled_list = _run_readonly(["adb", "-s", serial, "shell", "pm", "list", "packages", "-d"], timeout=10)
+    system_names = {line.split(":", 1)[-1].strip() for line in system_list.get("output", "").splitlines() if line.startswith("package:")}
+    disabled_names = {line.split(":", 1)[-1].strip() for line in disabled_list.get("output", "").splitlines() if line.startswith("package:")}
     apps = []
     for package in packages[:200]:
         info = _run_readonly(["adb", "-s", serial, "shell", "dumpsys", "package", package], timeout=6)
         details = info.get("output", "")
         version_name = re.search(r"versionName=([^\s]+)", details)
         version_code = re.search(r"versionCode=(\d+)", details)
-        system_list = _run_readonly(["adb", "-s", serial, "shell", "pm", "list", "packages", "-s", package], timeout=5)
-        system_names = {line.split(":", 1)[-1].strip() for line in system_list.get("output", "").splitlines() if line.startswith("package:")}
-        disabled_list = _run_readonly(["adb", "-s", serial, "shell", "pm", "list", "packages", "-d", package], timeout=5)
-        disabled_names = {line.split(":", 1)[-1].strip() for line in disabled_list.get("output", "").splitlines() if line.startswith("package:")}
         label_match = re.search(r"nonLocalizedLabel=([^,}]+)", details)
         apps.append({"package": package, "label": label_match.group(1).strip() if label_match else package,
                      "is_system": package in system_names, "disabled": package in disabled_names,
                      "version_name": version_name.group(1) if version_name else None,
-                     "version_code": int(version_code.group(1)) if version_code else None})
+                     "version_code": int(version_code.group(1)) if version_code else None,
+                     "details_available": info.get("available", False)})
     return {"available": True, "source": "adb", "device_id": serial,
             "category": category, "count": len(packages), "returned": len(apps), "apps": apps,
             "include_system": include_system}
