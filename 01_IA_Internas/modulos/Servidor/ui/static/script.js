@@ -257,9 +257,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             heading.textContent = 'Estado del cerebro Infinity';
             capabilityPanel.appendChild(heading);
             const summary = document.createElement('p');
-            summary.textContent = (data.model_count || 0) + ' modelos locales detectados · ' +
+            summary.textContent = (data.status === 'degraded' ? 'Diagnóstico parcial · ' : 'Cerebro disponible · ') +
+                (data.model_count || 0) + ' modelos locales detectados · ' +
                 (data.loaded_model || 'sin modelo cargado') + ' · memoria: ' +
                 (data.memory_count ?? '—') + ' documentos';
+            if (data.diagnostics && Object.keys(data.diagnostics).length) {
+                const diagnostic = document.createElement('p');
+                diagnostic.textContent = 'Avisos: ' + Object.entries(data.diagnostics).map(([key, value]) => key + ': ' + value).join(' · ');
+                capabilityPanel.appendChild(diagnostic);
+            }
             capabilityPanel.appendChild(summary);
             const list = document.createElement('ul');
             list.className = 'capability-list';
