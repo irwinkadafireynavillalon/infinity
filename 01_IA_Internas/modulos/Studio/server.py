@@ -609,7 +609,10 @@ def build_project(req: ProjectBuildRequest):
         if not build_env.get("JAVA_HOME") and java_default.is_dir():
             build_env["JAVA_HOME"] = str(java_default)
     build_env["GRADLE_OPTS"] = (build_env.get("GRADLE_OPTS", "") + " -Dorg.gradle.daemon=false").strip()
-    gradle_args = [gradle, "--no-daemon", "--stacktrace", "assembleDebug"]
+    if req.target not in {"apk", "aab"}:
+        raise HTTPException(status_code=422, detail="El destino debe ser apk o aab.")
+    gradle_task = "assembleDebug" if req.target == "apk" else "bundleRelease"
+    gradle_args = [gradle, "--no-daemon", "--stacktrace", gradle_task]
     native_aapt2 = shutil.which("aapt2")
     if native_aapt2 and "TERMUX_VERSION" in build_env:
         gradle_args.insert(1, f"-Pandroid.aapt2FromMavenOverride={native_aapt2}")
@@ -628,22 +631,29 @@ def build_project(req: ProjectBuildRequest):
     except OSError as exc:
         raise HTTPException(status_code=500, detail=f"No se pudo ejecutar Gradle: {exc}") from exc
 
-    apk = project_dir / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+    artifact = (
+        project_dir / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+        if req.target == "apk"
+        else project_dir / "app" / "build" / "outputs" / "bundle" / "release" / "app-release.aab"
+    )
     log = ((proc.stdout or "") + "\n" + (proc.stderr or ""))[-12000:]
-    if proc.returncode != 0 or not apk.is_file() or apk.stat().st_size == 0:
+    if proc.returncode != 0 or not artifact.is_file() or artifact.stat().st_size == 0:
         return {
             "status": "build_failed",
+            "target": req.target,
             "exit_code": proc.returncode,
-            "apk_created": False,
+            "artifact_created": False,
             "log": log,
-            "hint": "Studio intenta resolver automáticamente plugins y dependencias. Revisa el primer error Gradle del log; en Termux se prioriza aapt2 nativo para evitar binarios glibc incompatibles.",
+            "hint": "Studio resuelve dependencias automáticamente. Para publicar un AAB release se requiere configurar una firma de publicación.",
         }
     return {
         "status": "built",
+        "target": req.target,
         "exit_code": proc.returncode,
-        "apk_created": True,
-        "apk_path": str(apk),
-        "apk_size_bytes": apk.stat().st_size,
+        "artifact_created": True,
+        "artifact_path": str(artifact),
+        "artifact_size_bytes": artifact.stat().st_size,
+        "signed": req.target == "apk",
         "log": log,
     }
 
