@@ -38,65 +38,103 @@
   root.querySelector(".ia-close").addEventListener("click", () => root.classList.remove("ia-open"));
   const history = [];
   function add(role, content) {
-    const el = document.createElement("div"); el.className = "ia-msg " + (role === "user" ? "ia-user" : "ia-bot");
-    el.textContent = content; messagesEl.appendChild(el); messagesEl.scrollTop = messagesEl.scrollHeight;
+    const el = document.createElement("div");
+    el.className = "ia-msg " + (role === "user" ? "ia-user" : "ia-bot");
+    el.textContent = content;
+    messagesEl.appendChild(el);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
   }
-  add("assistant", "Estoy aquí para ayudarte en " + moduleLabel + ". Puedo explicarte sus herramientas, interpretar errores y ayudarte a diseñar o construir lo que necesites. Las acciones sobre archivos o el dispositivo requieren confirmación.");
+  add("assistant", "Estoy aquí para ayudarte en " + moduleLabel + ". Puedo explicarte sus herramientas, interpretar errores y ayudarte a diseñar o construir lo que necesites. Los cambios persistentes requieren tu autorización.");
   root.querySelector(".ia-form").addEventListener("submit", async event => {
     event.preventDefault();
-    const prompt = input.value.trim(); if (!prompt || send.disabled) return;
-    input.value = ""; add("user", prompt); history.push({role:"user",content:prompt});
-    send.disabled = true; send.textContent = "…";
+    const prompt = input.value.trim();
+    if (!prompt || send.disabled) return;
+    input.value = "";
+    add("user", prompt);
+    history.push({role:"user",content:prompt});
+    send.disabled = true;
+    send.textContent = "…";
     try {
-      const buildRequested = /\\b(construye|construir|crea|crear|modifica|modificar|implementa|implementar|programa|programar|repara|reparar|añade|agrega)\\b/i.test(prompt);
+      const buildWords = ["construye","construir","crea","crear","modifica","modificar","implementa","implementar","programa","programar","repara","reparar","añade","agrega"];
+      const buildRequested = buildWords.some(word => prompt.toLocaleLowerCase().includes(word));
       let constructorContext = null;
       if (buildRequested) {
-        add("assistant","Preparando el contexto del proyecto y revisando archivos, herramientas y permisos…");
+        add("assistant", "Preparando el contexto del proyecto y revisando archivos, herramientas y permisos…");
         const contextResponse = await fetch(api + "/constructor/context", {
-          method:"POST", headers:{"Content-Type":"application/json"},
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
           body:JSON.stringify({prompt:moduleLabel + ": " + prompt})
         });
         constructorContext = await contextResponse.json();
         if (!contextResponse.ok) throw new Error(constructorContext.detail || "No se pudo preparar el Constructor.");
       }
-      const systemPrompt = "Eres Infinity, asistente integrado en el módulo " + moduleLabel + " (id " + moduleId + "). URL actual: " + location.href + ". Ayuda al usuario a comprender y utilizar este módulo. Distingue entre código propuesto y acciones realmente ejecutadas. Nunca afirmes haber modificado archivos, instalado herramientas ni ejecutado acciones si no ocurrió. Antes de acciones destructivas o cambios persistentes exige confirmación explícita. Responde en español."
-        + (constructorContext ? "\\n\\nCONTEXTO REAL DEL CONSTRUCTOR:\\n" + JSON.stringify(constructorContext).slice(0,18000)
-        + "\\n\\nEl usuario pidió construir o modificar. Diseña cambios concretos para el repositorio. Al final añade un bloque JSON delimitado por tres acentos graves con un objeto {\\\"summary\\\":\\\"resumen breve\\\",\\\"changes\\\":[...]}. Cada elemento debe ser {\\\"path\\\":\\\"ruta relativa desde la raíz del repositorio\\\",\\\"old\\\":\\\"fragmento exacto\\\",\\\"new\\\":\\\"fragmento nuevo\\\"} o {\\\"path\\\":\\\"ruta relativa\\\",\\\"content\\\":\\\"contenido completo\\\"}. No incluyas comandos shell, secretos, archivos binarios, rutas absolutas ni más de 12 archivos. Si falta información, no inventes el parche y explica qué falta."
-        : "");
+      const nl = String.fromCharCode(10);
+      let systemPrompt = "Eres Infinity, asistente integrado en el módulo " + moduleLabel + " (id " + moduleId + "). URL actual: " + location.href + ". Ayuda al usuario a comprender y utilizar este módulo. Distingue entre código propuesto y acciones realmente ejecutadas. Nunca afirmes haber modificado archivos, instalado herramientas ni ejecutado acciones si no ocurrió. Antes de acciones destructivas o cambios persistentes exige confirmación explícita. Responde en español.";
+      if (constructorContext) {
+        systemPrompt += nl + nl + "CONTEXTO REAL DEL CONSTRUCTOR:" + nl + JSON.stringify(constructorContext).slice(0,18000);
+        systemPrompt += nl + nl + "El usuario pidió construir o modificar. Diseña cambios concretos para el repositorio. Al final añade un bloque JSON delimitado por tres acentos graves y la palabra json, con un objeto {\"summary\":\"resumen breve\",\"changes\":[...]}. Cada elemento debe ser {\"path\":\"ruta relativa desde la raíz del repositorio\",\"old\":\"fragmento exacto\",\"new\":\"fragmento nuevo\"} o {\"path\":\"ruta relativa\",\"content\":\"contenido completo\"}. No incluyas comandos shell, secretos, archivos binarios, rutas absolutas ni más de 12 archivos. Si falta información, no inventes el parche y explica qué falta.";
+      }
       const response = await fetch(api + "/chat", {
-        method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({provider:"local", model:"auto", stream:false, use_rag:true, messages:history.slice(-8), system_prompt:systemPrompt})
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+          provider:"local", model:"auto", stream:false, use_rag:true,
+          messages:history.slice(-8),
+          system_prompt:systemPrompt
+        })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || ("HTTP " + response.status));
-      const answer = data.choices?.[0]?.message?.content || "Infinity no devolvió una respuesta."; 
-      history.push({role:"assistant",content:answer}); add("assistant",answer);
+      const answer = data.choices?.[0]?.message?.content || "Infinity no devolvió una respuesta.";
+      history.push({role:"assistant",content:answer});
+      add("assistant",answer);
       const fence = String.fromCharCode(96).repeat(3);
-      const patchMatch = answer.match(new RegExp(fence + "json\\\\s*([\\\\s\\\\S]*?)" + fence, "i"));
-      if (buildRequested && patchMatch) {
+      const marker = fence + "json";
+      const blockStart = answer.indexOf(marker);
+      if (buildRequested && blockStart >= 0) {
         try {
-          const patch = JSON.parse(patchMatch[1]);
-          if (Array.isArray(patch.changes) && patch.changes.length > 0 && patch.changes.length <= 12) {
-            const applyButton = document.createElement("button");
-            applyButton.type = "button"; applyButton.className = "ia-send"; applyButton.style.margin = "0 12px 12px";
-            applyButton.textContent = "Revisar y aplicar " + patch.changes.length + " cambio(s)";
-            applyButton.addEventListener("click", async () => {
-              const summary = String(patch.summary || "Cambios preparados por Infinity");
-              if (!window.confirm("Infinity validará, guardará los cambios en el repositorio local y los publicará en GitHub/main.\\n\\n" + summary + "\\n\\n¿Autorizas aplicar estos cambios?")) return;
-              applyButton.disabled = true; applyButton.textContent = "Validando y publicando…";
-              try {
-                const applied = await fetch(api + "/constructor/apply", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({summary,changes:patch.changes})});
-                const result = await applied.json();
-                if (!applied.ok) throw new Error(result.detail || "El Constructor rechazó los cambios.");
-                add("assistant","Resultado del Constructor:\\n" + JSON.stringify(result,null,2) + "\\nSi cambió código de un servicio iniciado, reinicia ese módulo para cargar la versión nueva.");
-                applyButton.remove();
-              } catch (error) { add("assistant","No se aplicaron los cambios: " + error.message); applyButton.disabled=false; applyButton.textContent="Reintentar después de corregir"; }
-            });
-            messagesEl.appendChild(applyButton);
-          }
-        } catch (_) { add("assistant","La propuesta de construcción no pasó la validación JSON. No se aplicó nada."); }
+          const lineEnd = answer.indexOf(nl, blockStart);
+          const blockEnd = answer.indexOf(fence, lineEnd + 1);
+          if (lineEnd < 0 || blockEnd < 0) throw new Error("Bloque incompleto");
+          const patch = JSON.parse(answer.slice(lineEnd + 1, blockEnd).trim());
+          if (!Array.isArray(patch.changes) || patch.changes.length < 1 || patch.changes.length > 12) throw new Error("Número de cambios no válido");
+          const applyButton = document.createElement("button");
+          applyButton.type = "button";
+          applyButton.className = "ia-send";
+          applyButton.style.margin = "0 12px 12px";
+          applyButton.textContent = "Revisar y aplicar " + patch.changes.length + " cambio(s)";
+          applyButton.addEventListener("click", async () => {
+            const summary = String(patch.summary || "Cambios preparados por Infinity");
+            if (!window.confirm("Infinity validará, guardará los cambios en el repositorio local y los publicará en GitHub/main." + nl + nl + summary + nl + nl + "¿Autorizas aplicar estos cambios?")) return;
+            applyButton.disabled = true;
+            applyButton.textContent = "Validando y publicando…";
+            try {
+              const applied = await fetch(api + "/constructor/apply", {
+                method:"POST",
+                headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({summary,changes:patch.changes})
+              });
+              const result = await applied.json();
+              if (!applied.ok) throw new Error(result.detail || "El Constructor rechazó los cambios.");
+              add("assistant", "Resultado del Constructor:" + nl + JSON.stringify(result,null,2) + nl + "Si cambió código de un servicio iniciado, reinicia ese módulo para cargar la versión nueva.");
+              applyButton.remove();
+            } catch (error) {
+              add("assistant", "No se aplicaron los cambios: " + error.message);
+              applyButton.disabled = false;
+              applyButton.textContent = "Reintentar después de corregir";
+            }
+          });
+          messagesEl.appendChild(applyButton);
+        } catch (error) {
+          add("assistant", "La propuesta de construcción no pasó la validación: " + error.message + ". No se aplicó nada.");
+        }
       }
-    } catch (error) { add("assistant","No pude completar la solicitud: " + error.message + ". Comprueba el servicio 4445, el modelo y el Constructor."); }
-    finally { send.disabled = false; send.textContent = "Enviar"; input.focus(); }
+    } catch (error) {
+      add("assistant", "No pude completar la solicitud: " + error.message + ". Comprueba el servicio 4445, el modelo y el Constructor.");
+    } finally {
+      send.disabled = false;
+      send.textContent = "Enviar";
+      input.focus();
+    }
   });
 })();
