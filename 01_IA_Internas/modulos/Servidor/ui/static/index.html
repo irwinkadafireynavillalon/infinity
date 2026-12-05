@@ -47,9 +47,6 @@
                     <summary><span class="accordion-summary-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span> Módulos de Infinity <span class="accordion-count" id="module-count">…</span></summary>
                     <div id="module-shortcuts" class="module-shortcuts"><p class="muted">Consultando módulos disponibles…</p></div>
                 </details>
-                <button id="hub-toggle" class="nav-link-btn" title="RAG, documentos indexados, memoria y estado del cerebro">
-                    <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a3 3 0 0 0-5 2 3 3 0 0 0 0 5 3 3 0 0 0 2 5 3 3 0 0 0 5 3V5a3 3 0 0 0-2-1Zm6 0a3 3 0 0 1 5 2 3 3 0 0 1 0 5 3 3 0 0 1-2 5 3 3 0 0 1-5 3V5a3 3 0 0 1 2-1Z"/></svg></span> Centro IA · RAG · Memoria
-                </button>
                 <button id="settings-toggle" class="nav-link-btn" type="button" title="Ajustes de IA, herramientas y conexiones">
                     <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8 1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z"/></svg></span> Ajustes de Infinity
                 </button>
@@ -108,6 +105,7 @@
                             <select id="chat-model" class="chat-model-select" aria-label="Modelo de IA">
                                 <option value="auto">Modelo automático</option>
                             </select>
+                            <span id="chat-model-status" class="chat-model-status" role="status" aria-live="polite">Detectando el servidor local de inferencia…</span>
                         </label>
                         <label>Modo:
                             <select id="mode-select">
@@ -174,29 +172,6 @@
                         <button id="save-settings-btn" class="btn-gold">💾 Guardar</button>
                         <button id="close-settings-btn" class="btn-silver">✕ Cerrar</button>
                     </div>
-                </div>
-            </section>
-
-            <!-- CAPABILITIES HUB DRAWER -->
-            <section id="hub-panel" class="drawer-panel hidden">
-                <div class="drawer-inner hub-inner">
-                    <div class="hub-header">
-                        <h3>🧠 Centro IA Local — RAG · Embeddings · Vectorial · Memoria · MCP · Observabilidad · Automatización</h3>
-                        <button id="close-hub-btn" class="btn-silver">✕ Cerrar</button>
-                    </div>
-                    <section id="brain-capabilities" class="capability-overview" aria-live="polite">
-                    <strong>Estado del cerebro Infinity</strong>
-                    <p>Consultando modelos, agentes, RAG, memoria, MCP y módulos conectados…</p>
-                </section>
-                <div class="hub-tabs">
-                        <button class="hub-tab active" data-tab="rag">📚 RAG &amp; Vectorial</button>
-                        <button class="hub-tab" data-tab="memory">🧠 Memoria</button>
-                        <button class="hub-tab" data-tab="mcp">🔌 MCP Servicios</button>
-                        <button class="hub-tab" data-tab="media">🎨 Aprendizaje multimedia</button>
-                        <button class="hub-tab" data-tab="obs">📊 Observabilidad</button>
-                        <button class="hub-tab" data-tab="auto">⚡ Automatización</button>
-                    </div>
-                    <div id="hub-content" class="hub-content"></div>
                 </div>
             </section>
 

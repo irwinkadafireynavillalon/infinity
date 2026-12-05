@@ -68,6 +68,14 @@
       "health": "/health",
       "autostart": false
     },
+    "alpha": {
+      "label": "Alpha · CyberLab",
+      "port": 4454,
+      "kind": "asgi",
+      "app": "modulos.Alpha.server:app",
+      "health": "/health",
+      "autostart": false
+    },
     "mcp_catalog": {
       "label": "Cliente y catálogo MCP",
       "port": 4451,

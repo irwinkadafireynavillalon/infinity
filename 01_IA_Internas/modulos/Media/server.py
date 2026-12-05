@@ -699,8 +699,10 @@ async def generate_image(req: MediaRequest):
 
     filename = _save_png(img, "gen_img")
     _learn_result(filename, req.prompt, "generate_image", ops)
+    ai_generated = any("IA" in operation or "Gemini" in operation or "OpenAI" in operation for operation in ops)
     return {
-        "status": "ok",
+        "status": "ok" if ai_generated else "fallback",
+        "ai_generated": ai_generated,
         "type": "image",
         "filename": filename,
         "url": f"/media-files/{filename}",
@@ -739,8 +741,10 @@ async def edit_image(req: MediaRequest):
 
     filename = _save_png(img, "edit_img")
     _learn_result(filename, req.prompt, "edit_image", ops)
+    ai_generated = any("IA" in operation or "Gemini" in operation or "OpenAI" in operation for operation in ops)
     return {
-        "status": "ok",
+        "status": "ok" if ai_generated else "fallback",
+        "ai_generated": ai_generated,
         "type": "image",
         "filename": filename,
         "url": f"/media-files/{filename}",

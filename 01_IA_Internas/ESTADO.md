@@ -1,6 +1,32 @@
 # ESTADO DEL PROYECTO - 01_IA_Internas (Infinity)
 Fecha de actualización: 2026-12-04
 
+## Requisitos funcionales actuales — actualización 2026-12-05
+
+La especificación funcional vigente es la última lista de requisitos entregada por Kadafi en la conversación. Los puertos son valores de configuración: se conserva cualquier puerto distinto que ya funcione; no se presenta un módulo como terminado solo por tener una pantalla o responder en `/health`.
+
+### Entrada `infinity`
+- `Terminal/bashrc_infinity.sh` ofrece `Infinity` y `infinity`; ambos abren la interfaz principal existente.
+- `install-termux.sh` agrega el archivo de funciones a `~/.bashrc` de forma idempotente. La instalación debe ejecutarse en el dispositivo; después se abre una terminal nueva o se carga el archivo con `source`.
+
+### Estado contrastado con los archivos actuales
+- **Infinity / Chat:** la interfaz actual contiene historial local, hora por mensaje, adjuntos múltiples, grabación/transcripción, voz de respuesta, copia/compartir, pausa/reanudación de voz, streaming y rutas de lectura de documentos, web e imagen/vídeo. Falta comprobar en Android los permisos, límites de carga y comportamiento de extremo a extremo; la búsqueda local de fuentes por zona y su caché de 200 MB aún no cubren la lista completa solicitada.
+- **Studio:** existe servidor e interfaz para herramientas y proyectos Android. La fábrica completa solicitada (PWA React 19/TypeScript/Tailwind, Blueprint 3.4, exportación ZIP, pipeline/QA, selector avanzado de modelos, temas y publicación) necesita revisión funcional por etapa; no se declara terminada por la presencia del servidor.
+- **Plan Fusion de Studio:** `/integration-plan` sirve `Studio/fusion_plan.json` en el mismo servicio 4443. El dashboard agrupa Core, AI, Media, System, Extensions y Cloud, muestra fases/estados y enlaza servicios registrados. No incorpora cifrado, bóveda, puertos nuevos ni un servidor adicional de Infinity.
+- **Taller:** existe interfaz de diagnóstico. Las operaciones de bajo nivel o reparación no se deben presentar como disponibles si Android, Shizuku o permisos no las permiten; faltan las pruebas de hardware, bitácora y flujos de reparación solicitados.
+- **Seguridad:** la implementación actual es observabilidad/auditoría de solo lectura. APN, VPN, DNS y cambios del sistema no están implementados; tampoco se anuncian como protección activa.
+- **Sistema:** hay automatizaciones declaradas y confirmación antes de limpieza. El inventario y administración de aplicaciones, permisos, memoria, rendimiento, wakelock y alertas del dispositivo siguen pendientes.
+- **Archivos:** el explorador permite alternar entre almacenamiento compartido y Workspace, y listar, previsualizar, descargar, crear carpetas, copiar, mover, renombrar, compartir desde el navegador y borrar con confirmación dentro de la raíz elegida. Faltan la bóveda e importación por tipo; el almacenamiento compartido depende de los permisos que conceda Android.
+- **MCP / Skills / Tools:** el catálogo consulta `termux-mcp` existente y combina herramientas locales sin levantar otro servidor MCP. La ejecución real depende del cliente externo y requiere confirmar las operaciones que modifican el dispositivo.
+- **Alpha / CyberLab:** servicio local integrado al catálogo y con interfaz propia. Sherlock busca nombres de usuario en hasta 25 sitios públicos con confirmación; las búsquedas se reportan disponibles. Auditoría de red, seguridad web, Android, forense, contraseñas y NetHunter permanecen pendientes y desactivadas. `pandas`/`openpyxl` son opcionales para exportar XLSX, no para la API.
+
+### Pendiente de validación real
+- El cambio de instalador no se ha ejecutado en Android: no se alteró el teléfono desde esta sesión.
+- Infinity en 4445 y Alpha en 4454 se iniciaron temporalmente y respondieron por HTTP; ambos se detuvieron al finalizar la comprobación. El CLI aceptó `/estado` y `/alpha`; cerrar EOF ya no crea commits ni publica a GitHub.
+- En este Termux, `pkg` falla al cargar `libapt-pkg.so` por el símbolo C++ `_ZNSt6__ndk113__hash_memoryEPKvm`; por eso no se pudo instalar pandas para la exportación XLSX.
+- El cliente MCP debe aceptar la respuesta JSON o SSE real del `termux-mcp` instalado, respetar su autenticación y no crear un listener duplicado.
+- La lista por módulo de funciones solicitadas está registrada en `Infinity/ROADMAP.md`; el estado de cada función debe actualizarse tras implementarla y comprobarla.
+
 ## Cambios realizados
 - Instalado `python-pillow` (`13.0.0`) vía `pkg`; `ffmpeg` verificado (`OK`).
 - Reemplazado `Infinity_Chatbot` → `Infinity` en 8 archivos (`terminal.py`, `mapa.py`, `revisor.py`, `run_tests.py`, `test_all.py`, `configuracion_orquestador.py`, `instalar_definitivo.py`, `bashrc_infinity.sh`) con respaldos `.bak` sin sobrescribir.

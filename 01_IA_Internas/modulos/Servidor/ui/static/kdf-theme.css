@@ -19,7 +19,7 @@
 :root[data-kdf-background="grid"]{--theme-background-image:linear-gradient(color-mix(in srgb,var(--kdf-accent) 9%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--kdf-accent) 9%,transparent) 1px,transparent 1px)}
 :root[data-kdf-background="plain"]{--theme-background-image:none}
 html,body{background-color:var(--kdf-bg)!important;color:var(--kdf-text)}
-body{background-image:linear-gradient(var(--kdf-overlay),var(--kdf-overlay)),var(--theme-background-image)!important;background-attachment:fixed!important;background-size:cover!important}
+body{background-image:linear-gradient(var(--kdf-overlay),var(--kdf-overlay)),var(--theme-background-image)!important;background-attachment:fixed!important;background-position:center center!important;background-repeat:no-repeat!important;background-size:cover!important}
 .top,.tabs,.nav{background-color:color-mix(in srgb,var(--kdf-surface) 94%,transparent)!important}
 body button:not(.composer-icon-btn):not(.icon-btn):not(.nav-link-btn):not(.hub-tab){background-color:var(--kdf-accent)!important;color:var(--kdf-bg)!important;border-color:var(--kdf-accent)!important}
 body input,body select,body textarea{border-color:color-mix(in srgb,var(--kdf-border) 38%,transparent)!important;background-color:color-mix(in srgb,var(--kdf-bg) 88%,transparent)!important;color:var(--kdf-text)!important}
@@ -39,6 +39,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .composer-icon-btn.recording{background:#ef4444!important;color:white!important;box-shadow:0 0 0 5px #ef444433}
 .msg-actions button{border-color:color-mix(in srgb,var(--kdf-accent) 45%,transparent)!important}
 @media(max-width:600px){.kdf-theme-grid{grid-template-columns:1fr 1fr}.kdf-theme-settings{padding:11px}}
+/* Android WebView/Chrome paints fixed body backgrounds from the layout origin;
+   center the crop and avoid fixed attachment on the dynamic mobile viewport. */
+@media(max-width:768px){
+  html,body{min-height:100%;height:100dvh}
+  body{background-position:center center!important;background-repeat:no-repeat!important;background-size:cover!important;background-attachment:scroll!important}
+}
 
 
 /* KDF Studio bimetallic finish + Infinity identity + multi-attachment tray */

@@ -132,7 +132,7 @@ def comando(linea):
     p = linea.split()
     c = p[0]
     if c == "/ayuda":
-        print("/estado  /modo offline|online  /skills  /herramientas  /mcp start|stop <servicio>")
+        print("/estado  /modo offline|online  /skills  /herramientas  /alpha  /osint <usuario>  /mcp start|stop <servicio>")
         print("/recordar [cubo:] <texto>  /buscar <palabra>  /cubos  /sincronizar  /nube  /radar  /guardar  /off  /salir")
     elif c == "/estado":
         print(estado())
@@ -146,6 +146,12 @@ def comando(linea):
             sub = REGISTRY["entrypoints"][key]
             d = str(module_path(*sub.split("/")))
             print(f"{sub}: " + (", ".join(sorted(os.listdir(d))) if os.path.isdir(d) else "-"))
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:%d/api/tools" % SERVICE_PORTS["alpha"], timeout=3) as response:
+                data = json.load(response)
+            print("Alpha: " + ", ".join(f"{tool['id']} [{tool['status']}]" for tool in data.get("tools", [])))
+        except Exception:
+            print("Alpha: servicio apagado (consulta /alpha al iniciarlo)")
     elif c == "/mcp" and len(p) == 3 and p[1] in ("start", "stop") and p[2] in SERVICE_PORTS:
         target = {"server": "inference", "llama": "inference", "ui": "infinity"}.get(p[2], p[2])
         ejecutar([sys.executable, "-m", "modulos.Infinity.service_manager", p[1], target])
@@ -191,6 +197,26 @@ def comando(linea):
             subprocess.run(["python3", r] + p[1:])
         else:
             print("falta herramientas/radar.py")
+    elif c == "/alpha":
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:%d/api/tools" % SERVICE_PORTS["alpha"], timeout=3) as response:
+                print(json.dumps(json.load(response), ensure_ascii=False, indent=2))
+        except Exception as e:
+            print("Alpha está apagado; inicia el módulo desde el catálogo Infinity o con service_manager start alpha:", e)
+    elif c == "/osint" and len(p) == 2:
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,32}", p[1]):
+            print("usuario no válido")
+        elif input("Consultar sitios públicos por Internet para %s? [s/N] " % p[1]).strip().lower() not in ("s", "si", "sí"):
+            print("consulta cancelada")
+        else:
+            try:
+                body = json.dumps({"username": p[1], "confirm": True}).encode()
+                req = urllib.request.Request("http://127.0.0.1:%d/api/osint/username" % SERVICE_PORTS["alpha"], body,
+                                             {"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=90) as response:
+                    print(json.dumps(json.load(response), ensure_ascii=False, indent=2))
+            except Exception as e:
+                print("OSINT:", e)
     elif c == "/guardar":
         guardar()
     elif c == "/off":
@@ -241,10 +267,7 @@ def main():
             continue
         hist.append({"role": "assistant", "content": a})
         print(f"{PLATA}{a}{FIN}")
-    try:
-        guardar()
-    except Exception as e:
-        print("guardar:", e)
+    # Salir o cerrar stdin no debe crear commits ni publicar cambios.
 
 if __name__ == "__main__":
     main()

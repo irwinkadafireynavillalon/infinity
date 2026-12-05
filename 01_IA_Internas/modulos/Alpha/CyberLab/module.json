@@ -4,12 +4,9 @@
   "description": "Centro integrado de ciberseguridad y hacking ético",
   "version": "1.0.0",
   "entry": "core/main.py",
-  "api": "api/server.py",
+  "api": "../server.py",
   "author": "Infinity",
   "permissions": [
-    "network_audit",
-    "security_analysis",
-    "android_diagnostics",
     "osint_public_sources"
   ]
 }

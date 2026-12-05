@@ -1,11 +1,10 @@
 import hashlib
 import json
 import logging
+import math
 import shutil
 import subprocess
 from pathlib import Path
-
-import numpy as np
 
 from modulos.Infinity.libs.orchestrator_router import MODELS_DIR, select_embedding_model
 
@@ -13,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def _fallback_embedding(text: str, dim: int = 384) -> list[float]:
-    vec = np.zeros(dim, dtype=np.float32)
+    vec = [0.0] * dim
     clean = (text or "").lower().strip()
     if not clean:
         return vec.tolist()
@@ -25,10 +24,10 @@ def _fallback_embedding(text: str, dim: int = 384) -> list[float]:
             tri = tok[i : i + 3]
             ht = int(hashlib.sha256(tri.encode("utf-8")).hexdigest()[:8], 16)
             vec[ht % dim] += 0.5
-    norm = float(np.linalg.norm(vec))
+    norm = math.sqrt(sum(value * value for value in vec))
     if norm > 0:
-        vec /= norm
-    return vec.tolist()
+        vec = [value / norm for value in vec]
+    return vec
 
 
 def embed_texts(texts: list[str], model: str | None = None) -> dict:

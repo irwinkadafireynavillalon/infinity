@@ -169,11 +169,36 @@ async def root():
 async def list_models():
     models = sorted(p.name for p in MODELS_DIR.glob("*.gguf")) if MODELS_DIR.exists() else []
     loaded = await _current_loaded_model()
+    inference = {
+        "status": "offline",
+        "backend_available": False,
+        "model_loaded": False,
+        "backend": None,
+        "model_count": 0,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            response = await client.get(f"{INFERENCE_URL}/health")
+        if response.status_code == 200:
+            health = response.json()
+            if health.get("service") == "infinity_inference":
+                inference = {
+                    "status": "available" if health.get("backend_available") else "degraded",
+                    "backend_available": bool(health.get("backend_available")),
+                    "model_loaded": bool(health.get("model_loaded")),
+                    "backend": health.get("backend"),
+                    "model_count": len(models),
+                }
+            else:
+                inference["status"] = "port_conflict"
+    except (httpx.HTTPError, ValueError):
+        pass
     return {
         "models": ["auto", *models],
         "active": "auto",
         "loaded": loaded,
         "embedding_model": select_embedding_model(),
+        "inference": inference,
     }
 
 
@@ -227,7 +252,13 @@ async def chat(request: Request):
 
     requested_model = body.get("model") or "auto"
     if requested_model in ("auto", "default"):
-        selected_model, reason = select_model_for_prompt(last_user_text)
+        try:
+            selected_model, reason = select_model_for_prompt(last_user_text)
+        except FileNotFoundError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Infinity está en línea, pero no hay modelos GGUF instalados para responder. Instala un modelo compatible y vuelve a intentarlo.",
+            ) from exc
     else:
         selected_model, reason = requested_model, "Selección manual"
 
@@ -1494,11 +1525,18 @@ def platform_status_endpoint():
 
 @app.get("/modules/catalog")
 async def modules_catalog_endpoint():
-    rows = []
+    rows = [{"id": "terminal", "label": "Terminal local", "port": 0,
+             "url": "/terminal", "status": "available", "implemented": True,
+             "running": True, "managed_by_infinity": True}]
     registered = dict(REGISTRY.get("services", {}))
     registered.update(service_definitions())
-    for service_id, spec in registered.items():
-        state = service_status(service_id)
+    service_ids = list(registered)
+    # Status probing performs blocking socket/HTTP checks. Run outside the ASGI
+    # event loop so Infinity can answer its own /health probe while building
+    # this catalog (otherwise Infinity can report itself as a port conflict).
+    states = await asyncio.gather(*(asyncio.to_thread(service_status, service_id) for service_id in service_ids))
+    for service_id, state in zip(service_ids, states):
+        spec = registered[service_id]
         rows.append({
             "id": service_id,
             "label": spec.get("label", service_id),
@@ -1508,8 +1546,69 @@ async def modules_catalog_endpoint():
             "implemented": bool(spec.get("app")),
             "running": bool(state.get("listening")),
             "managed_by_infinity": bool(state.get("managed_by_infinity")),
+            "backend_available": state.get("backend_available"),
+            "model_loaded": state.get("model_loaded"),
         })
     return {"modules": rows, "host": "127.0.0.1", "extension_catalog": extension_catalog()}
+
+
+@app.get("/terminal", response_class=HTMLResponse)
+async def terminal_page():
+    return FileResponse(os.path.join(STATIC_DIR, "terminal.html"))
+
+
+@app.get("/api/terminal/home")
+async def terminal_home():
+    return {"cwd": str(MODULES_ROOT.parent.parent.resolve())}
+
+
+@app.post("/api/terminal/exec")
+async def terminal_exec(request: Request):
+    """Ejecuta comandos locales desde la terminal integrada de Infinity."""
+    peer = request.client.host if request.client else ""
+    if peer not in {"127.0.0.1", "::1", "localhost", "testclient"}:
+        raise HTTPException(status_code=403, detail="La terminal solo acepta conexiones locales.")
+    try:
+        data = await request.json()
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Se esperaba JSON.") from exc
+    command = str(data.get("command") or "").strip()
+    if not command:
+        raise HTTPException(status_code=400, detail="Escribe un comando.")
+    if len(command) > 8000:
+        raise HTTPException(status_code=413, detail="El comando supera el límite de 8000 caracteres.")
+    repo_root = MODULES_ROOT.parent.parent.resolve()
+    requested_cwd = Path(str(data.get("cwd") or repo_root)).expanduser()
+    if not requested_cwd.is_absolute():
+        requested_cwd = repo_root / requested_cwd
+    if not requested_cwd.is_dir():
+        raise HTTPException(status_code=400, detail="El directorio no existe.")
+    marker = "__INFINITY_TERMINAL_CWD__="
+    script = command + "\n__infinity_status=$?\nprintf '\n" + marker + "%s\n' \"$PWD\"\nexit $__infinity_status"
+    try:
+        command_env = os.environ.copy()
+        if os.getenv("TERMUX_VERSION") or os.getenv("ANDROID_ROOT"):
+            termux_lib = str(Path(sys.prefix) / "lib")
+            inherited_lib = command_env.get("LD_LIBRARY_PATH", "")
+            command_env["LD_LIBRARY_PATH"] = termux_lib + (os.pathsep + inherited_lib if inherited_lib else "")
+        process = await asyncio.create_subprocess_exec(
+            "bash", "--noprofile", "--norc", "-c", script,
+            cwd=str(requested_cwd), env=command_env,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+        )
+        output_bytes, _ = await asyncio.wait_for(process.communicate(), timeout=120)
+    except asyncio.TimeoutError:
+        process.kill()
+        await process.wait()
+        raise HTTPException(status_code=408, detail="El comando excedió 120 segundos y fue detenido.")
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"No se pudo iniciar bash: {exc}") from exc
+    output = output_bytes.decode("utf-8", "replace")
+    match = re.search(r"(?:^|\n)" + re.escape(marker) + r"([^\r\n]+)\s*$", output)
+    cwd = match.group(1) if match else str(requested_cwd)
+    if match:
+        output = output[:match.start()].rstrip("\r\n")
+    return {"output": output, "cwd": cwd, "exit_code": process.returncode}
 
 
 @app.post("/modules/action")

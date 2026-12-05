@@ -1,25 +1,18 @@
 from __future__ import annotations
 
-import hashlib
-import html
 import json
 import os
 import re
 import shutil
 import subprocess
-import tempfile
-import time
-import zipfile
+import urllib.request
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
-from starlette.background import BackgroundTask
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from .tools.inspeccionar_entorno import inspect_environment
-from modulos.Infinity.capability_inventory import module_tools
-from modulos.Infinity.offline_cache import cache_status
 
 app = FastAPI(title="Infinity Studio", version="2.0.0")
 WORKSPACE = Path(
@@ -34,14 +27,8 @@ class AndroidAppRequest(BaseModel):
     java_code: str | None = None
 
 
-class WebAppRequest(BaseModel):
-    name: str
-    app_type: str = "pwa"
-    description: str = "Aplicación creada con Infinity Studio"
-
 class ProjectBuildRequest(BaseModel):
     project: str
-    target: str = "apk"
     timeout_seconds: int = 300
 
 class ProjectFileRequest(BaseModel):
@@ -49,6 +36,11 @@ class ProjectFileRequest(BaseModel):
     path: str
     content: str
     confirm: bool = False
+
+
+class StudioTaskRequest(BaseModel):
+    task: str
+    project: str = ""
 
 
 
@@ -177,16 +169,12 @@ def _write_project(req: AndroidAppRequest) -> dict:
         '}\n',
         encoding="utf-8",
     )
-    gradle_properties = [
-        "org.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8",
-        "org.gradle.daemon=false",
-        "android.useAndroidX=true",
-        "kotlin.code.style=official",
-    ]
-    native_aapt2 = shutil.which("aapt2")
-    if native_aapt2 and os.getenv("TERMUX_VERSION"):
-        gradle_properties.append(f"android.aapt2FromMavenOverride={native_aapt2}")
-    (project_dir / "gradle.properties").write_text("\n".join(gradle_properties) + "\n", encoding="utf-8")
+    (project_dir / "gradle.properties").write_text(
+        "org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8\n"
+        "android.useAndroidX=true\n"
+        "kotlin.code.style=official\n",
+        encoding="utf-8",
+    )
     metadata = {
         "name": req.name.strip(),
         "slug": slug,
@@ -247,14 +235,21 @@ label{display:block;color:var(--silver);font-size:.88rem;margin:10px 0 5px}input
 button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a440);color:#15121a;font-weight:800;padding:11px 15px;border-radius:10px;cursor:pointer;margin-top:12px}button:disabled{opacity:.5;cursor:wait}
 .status{background:#0b0b12;border:1px solid #332b40;padding:12px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--silver);min-height:44px}
 .project{padding:11px;border:1px solid #30293a;border-radius:10px;margin-top:8px;background:#0e0d15}.project strong{color:var(--gold2)}.small{font-size:.8rem;color:var(--muted)}
+.fusion-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.fusion-filter{margin:0;padding:8px 12px;background:#111019;color:var(--silver);border:1px solid var(--border)}.fusion-filter[aria-pressed=true]{background:var(--gold);color:#15121a}
+.fusion-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fusion-area{border:1px solid #332b40;border-radius:13px;padding:14px;background:#0e0d15}.fusion-area h3{margin:0;color:var(--gold2)}.fusion-area>p{margin:6px 0 12px;font-size:.86rem}.fusion-feature{border-top:1px solid #292431;padding:10px 0}.fusion-feature-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.fusion-feature strong{font-size:.92rem}.fusion-feature p{font-size:.82rem;margin:5px 0}.fusion-badge{font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;border:1px solid #4b4058;border-radius:999px;padding:3px 8px;white-space:nowrap;color:var(--silver)}.fusion-badge.available{color:var(--green);border-color:#286443}.fusion-badge.partial{color:var(--gold2);border-color:#77612c}.fusion-badge.planned{color:#c7a8ff;border-color:#5c4677}.fusion-badge.excluded{color:#a8a4ac}.fusion-phase{border-left:2px solid var(--gold);padding:4px 0 9px 12px;margin:9px 0}.fusion-phase strong{color:var(--gold2)}.fusion-phase ul{margin:7px 0;color:var(--muted);padding-left:20px}.fusion-services{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px}.fusion-service{border:1px solid #40354d;border-radius:11px;padding:11px;background:#0e0d15;color:var(--silver);text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:8px}.fusion-service:hover{border-color:var(--gold);color:var(--gold2)}.fusion-service button,.fusion-service-action{margin:0;padding:7px 10px;border:1px solid var(--gold);border-radius:8px;background:#211b10;color:var(--gold2);font:inherit;font-weight:700;text-decoration:none}.fusion-service button{cursor:pointer}.fusion-service .state{font-size:.76rem;color:var(--muted)}.fusion-constraints{display:grid;gap:6px;color:var(--muted);font-size:.84rem}
 @media(max-width:720px){.grid,.tool-groups{grid-template-columns:1fr}.wide{grid-column:auto}header{position:static}}
+@media(max-width:720px){.fusion-grid{grid-template-columns:1fr}.fusion-feature-head{align-items:flex-start}}
 </style>
 </head>
 <body>
 <header><div class="brand">∞ INFINITY STUDIO</div><div class="sub">Entorno de creación y desarrollo · Puerto 4443</div>
-<nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4442/">Taller / Tools</a><a href="http://127.0.0.1:4447/">Media</a><a href="http://127.0.0.1:4451/">MCP · Skills</a><a href="http://127.0.0.1:3333/">Catálogo de aplicaciones</a></nav></header>
+<nav><a href="#fusion-hub">Plan Fusion</a><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4442/">Taller / Tools</a><a href="http://127.0.0.1:4447/">Media</a><a href="http://127.0.0.1:4450/">Archivos</a><a href="http://127.0.0.1:4451/">MCP · Skills</a><a href="http://127.0.0.1:4454/">Alpha</a></nav></header>
 <main><section class="grid">
 <div class="card wide"><h1>Studio: desarrollo y creación</h1><p>Comprueba las herramientas instaladas y crea estructuras de proyectos Android. La creación genera archivos fuente; no afirma que la app compile hasta pasar una compilación real.</p><div id="summary" class="status">Leyendo el entorno…</div></div>
+<section class="card wide" id="fusion-hub"><h1>Módulos de Infinity</h1><p>Estado en vivo de los servicios registrados. Abre un módulo activo o inícialo con confirmación.</p>
+<button id="reloadModules" type="button">Actualizar módulos</button><div id="fusion-services" class="fusion-services"><div class="status">Consultando servicios…</div></div><div id="fusion-constraints" class="fusion-constraints" style="margin-top:12px"></div>
+<div id="fusion-filters" class="fusion-toolbar" role="group" aria-label="Filtrar áreas"></div><div id="fusion-areas" class="fusion-grid"><div class="status">Cargando plan de integración…</div></div>
+<h2 style="margin-top:22px">Fases de implementación</h2><div id="fusion-phases"></div><p class="small"><a href="/integration-plan" style="color:var(--gold2)">Ver plan en JSON</a> · Detalle: FUSION_PLAN.md</p></section>
 <div class="card"><h2>Herramientas del dispositivo</h2><div id="tools" class="tool-groups"></div><button id="refresh" type="button">Actualizar diagnóstico</button></div>
 <div class="card"><h2>SDK Android</h2><div id="sdk" class="status">Consultando…</div><p class="small">La instalación de SDKs o dependencias requiere una acción explícita fuera de esta inspección.</p></div>
 <div class="card"><h2>Crear proyecto Android</h2><form id="create">
@@ -265,12 +260,42 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <button id="submit" type="submit">Crear estructura del proyecto</button></form></div>
 <div class="card"><h2>Resultado</h2><div id="result" class="status">Todavía no se ha creado ningún proyecto desde esta sesión.</div></div>
 <div class="card wide"><h2>Motor Cognitivo de Infinity · GitHub</h2><p>Indexa archivos, símbolos y dependencias; conserva decisiones y revisa GitHub/main cada 5 minutos mientras Studio está abierto. El análisis no sobrescribe el clon local; la actualización local requiere confirmación.</p><div id="cognitiveStatus" class="status">Consultando motor…</div><button id="cognitiveScan" type="button">Analizar repositorio</button><button id="githubSync" type="button">Sincronizar cambios de GitHub</button><button id="githubPull" type="button">Aplicar cambios al clon local</button><div id="githubChanges" class="status" style="margin-top:10px">Cambios recientes pendientes de consulta.</div></div>
-<div class="card wide"><h2>Biblioteca de herramientas y motores</h2><p>Funciones conectadas a los endpoints actuales y componentes de referencia identificados en KDF-STUDIO-TOOLS, KDF-Tools y studio-ao-imagen. Una referencia no se presenta como ejecutable hasta integrar y validar su adaptador.</p><div id="capabilities" class="status">Cargando catálogo de funciones…</div><button id="reloadCapabilities" type="button">Actualizar biblioteca</button></div>
-<div class="card wide"><h2>Crear Web / PWA</h2><p>Genera un proyecto Vite + React 19 + TypeScript + Tailwind. La opción PWA incluye manifiesto y service worker. La descarga ZIP excluye node_modules, .git, build y archivos .env.</p><label for="webName">Nombre del proyecto</label><input id="webName" placeholder="Mi aplicación"><label for="webType">Tipo</label><select id="webType"><option value="pwa">PWA instalable</option><option value="web">Aplicación web</option></select><button id="createWeb" type="button">Crear proyecto web</button><button id="buildWeb" type="button">Instalar dependencias y compilar</button><div id="webStatus" class="status">Listo para crear.</div></div>
-<div class="card wide"><h2>Proyectos de Studio</h2><div id="projects" class="status">Cargando proyectos…</div><div class="small" style="margin-top:12px">Compilación local: Studio resuelve dependencias Gradle automáticamente; en Termux usa AAPT2 nativo y límites de memoria adaptados.</div><label for="buildProject">Proyecto a compilar</label><select id="buildProject"><option value="">Selecciona un proyecto</option></select><select id="buildTarget"><option value="apk">APK Debug</option><option value="aab">AAB Release (sin firma de publicación)</option></select><button id="buildProjectBtn" type="button">Compilar</button><button id="reloadProjects" type="button">Actualizar proyectos</button></div>
-<div class="card wide"><h2>Explorador y editor de código</h2><p>Abre archivos de un proyecto generado por Studio. Guardar exige confirmación y crea una copia de respaldo antes de escribir.</p><label for="editorProject">Proyecto</label><select id="editorProject"><option value="">Selecciona un proyecto</option></select><button id="loadProjectFiles" type="button">Cargar archivos</button><label for="editorFile">Archivo</label><select id="editorFile"><option value="">Selecciona un archivo</option></select><textarea id="editorContent" spellcheck="false" placeholder="El contenido del archivo aparecerá aquí."></textarea><button id="readProjectFile" type="button">Abrir archivo</button><button id="saveProjectFile" type="button">Guardar cambios</button><div id="editorStatus" class="status" style="margin-top:10px">Editor listo.</div></div></section></main>
+<div class="card wide"><h2>Funciones de Studio</h2><p>Acciones disponibles desde este módulo. Algunas requieren SDK o backend local.</p><div id="capabilities" class="status">Cargando funciones…</div><button id="reloadCapabilities" type="button">Actualizar funciones</button></div>
+<div class="card wide"><h2>Proyectos de Studio</h2><div id="projects" class="status">Cargando proyectos…</div><div class="small" style="margin-top:12px">Compilación local (offline): requiere JDK, Gradle, Android SDK y dependencias Gradle ya disponibles.</div><label for="buildProject">Proyecto a compilar</label><select id="buildProject"><option value="">Selecciona un proyecto</option></select><button id="buildProjectBtn" type="button">Compilar APK Debug</button><button id="reloadProjects" type="button">Actualizar proyectos</button></div>
+<div class="card wide"><h2>Explorador y editor de código</h2><p>Abre archivos de un proyecto generado por Studio. Guardar exige confirmación y crea una copia de respaldo antes de escribir.</p><label for="editorProject">Proyecto</label><select id="editorProject"><option value="">Selecciona un proyecto</option></select><button id="loadProjectFiles" type="button">Cargar archivos</button><label for="editorFile">Archivo</label><select id="editorFile"><option value="">Selecciona un archivo</option></select><textarea id="editorContent" spellcheck="false" placeholder="El contenido del archivo aparecerá aquí."></textarea><button id="readProjectFile" type="button">Abrir archivo</button><button id="saveProjectFile" type="button">Guardar cambios</button><div id="editorStatus" class="status" style="margin-top:10px">Editor listo.</div></div>
+<div class="card wide"><h2>Acciones de desarrollo</h2><p>Inspecciona herramientas, revisa la sintaxis del proyecto o consulta su estado Git.</p><label for="taskProject">Proyecto</label><select id="taskProject"><option value="">Selecciona un proyecto</option></select><button id="inspectEnvironment" type="button">Inspeccionar entorno</button><button id="validateProject" type="button">Validar proyecto</button><button id="gitStatus" type="button">Consultar estado Git</button><div id="taskResult" class="status" style="margin-top:10px">Elige una acción.</div></div>
+<div class="card wide"><h2>Herramientas conectadas</h2><p>Funciones disponibles mediante los módulos existentes. Las acciones sensibles conservan su confirmación en el módulo responsable.</p><input id="mcpSearch" placeholder="Buscar función"><div id="mcpCatalog" class="status" style="margin-top:10px">Cargando funciones…</div></div></section></main>
 <script>
 const $=id=>document.getElementById(id);
+const fusionStatusLabel={available:"Disponible",partial:"Parcial",planned:"Planeado",excluded:"Fuera de alcance"};
+const infinityBase=location.protocol+"//"+location.hostname+":4445";
+async function loadFusionServices(){
+ const box=$("fusion-services");box.replaceChildren();
+ try{
+  const r=await fetch(infinityBase+"/modules/catalog");const data=await r.json();if(!r.ok)throw new Error(data.detail||("HTTP "+r.status));
+  for(const item of data.modules||[]){
+   const card=document.createElement("div");card.className="fusion-service";const meta=document.createElement("div");
+   const name=document.createElement("strong");name.textContent=item.label;const state=document.createElement("div");state.className="state";
+   const online=item.status==="available"||item.status==="degraded";const detail=item.id==="inference"?(item.backend_available?(item.model_loaded?"Modelo listo":"En línea · sin modelo local"):"Backend no disponible"):online?"En línea · "+item.port:item.status==="port_conflict"?"Puerto ocupado · "+item.port:item.implemented?"Apagado · "+item.port:"Sin interfaz";state.textContent=detail;meta.append(name,state);card.appendChild(meta);
+   if(online){const open=document.createElement("a");open.className="fusion-service-action";open.href=item.url;open.textContent="Abrir";card.appendChild(open)}
+   else if(item.implemented&&item.status!=="port_conflict"){
+    const start=document.createElement("button");start.type="button";start.textContent="Iniciar";start.onclick=async()=>{if(!confirm("¿Iniciar "+item.label+" en el puerto registrado "+item.port+"?"))return;start.disabled=true;start.textContent="Iniciando…";try{const response=await fetch(infinityBase+"/modules/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({service:item.id,action:"start",confirm:true})});const result=await response.json();if(!response.ok)throw new Error(result.detail?.detail||result.detail||("HTTP "+response.status));await loadFusionServices()}catch(e){state.textContent="No inició: "+e.message;start.disabled=false;start.textContent="Reintentar"}};card.appendChild(start)
+   }
+   box.appendChild(card)
+  }
+  if(!(data.modules||[]).length)box.textContent="Infinity no reportó módulos registrados.";
+ }catch(e){box.textContent="No se pudo consultar Infinity: "+e.message}
+}
+async function loadIntegrationPlan(){
+ const r=await fetch("/integration-plan");const plan=await r.json();if(!r.ok)throw new Error(plan.detail||("HTTP "+r.status));
+ loadFusionServices();
+ const constraints=$("fusion-constraints");constraints.replaceChildren();for(const text of plan.constraints||[]){const line=document.createElement("div");line.textContent="• "+text;constraints.appendChild(line)}
+ const filters=$("fusion-filters"),areas=$("fusion-areas");filters.replaceChildren();areas.replaceChildren();const allAreas=[{id:"all",name:"Todas"},...(plan.areas||[])];let selected="all";
+ const draw=()=>{areas.replaceChildren();for(const area of (plan.areas||[]).filter(x=>selected==="all"||x.id===selected)){const card=document.createElement("article");card.className="fusion-area";const title=document.createElement("h3");title.textContent=area.name;card.appendChild(title);const summary=document.createElement("p");summary.textContent=area.summary;card.appendChild(summary);for(const feature of area.features||[]){const row=document.createElement("div");row.className="fusion-feature";const head=document.createElement("div");head.className="fusion-feature-head";const name=document.createElement("strong");name.textContent=feature.name;const badge=document.createElement("span");badge.className="fusion-badge "+feature.status;badge.textContent=fusionStatusLabel[feature.status]||feature.status;head.append(name,badge);row.appendChild(head);const detail=document.createElement("p");detail.textContent=feature.detail+" · Prioridad: "+feature.priority;row.appendChild(detail);card.appendChild(row)}areas.appendChild(card)}};
+ for(const area of allAreas){const button=document.createElement("button");button.className="fusion-filter";button.type="button";button.textContent=area.name;button.setAttribute("aria-pressed",String(area.id===selected));button.onclick=()=>{selected=area.id;for(const b of filters.children)b.setAttribute("aria-pressed",String(b===button));draw()};filters.appendChild(button)}draw();
+ const phases=$("fusion-phases");phases.replaceChildren();for(const phase of plan.phases||[]){const block=document.createElement("div");block.className="fusion-phase";const head=document.createElement("strong");head.textContent="Fase "+phase.id+" · "+phase.name+" · "+(phase.status==="current"?"base":phase.status==="next"?"siguiente":"planeada");block.appendChild(head);const list=document.createElement("ul");for(const item of phase.items||[]){const li=document.createElement("li");li.textContent=item;list.appendChild(li)}block.appendChild(list);phases.appendChild(block)}
+}
+loadIntegrationPlan().catch(e=>$("fusion-areas").textContent="No se pudo cargar el plan: "+e.message);
 async function loadTools(){
  const r=await fetch("/tools");const d=await r.json();
  $("summary").textContent="Plataforma: "+d.platform+" · Arquitectura: "+d.architecture+" · Python: "+d.python+"\nDirectorio: "+d.workspace;
@@ -338,19 +363,6 @@ async function loadCapabilities(){
   box.appendChild(section);
  }
 }
-async function buildWebProject(){
- const name=$("webName").value.trim();if(!name)throw new Error("Escribe el nombre del proyecto.");
- const r=await fetch("/build-web",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({project:name,timeout_seconds:900})});
- const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
- $("webStatus").textContent=JSON.stringify(d,null,2);
-}
-async function createWebProject(){
- const name=$("webName").value.trim();if(!name)throw new Error("Escribe el nombre del proyecto.");
- const r=await fetch("/create-web-app",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,app_type:$("webType").value})});
- const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
- $("webStatus").textContent=JSON.stringify(d,null,2)+"\nExportar ZIP: "+d.export_url;
- await loadProjects();
-}
 async function loadProjects(){
  const r=await fetch("/projects");const d=await r.json();$("projects").replaceChildren();
  const select=$("buildProject");select.replaceChildren(new Option("Selecciona un proyecto",""));
@@ -360,21 +372,28 @@ async function loadProjects(){
   const el=document.createElement("div");el.className="project";const name=document.createElement("strong");name.textContent=p.name;const meta=document.createElement("div");meta.className="small";meta.textContent=(p.package||"Sin paquete")+" · "+(p.language||"Fuente")+" · "+p.path;el.append(name,meta);$("projects").appendChild(el);
   select.appendChild(new Option(p.name,p.slug));
   $("editorProject").appendChild(new Option(p.name,p.slug));
+  $("taskProject").appendChild(new Option(p.name,p.slug));
  }
 }
-$("refresh").onclick=()=>loadTools().catch(e=>$("summary").textContent=e.message);
+async function loadMcpCatalog(){
+ const box=$("mcpCatalog");try{const r=await fetch("/mcp-catalog");const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));const tools=d.tools||[];
+ const render=()=>{box.replaceChildren();const q=$("mcpSearch").value.trim().toLowerCase();const matches=tools.filter(x=>[x.name,x.origin,x.description].join(" ").toLowerCase().includes(q));for(const item of matches){const row=document.createElement("div");row.className="tool";const left=document.createElement("span");left.textContent=(item.description||item.name)+" · "+(item.origin||"origen desconocido");const right=document.createElement("span");right.className="pill "+(item.active?"good":"bad");right.textContent=(item.active?"Disponible":"Desactivada")+(item.requires_confirmation?" · pide confirmación":" · consulta");row.append(left,right);box.appendChild(row)}if(!matches.length)box.textContent="No hay funciones que coincidan."};render();$("mcpSearch").oninput=render;
+ }catch(e){box.textContent="Catálogo MCP no disponible: "+e.message}}
+async function runStudioTask(task){const project=$("taskProject").value;if(["validate_project","git_status"].includes(task)&&!project)throw new Error("Selecciona un proyecto.");const box=$("taskResult");box.textContent="Trabajando…";const r=await fetch("/tasks/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({task,project})});const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));if(task==="environment"){const env=d.result||{},available=Object.values(env.tools||{}).flatMap(group=>Object.values(group)).filter(x=>x.available).length;box.textContent="Entorno: "+(env.platform||"desconocido")+" · "+(env.architecture||"")+"\nHerramientas disponibles: "+available+"\nSDK Android: "+(env.android_sdk?.exists?"disponible":"no configurado")}else if(task==="validate_project"){const invalid=(d.files||[]).filter(x=>!x.valid);box.textContent="Archivos revisados: "+d.checked+" · válidos: "+d.valid+" · con errores: "+invalid.length+(invalid.length?"\n"+invalid.map(x=>x.path+": "+x.error).join("\n"):"")}else{box.textContent=d.status||"No se recibió estado Git."}}
+$("refresh").onclick=()=>loadTools().catch(e=>$("summary").textContent=e.message);$("reloadModules").onclick=()=>loadFusionServices();loadTools().catch(e=>$("summary").textContent=e.message);
 $("reloadProjects").onclick=()=>loadProjects().catch(e=>$("projects").textContent=e.message);
-$("createWeb").onclick=()=>createWebProject().catch(e=>$("webStatus").textContent=e.message);
-$("buildWeb").onclick=()=>buildWebProject().catch(e=>$("webStatus").textContent=e.message);
 $("loadProjectFiles").onclick=()=>loadProjectFilesAction().catch(e=>$("editorStatus").textContent=e.message);
 $("readProjectFile").onclick=()=>readProjectFileAction().catch(e=>$("editorStatus").textContent=e.message);
 $("saveProjectFile").onclick=()=>saveProjectFileAction().catch(e=>$("editorStatus").textContent=e.message);
+$("inspectEnvironment").onclick=()=>runStudioTask("environment").catch(e=>$("taskResult").textContent=e.message);
+$("validateProject").onclick=()=>runStudioTask("validate_project").catch(e=>$("taskResult").textContent=e.message);
+$("gitStatus").onclick=()=>runStudioTask("git_status").catch(e=>$("taskResult").textContent=e.message);
 $("buildProjectBtn").onclick=async()=>{
  const project=$("buildProject").value;
  if(!project){$("result").textContent="Selecciona primero un proyecto.";return;}
- $("buildProjectBtn").disabled=true;$("result").textContent="Ejecutando Gradle y resolviendo dependencias…";
+ $("buildProjectBtn").disabled=true;$("result").textContent="Ejecutando Gradle en modo offline…";
  try{
-  const r=await fetch("/build",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({project,target:$("buildTarget").value,timeout_seconds:600})});
+  const r=await fetch("/build",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({project,timeout_seconds:300})});
   const d=await r.json();$("result").textContent=JSON.stringify(d,null,2);
   if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
  }catch(e){$("result").textContent="La compilación no se completó: "+e.message;}
@@ -391,7 +410,7 @@ $("create").onsubmit=async e=>{
  }catch(err){$("result").textContent="No se pudo crear el proyecto: "+err.message;}
  finally{$("submit").disabled=false;}
 };
-loadTools().catch(e=>$("summary").textContent=e.message);loadProjects().catch(e=>$("projects").textContent=e.message);$("reloadCapabilities").onclick=()=>loadCapabilities().catch(e=>$("capabilities").textContent=e.message);loadCapabilities().catch(e=>$("capabilities").textContent=e.message);
+loadMcpCatalog();loadTools().catch(e=>$("summary").textContent=e.message);loadProjects().catch(e=>$("projects").textContent=e.message);$("reloadCapabilities").onclick=()=>loadCapabilities().catch(e=>$("capabilities").textContent=e.message);loadCapabilities().catch(e=>$("capabilities").textContent=e.message);
 $("cognitiveScan").onclick=async()=>{ $("cognitiveScan").disabled=true;$("cognitiveStatus").textContent="Analizando archivos y dependencias…";try{const result=await cognitiveRequest("/cognitive/scan","POST");$("cognitiveStatus").textContent=JSON.stringify(result,null,2);await loadCognitive()}catch(e){$("cognitiveStatus").textContent=e.message}finally{$("cognitiveScan").disabled=false}};
 $("githubSync").onclick=async()=>{ $("githubSync").disabled=true;$("githubChanges").textContent="Consultando GitHub…";try{const result=await cognitiveRequest("/cognitive/github/sync","POST");$("githubChanges").textContent=JSON.stringify(result,null,2);await loadCognitive()}catch(e){$("githubChanges").textContent=e.message}finally{$("githubSync").disabled=false}};
 loadCognitive().catch(e=>$("cognitiveStatus").textContent=e.message);autoSyncGithub();setInterval(autoSyncGithub,300000);
@@ -410,63 +429,108 @@ def list_tools():
     return inspect_environment()
 
 
+@app.get("/integration-plan")
+def integration_plan():
+    """Plan de fusión de Studio servido por el servicio existente de este módulo."""
+    plan_path = Path(__file__).with_name("fusion_plan.json")
+    try:
+        return json.loads(plan_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=500, detail=f"No se pudo cargar el plan Fusion: {exc}") from exc
+
+
+@app.get("/mcp-catalog")
+def mcp_catalog():
+    """Lee el catálogo del servidor MCP ya existente; Studio no inicia otro servidor."""
+    request = urllib.request.Request("http://127.0.0.1:4451/api/catalog", headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=4) as response:
+            data = json.loads(response.read(1_000_000).decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"MCP 4451 no disponible: {exc}") from exc
+    return {"tools": data.get("tools", []), "total": data.get("total", 0), "source": "MCP 4451"}
+
+
+@app.get("/tasks")
+def list_studio_tasks():
+    return {"tasks": [
+        {"id": "environment", "name": "Inspeccionar entorno", "requires_project": False, "read_only": True},
+        {"id": "validate_project", "name": "Validar archivos del proyecto", "requires_project": True, "read_only": True},
+        {"id": "git_status", "name": "Consultar estado Git", "requires_project": True, "read_only": True},
+    ], "accepts_shell": False}
+
+
+@app.post("/tasks/run")
+def run_studio_task(req: StudioTaskRequest):
+    if req.task == "environment":
+        return {"task": req.task, "result": inspect_environment()}
+    slug = _project_slug(req.project)
+    project_dir = (WORKSPACE / slug).resolve()
+    if project_dir.parent != WORKSPACE.resolve() or not project_dir.is_dir():
+        raise HTTPException(status_code=404, detail="No existe ese proyecto.")
+    if req.task == "git_status":
+        git = shutil.which("git")
+        if not git:
+            raise HTTPException(status_code=503, detail="Git no está instalado.")
+        check = subprocess.run([git, "-C", str(project_dir), "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=8, check=False)
+        if check.returncode or Path(check.stdout.strip()).resolve() != project_dir:
+            raise HTTPException(status_code=400, detail="El proyecto no es la raíz de un repositorio Git.")
+        status = subprocess.run([git, "-C", str(project_dir), "status", "--short", "--branch"], capture_output=True, text=True, timeout=8, check=False)
+        if status.returncode:
+            raise HTTPException(status_code=400, detail="Git no pudo consultar el estado del proyecto.")
+        return {"task": req.task, "project": slug, "status": status.stdout.strip() or "working tree limpio"}
+    if req.task == "validate_project":
+        valid_suffixes = {".json", ".yaml", ".yml", ".py", ".js", ".mjs", ".cjs", ".sh", ".bash"}
+        results = []
+        for base, dirs, names in os.walk(project_dir):
+            dirs[:] = [d for d in dirs if d not in {".git", ".gradle", "build", ".idea", ".infinity-backups"}]
+            for name in sorted(names):
+                path = Path(base) / name
+                if path.is_symlink() or path.suffix.casefold() not in valid_suffixes:
+                    continue
+                if len(results) >= 300:
+                    break
+                relative = path.relative_to(project_dir).as_posix()
+                try:
+                    content = path.read_text(encoding="utf-8")
+                    suffix = path.suffix.casefold()
+                    if suffix == ".json":
+                        json.loads(content)
+                    elif suffix in {".yaml", ".yml"}:
+                        import yaml
+                        yaml.safe_load(content)
+                    elif suffix == ".py":
+                        import ast
+                        ast.parse(content, filename=relative)
+                    elif suffix in {".js", ".mjs", ".cjs"} and shutil.which("node"):
+                        check = subprocess.run(["node", "--check", "-"], input=content, text=True, capture_output=True, timeout=10, check=False)
+                        if check.returncode:
+                            raise ValueError((check.stdout + check.stderr)[-600:])
+                    elif suffix in {".sh", ".bash"}:
+                        check = subprocess.run(["bash", "-n"], input=content, text=True, capture_output=True, timeout=10, check=False)
+                        if check.returncode:
+                            raise ValueError((check.stdout + check.stderr)[-600:])
+                    results.append({"path": relative, "valid": True})
+                except Exception as exc:
+                    results.append({"path": relative, "valid": False, "error": str(exc)[:800]})
+        return {"task": req.task, "project": slug, "checked": len(results), "valid": sum(1 for x in results if x["valid"]), "files": results}
+    raise HTTPException(status_code=404, detail="Tarea no permitida.")
+
+
 @app.get("/tool-catalog")
 def tool_catalog():
-    """Inventario real de herramientas Studio; distingue código disponible de referencias aún no adaptadas."""
-    root = Path(__file__).resolve().parent
-    groups = []
-    local_tools = []
-    for folder in (root / "tools", root / "suite"):
-        if folder.is_dir():
-            for item in sorted(folder.rglob("*")):
-                if item.is_file() and item.suffix.lower() in {".py", ".sh", ".json"}:
-                    rel = item.relative_to(root).as_posix()
-                    local_tools.append({
-                        "name": rel,
-                        "description": "Archivo disponible en el repositorio; no se ejecuta automáticamente.",
-                        "status": "available",
-                        "status_label": "Código disponible · ejecución controlada",
-                    })
-    groups.append({"name": "Herramientas locales de Studio", "items": local_tools})
-    groups.append({"name": "Funciones de KDF-STUDIO-TOOLS / KDF-Tools", "items": [
-        {"name": "Constructor de proyectos Android", "description": "Crear estructura Kotlin/Java desde /create-android-app.", "status": "available", "status_label": "API disponible"},
-        {"name": "Compilación APK Debug / AAB Release", "description": "Gradle resuelve dependencias, usa AAPT2 nativo en Termux y verifica el artefacto generado.", "status": "available", "status_label": "API disponible · firma de publicación AAB pendiente"},
-        {"name": "Constructor Web / PWA", "description": "Genera Vite + React 19 + TypeScript + Tailwind, instala dependencias, compila y exporta ZIP.", "status": "available", "status_label": "API disponible · requiere conexión al instalar dependencias"},
-        {"name": "Inspección del entorno", "description": "Git, Python, Node/npm, Java/Kotlin, Gradle, ADB/Fastboot, AAPT/AAPT2/AIDL, firma, multimedia y SDK Android.", "status": "available", "status_label": "API disponible"},
-        {"name": "Orquestador de agentes, visor de código y terminal", "description": "Componentes encontrados en el código Android de KDF-STUDIO-TOOLS; falta adaptador web validado.", "status": "reference_only", "status_label": "Referencia · no conectada"},
-        {"name": "Antigravity CLI y autocorrección", "description": "Referencias encontradas en Studio APK; no se ejecuta como herramienta Python de Termux.", "status": "reference_only", "status_label": "Referencia · no conectada"},
-    ]})
-    groups.append({"name": "Funciones de Studio AO Imagen", "items": [
-        {"name": "Editor por capas, proyectos, proveedores IA y cola de generación", "description": "Funciones identificadas en studio-ao-imagen; requieren integrar proveedor y almacenamiento al servicio Media.", "status": "reference_only", "status_label": "Pendiente de integración"},
-    ]})
-    groups.append({"name": "Funciones Android de KDF-STUDIO-TOOLS", "items": [
-        {"name": "Preferencias, temas, navegación y categorías", "description": "Estado Compose, categorías de dispositivo, marca, procesador y modo de conexión.", "status": "android_reference", "status_label": "Android · integrar en APK"},
-        {"name": "Escaneo de entorno y detección automática de endpoints", "description": "Inicialización de preferencias, descubrimiento multi-link y selección de endpoint.", "status": "reference_only", "status_label": "Adaptador pendiente"},
-        {"name": "Selección de modelos IA locales y consulta del orquestador", "description": "Catálogo de modelos, selección de motor local y balanceo de inferencia.", "status": "reference_only", "status_label": "Adaptador pendiente"},
-        {"name": "Función 1 · catálogo, diagnóstico USB y órdenes", "description": "Catálogo de servicios, diagnóstico USB, folio y flujo comercial; pagos requieren proveedor seguro.", "status": "reference_only", "status_label": "Referencia · no conectada"},
-        {"name": "Función 2 · ejecución de servicio IA", "description": "Enrutamiento de solicitudes de servicio a IA y presentación de resultados.", "status": "reference_only", "status_label": "Adaptador pendiente"},
-        {"name": "Función 3 · operaciones de reparación USB", "description": "Selección de plataforma/operación y comandos personalizados; no se habilitan escrituras ni flasheos automáticos.", "status": "restricted", "status_label": "Restringida · diseño seguro pendiente"},
-        {"name": "Función 4 · sincronización de cuentas", "description": "Sincronización de cuentas; requiere bóveda criptográfica segura y consentimiento.", "status": "restricted", "status_label": "Seguridad pendiente"},
-        {"name": "Función 5 · verificación DNS y AdGuard", "description": "Comprobación de configuración DNS y filtrado.", "status": "reference_only", "status_label": "Adaptador pendiente"},
-        {"name": "Agentes ANC Relay y bitácora", "description": "Selección de agente, eventos de misión y consulta de bitácora.", "status": "reference_only", "status_label": "Adaptador pendiente"},
-        {"name": "Observabilidad, telemetría y métricas", "description": "Métricas locales de rendimiento, batería, memoria, temperatura y estado.", "status": "partial", "status_label": "Parcial · depende del dispositivo"},
-        {"name": "RAG y búsqueda vectorial", "description": "Búsqueda semántica y resultados recuperados desde la base vectorial.", "status": "available", "status_label": "Disponible en núcleo Infinity"},
-        {"name": "Voz · reconocimiento, TTS y lectura automática", "description": "Reconocimiento de voz, síntesis y reproducción automática.", "status": "partial", "status_label": "Parcial · permisos Android pendientes"},
-        {"name": "Adjuntar archivos y compartir conversación/logs", "description": "Adjuntos, exportación ZIP y exportación de conversaciones y bitácoras.", "status": "reference_only", "status_label": "Adaptador pendiente"},
-        {"name": "Compilación APK en Termux", "description": "Compilar proyectos Android con Gradle y verificar artefactos.", "status": "available", "status_label": "API de compilación disponible"},
-        {"name": "Preflight de permisos Android", "description": "Revisar permisos requeridos antes de activar funciones USB, voz o segundo plano.", "status": "reference_only", "status_label": "Integración APK pendiente"},
-        {"name": "Editor YAML y visor de scripts", "description": "Inspección de configuración y scripts con validación antes de guardar.", "status": "partial", "status_label": "Editor web disponible"},
-        {"name": "Servicio Android foreground y notificaciones", "description": "KdfForegroundOrchestratorService para operación persistente visible con notificación.", "status": "android_reference", "status_label": "Código Android · integrar en APK"},
-        {"name": "Comandos Cloud Shell y comandos personalizados", "description": "Ejecución arbitraria de comandos en el origen; no se conecta al runtime allowlisted.", "status": "blocked", "status_label": "Bloqueado · no ejecutar comandos arbitrarios"},
-        {"name": "Modo seguro, bloqueadores, limpieza y EDL", "description": "Funciones heredadas de reparación con efectos sobre el dispositivo.", "status": "restricted", "status_label": "Solo revisión manual y permisos explícitos"},
-        {"name": "StressLab · CPU/RAM/almacenamiento/red y pruebas APK", "description": "Banco de estrés con riesgo de sobrecalentamiento, consumo y bloqueo del dispositivo.", "status": "restricted", "status_label": "Sandbox y límites térmicos pendientes"},
-    ]})
-    groups.append({"name": "Componentes visuales y modelos KDF Studio", "items": [
-        {"name": "KdfStudioCompleteScreen y KdfSuperLuxAoScreens", "description": "Pantallas Compose completas y componentes premium de referencia para la APK.", "status": "android_reference", "status_label": "Referencia visual"},
-        {"name": "KdfOrchestratorScreens y KdfScreens", "description": "Pantallas de orquestación, herramientas, diagnóstico y navegación.", "status": "android_reference", "status_label": "Referencia visual"},
-        {"name": "KdfViewModel y KdfModels", "description": "Estado de UI, operaciones, modelos de dispositivo, métricas y resultados.", "status": "android_reference", "status_label": "Modelo Android de referencia"},
-    ]})
-    return {"module": "studio", "groups": groups, "policy": {"auto_execute_discovered_code": False, "build_requires_validation": True}}
+    """Catálogo de acciones de usuario respaldadas por rutas reales, nunca de archivos ejecutables."""
+    environment = inspect_environment()
+    sdk_ready = bool(environment.get("android_sdk", {}).get("exists"))
+    build_ready = bool(shutil.which("gradle") and shutil.which("java") and sdk_ready)
+    return {"module": "studio", "groups": [{"name": "Acciones de desarrollo", "items": [
+        {"name": "Crear proyecto Android", "description": "Genera una estructura Kotlin o Java desde el formulario de proyectos.", "status": "available", "status_label": "Disponible"},
+        {"name": "Editar archivos del proyecto", "description": "Abrir, validar y guardar con confirmación y copia de respaldo.", "status": "available", "status_label": "Disponible"},
+        {"name": "Validar proyecto", "description": "Comprueba JSON, YAML, Python, JavaScript y shell de forma estática.", "status": "available", "status_label": "Disponible"},
+        {"name": "Consultar estado Git", "description": "Muestra cambios de un proyecto que tenga Git en su raíz.", "status": "available", "status_label": "Disponible si el proyecto usa Git"},
+        {"name": "Compilar APK Debug", "description": "Compilación local offline.", "status": "available" if build_ready else "blocked", "status_label": "SDK listo" if build_ready else "Requiere JDK, Gradle y Android SDK"},
+        {"name": "Ver herramientas MCP conectadas", "description": "Consulta el catálogo del módulo MCP existente.", "status": "available", "status_label": "Disponible"},
+    ]}], "policy": {"execute_arbitrary_scripts": False, "build_requires_validation": True}}
 
 
 @app.get("/projects")
@@ -560,6 +624,9 @@ def write_project_file(req: ProjectFileRequest):
             ast.parse(req.content, filename=req.path)
         elif suffix == ".json":
             json.loads(req.content)
+        elif suffix in {".yaml", ".yml"}:
+            import yaml
+            yaml.safe_load(req.content)
         elif suffix in {".js", ".mjs", ".cjs"} and shutil.which("node"):
             check = subprocess.run(["node", "--check", "-"], input=req.content, text=True,
                                    capture_output=True, timeout=12, check=False)
@@ -572,6 +639,10 @@ def write_project_file(req: ProjectFileRequest):
                 raise HTTPException(status_code=400, detail="Shell inválido: " + (check.stdout + check.stderr)[-1200:])
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=400, detail=f"JSON inválido: {exc}") from exc
+    except Exception as exc:
+        if target.suffix.casefold() in {".yaml", ".yml"}:
+            raise HTTPException(status_code=400, detail=f"YAML inválido: {exc}") from exc
+        raise
     target.parent.mkdir(parents=True, exist_ok=True)
     backup = None
     if target.exists():
@@ -581,7 +652,7 @@ def write_project_file(req: ProjectFileRequest):
     target.write_text(req.content, encoding="utf-8")
     return {"status": "saved", "project": _project_slug(req.project), "path": req.path,
             "backup": str(backup) if backup else None,
-            "validation": "syntax_checked" if suffix in {".py", ".json", ".js", ".sh", ".bash"} else "saved_build_required"}
+            "validation": "syntax_checked" if suffix in {".py", ".json", ".js", ".sh", ".bash", ".yaml", ".yml"} else "saved_build_required"}
 
 
 @app.post("/build")
@@ -601,100 +672,36 @@ def build_project(req: ProjectBuildRequest):
     if not inspect_environment()["android_sdk"]["exists"]:
         raise HTTPException(status_code=503, detail="Configura ANDROID_SDK_ROOT o ANDROID_HOME con un Android SDK válido.")
     timeout = max(60, min(int(req.timeout_seconds), 600))
-    build_env = os.environ.copy()
-    prefix = build_env.get("PREFIX", "")
-    if prefix:
-        sdk_default = Path(prefix) / "opt" / "android-sdk"
-        java_default = Path(prefix) / "lib" / "jvm" / "java-21-openjdk"
-        if not build_env.get("ANDROID_HOME") and sdk_default.is_dir():
-            build_env["ANDROID_HOME"] = str(sdk_default)
-        build_env.setdefault("ANDROID_SDK_ROOT", build_env.get("ANDROID_HOME", ""))
-        if not build_env.get("JAVA_HOME") and java_default.is_dir():
-            build_env["JAVA_HOME"] = str(java_default)
-    build_env["GRADLE_OPTS"] = (build_env.get("GRADLE_OPTS", "") + " -Dorg.gradle.daemon=false").strip()
-    if req.target not in {"apk", "aab"}:
-        raise HTTPException(status_code=422, detail="El destino debe ser apk o aab.")
-    gradle_task = "assembleDebug" if req.target == "apk" else "bundleRelease"
-    gradle_args = [gradle, "--no-daemon", "--stacktrace", gradle_task]
-    native_aapt2 = shutil.which("aapt2")
-    if native_aapt2 and "TERMUX_VERSION" in build_env:
-        gradle_args.insert(1, f"-Pandroid.aapt2FromMavenOverride={native_aapt2}")
     try:
         proc = subprocess.run(
-            gradle_args,
+            [gradle, "--no-daemon", "--offline", "assembleDebug"],
             cwd=project_dir,
             capture_output=True,
             text=True,
             timeout=timeout,
             check=False,
-            env=build_env,
         )
     except subprocess.TimeoutExpired as exc:
         raise HTTPException(status_code=504, detail=f"Gradle superó el límite de {timeout} segundos.") from exc
     except OSError as exc:
         raise HTTPException(status_code=500, detail=f"No se pudo ejecutar Gradle: {exc}") from exc
 
-    artifact = (
-        project_dir / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
-        if req.target == "apk"
-        else project_dir / "app" / "build" / "outputs" / "bundle" / "release" / "app-release.aab"
-    )
+    apk = project_dir / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
     log = ((proc.stdout or "") + "\n" + (proc.stderr or ""))[-12000:]
-    if proc.returncode != 0 or not artifact.is_file() or artifact.stat().st_size == 0:
+    if proc.returncode != 0 or not apk.is_file() or apk.stat().st_size == 0:
         return {
             "status": "build_failed",
-            "target": req.target,
             "exit_code": proc.returncode,
-            "artifact_created": False,
+            "apk_created": False,
             "log": log,
-            "hint": "Studio resuelve dependencias automáticamente. Para publicar un AAB release se requiere configurar una firma de publicación.",
+            "hint": "El modo offline requiere plugins y dependencias Gradle ya almacenados en caché.",
         }
-    try:
-        with zipfile.ZipFile(artifact) as archive:
-            corrupt_member = archive.testzip()
-        if corrupt_member:
-            return {"status": "artifact_invalid", "target": req.target,
-                    "artifact_created": True, "artifact_path": str(artifact),
-                    "verification": {"archive_valid": False, "corrupt_member": corrupt_member},
-                    "log": log}
-    except (OSError, zipfile.BadZipFile) as exc:
-        return {"status": "artifact_invalid", "target": req.target,
-                "artifact_created": True, "artifact_path": str(artifact),
-                "verification": {"archive_valid": False, "error": str(exc)[:500]},
-                "log": log}
-
-    signature = {"checked": False, "valid": None, "detail": "apksigner no está instalado."}
-    if req.target == "apk":
-        apksigner = shutil.which("apksigner")
-        if apksigner:
-            try:
-                checked = subprocess.run([apksigner, "verify", "--verbose", str(artifact)],
-                                         capture_output=True, text=True, timeout=20, check=False)
-                signature = {"checked": True, "valid": checked.returncode == 0,
-                             "detail": ((checked.stdout or "") + (checked.stderr or ""))[-2000:]}
-                if checked.returncode != 0:
-                    return {"status": "artifact_invalid", "target": req.target,
-                            "artifact_created": True, "artifact_path": str(artifact),
-                            "verification": {"archive_valid": True, "signature": signature},
-                            "log": log}
-            except (OSError, subprocess.TimeoutExpired) as exc:
-                signature = {"checked": True, "valid": None, "detail": str(exc)[:500]}
-
-    digest_builder = hashlib.sha256()
-    with artifact.open("rb") as artifact_stream:
-        for chunk in iter(lambda: artifact_stream.read(1024 * 1024), b""):
-            digest_builder.update(chunk)
-    digest = digest_builder.hexdigest()
     return {
         "status": "built",
-        "target": req.target,
         "exit_code": proc.returncode,
-        "artifact_created": True,
-        "artifact_path": str(artifact),
-        "artifact_size_bytes": artifact.stat().st_size,
-        "sha256": digest,
-        "signed": signature["valid"] if req.target == "apk" else False,
-        "verification": {"archive_valid": True, "signature": signature},
+        "apk_created": True,
+        "apk_path": str(apk),
+        "apk_size_bytes": apk.stat().st_size,
         "log": log,
     }
 
@@ -708,114 +715,6 @@ def create_app(req: AndroidAppRequest):
     except OSError as exc:
         raise HTTPException(status_code=500, detail=f"No se pudo escribir el proyecto: {exc}") from exc
 
-
-@app.post("/build-web")
-def build_web_project(req: ProjectBuildRequest):
-    slug = _project_slug(req.project)
-    project_dir = (WORKSPACE / slug).resolve()
-    if project_dir.parent != WORKSPACE.resolve() or not project_dir.is_dir():
-        raise HTTPException(status_code=404, detail="No existe ese proyecto web de Studio.")
-    if not (project_dir / "package.json").is_file():
-        raise HTTPException(status_code=400, detail="El proyecto no contiene package.json.")
-    npm = shutil.which("npm")
-    if not npm:
-        raise HTTPException(status_code=503, detail="Node.js/npm no está instalado. Ejecuta el instalador de Infinity para preparar el entorno.")
-    timeout = max(60, min(int(req.timeout_seconds), 900))
-    logs = []
-    started = time.monotonic()
-    for command in ([npm, "install", "--no-audit", "--no-fund"], [npm, "run", "build"]):
-        try:
-            proc = subprocess.run(command, cwd=project_dir, capture_output=True, text=True,
-                                  timeout=max(30, timeout - int(time.monotonic() - started)), check=False,
-                                  env=os.environ.copy())
-        except subprocess.TimeoutExpired as exc:
-            raise HTTPException(status_code=504, detail="La construcción web superó el tiempo límite.") from exc
-        except OSError as exc:
-            raise HTTPException(status_code=500, detail=f"No se pudo ejecutar npm: {exc}") from exc
-        logs.append("$ " + " ".join(command) + "\n" + (proc.stdout or "") + "\n" + (proc.stderr or ""))
-        if proc.returncode != 0:
-            return {"status": "build_failed", "exit_code": proc.returncode,
-                    "log": "\n".join(logs)[-16000:],
-                    "hint": "Studio instaló dependencias y ejecutó el script build declarado en package.json."}
-    dist = project_dir / "dist"
-    artifacts = [{"path": str(item.relative_to(project_dir)), "size_bytes": item.stat().st_size}
-                 for item in dist.rglob("*") if item.is_file()] if dist.is_dir() else []
-    return {"status": "built", "project": slug, "artifact_directory": str(dist),
-            "artifacts": artifacts, "log": "\n".join(logs)[-16000:]}
-
-
-@app.post("/create-web-app")
-def create_web_app(req: WebAppRequest):
-    slug = _project_slug(req.name)
-    if req.app_type not in {"web", "pwa"}:
-        raise HTTPException(status_code=422, detail="Tipo de aplicación no admitido; usa web o pwa.")
-    WORKSPACE.mkdir(parents=True, exist_ok=True)
-    project_dir = (WORKSPACE / slug).resolve()
-    if project_dir.parent != WORKSPACE.resolve():
-        raise HTTPException(status_code=400, detail="Ruta de proyecto no permitida.")
-    if project_dir.exists():
-        raise HTTPException(status_code=409, detail="Ya existe un proyecto con ese nombre.")
-    package_name = re.sub(r"[^a-z0-9-]+", "-", slug.lower()).strip("-") or "infinity-app"
-    safe_html_name = html.escape(req.name, quote=True)
-    safe_js_name = json.dumps(req.name, ensure_ascii=True)
-    safe_js_description = json.dumps(req.description, ensure_ascii=True)
-    (project_dir / "src").mkdir(parents=True)
-    (project_dir / "public").mkdir()
-    files = {
-        "package.json": {
-            "name": package_name, "private": True, "version": "1.0.0",
-            "type": "module", "scripts": {"dev": "vite --host 0.0.0.0", "build": "tsc -b && vite build", "preview": "vite preview --host 0.0.0.0"},
-            "dependencies": {"@vitejs/plugin-react": "latest", "vite": "latest", "react": "^19.0.0", "react-dom": "^19.0.0"},
-            "devDependencies": {"typescript": "latest", "tailwindcss": "^3.4.17", "postcss": "latest", "autoprefixer": "latest", "@types/react": "latest", "@types/react-dom": "latest"}
-        },
-        "index.html": "<!doctype html>\n<html lang=\"es\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><meta name=\"theme-color\" content=\"#120d1c\"><title>" + safe_html_name + "</title><link rel=\"manifest\" href=\"/manifest.webmanifest\"></head><body><div id=\"root\"></div><script type=\"module\" src=\"/src/main.tsx\"></script></body></html>\n",
-        "vite.config.ts": "import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\nexport default defineConfig({ plugins: [react()] })\n",
-        "tsconfig.json": json.dumps({"compilerOptions": {"target": "ES2022", "useDefineForClassFields": True, "lib": ["ES2022", "DOM", "DOM.Iterable"], "module": "ESNext", "skipLibCheck": True, "moduleResolution": "Bundler", "allowImportingTsExtensions": True, "resolveJsonModule": True, "isolatedModules": True, "noEmit": True, "jsx": "react-jsx", "strict": True, "noUnusedLocals": True, "noUnusedParameters": True}, "include": ["src"]}, indent=2) + "\n",
-        "tailwind.config.js": "export default { content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'], theme: { extend: {} }, plugins: [] }\n",
-        "postcss.config.js": "export default { plugins: { tailwindcss: {}, autoprefixer: {} } }\n",
-        "src/main.tsx": "import React from 'react'\nimport { createRoot } from 'react-dom/client'\nimport App from './App'\nimport './index.css'\ncreateRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>)\n",
-        "src/App.tsx": "export default function App(){return <main className=\"min-h-screen bg-[#100b18] text-white p-8\"><section className=\"mx-auto max-w-3xl rounded-3xl border border-amber-300/30 bg-[#1a1424] p-8 shadow-2xl\"><p className=\"text-amber-300 tracking-[.3em] text-sm\">INFINITY STUDIO</p><h1 className=\"mt-3 text-4xl font-bold\">{" + safe_js_name + "}</h1><p className=\"mt-4 text-zinc-300\">{" + safe_js_description + "}</p><button className=\"mt-7 rounded-xl bg-amber-300 px-5 py-3 font-bold text-black\" onClick={()=>alert('Tu proyecto Infinity está listo para evolucionar.')}>Comenzar</button></section></main>}\n",
-        "src/index.css": "@tailwind base;\n@tailwind components;\n@tailwind utilities;\n:root{font-family:Inter,system-ui,sans-serif;color-scheme:dark}body{margin:0}\n",
-        "README.md": "# " + req.name + "\n\n" + req.description + "\n\n## Desarrollo\n\n```bash\nnpm install\nnpm run dev\n```\n\n## Producción\n\n```bash\nnpm run build\n```\n\nProyecto generado por Infinity Studio.\n",
-    }
-    if req.app_type == "pwa":
-        files["public/manifest.webmanifest"] = json.dumps({"name": req.name, "short_name": req.name[:12], "start_url": "/", "display": "standalone", "background_color": "#100b18", "theme_color": "#120d1c", "icons": []}, ensure_ascii=False, indent=2) + "\n"
-        files["public/sw.js"] = "const CACHE='infinity-pwa-v1';self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['/','/manifest.webmanifest']))));self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))})\n"
-        files["src/main.tsx"] += "if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(console.error));\n"
-    for relative, value in files.items():
-        target = project_dir / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    metadata = {"name": req.name, "slug": slug, "type": req.app_type, "framework": "Vite + React 19 + TypeScript + Tailwind", "created_by": "Infinity Studio", "build_status": "not_built"}
-    (project_dir / "infinity-project.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return {"status": "created", "project": slug, "type": req.app_type, "path": str(project_dir), "build_command": "npm install && npm run build", "export_url": "/export/" + slug}
-
-
-@app.get("/export/{project}")
-def export_project(project: str):
-    slug = _project_slug(project)
-    project_dir = (WORKSPACE / slug).resolve()
-    if project_dir.parent != WORKSPACE.resolve() or not project_dir.is_dir():
-        raise HTTPException(status_code=404, detail="No existe el proyecto solicitado.")
-    fd, archive_path = tempfile.mkstemp(prefix="infinity-" + slug + "-", suffix=".zip", dir=str(WORKSPACE))
-    os.close(fd)
-    excluded = {".git", "node_modules", ".gradle", "build", "dist", ".idea", "__pycache__"}
-    try:
-        with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-            for item in project_dir.rglob("*"):
-                if not item.is_file() or item.is_symlink():
-                    continue
-                relative = item.relative_to(project_dir)
-                if any(part in excluded or part.casefold().startswith(".env") for part in relative.parts):
-                    continue
-                archive.write(item, Path(slug) / relative)
-        return FileResponse(archive_path, filename=slug + ".zip", media_type="application/zip", background=BackgroundTask(lambda: Path(archive_path).unlink(missing_ok=True)))
-    except Exception:
-        try:
-            os.unlink(archive_path)
-        except OSError:
-            pass
-        raise
 
 @app.get("/health")
 def health():
@@ -833,17 +732,3 @@ def health():
         "workspace": str(WORKSPACE),
         "mode": os.getenv("KDF_AI_MODE", "offline"),
     }
-
-
-@app.get("/capabilities")
-def capabilities():
-    """Inventario de herramientas Studio descubierto sin ejecutar código."""
-    items = module_tools("studio")
-    return {"module": "studio", "tool_count": len(items), "tools": items,
-            "policy": {"discovery_executes_code": False, "execution_requires_permission": True}}
-
-
-@app.get("/offline-cache")
-def offline_cache():
-    """Uso de caché offline por carpeta, con cuota predeterminada de 200 MiB."""
-    return cache_status()

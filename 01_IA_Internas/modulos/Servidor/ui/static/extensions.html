@@ -42,7 +42,7 @@ input[type=password]{min-width:190px;flex:1}
 </section>
 <section class="panel">
 <h2>Conexiones y proveedores de IA</h2>
-<p class="muted">Las credenciales se guardan cifradas localmente. No se envían a GitHub ni se vuelven a mostrar. Nunca introduzcas aquí la contraseña de tu cuenta. Guardar una clave o autorizar identidad no significa que el adaptador del modelo ya esté conectado al chat; los conectores de ejecución se incorporarán por etapas.</p>
+<p class="muted">Las claves se guardan cifradas en este dispositivo. ChatGPT se puede vincular y elegir en el chat tras autorizar su permiso de uso. Google OAuth solo vincula identidad; Drive, Gmail, Calendar y Gemini requieren sus conectores y permisos propios. Las claves API se muestran como disponibles solo cuando Infinity incorpora su adaptador de ejecución.</p>
 <div class="grid" id="providers">Cargando proveedores…</div>
 </section>
 <section class="panel status" id="status">Listo.</section>
@@ -72,7 +72,7 @@ async function load(){
    '<select data-owner="'+esc(c.id)+'">'+options+'</select><button data-move="'+esc(c.id)+'">Mover</button></div>";
  }).join("");
  $("providers").innerHTML=(accounts.providers||[]).map(p=>{
-  const state=p.id==="chatgpt_account"?(p.direct_enabled?"Cuenta vinculada · uso del plan autorizado":(p.connected?"Cuenta vinculada · falta permiso para usar el plan":"No vinculada")):(p.connected?(p.auth_method==="api_key"?"Credencial guardada · adaptador pendiente":"Autorización guardada · permisos de servicio pendientes"):(p.configured?"Configurada; falta autorizar":"No vinculada"));
+  const state=p.id==="chatgpt_account"?(p.direct_enabled?"Cuenta vinculada · uso del plan autorizado":(p.connected?"Cuenta vinculada · falta permiso para usar el plan":"No vinculada")):(p.connected?(p.auth_method==="api_key"?"Clave guardada · revisa el estado del adaptador":"Autorización guardada · permisos de servicio pendientes"):(p.configured?"Configurada; falta autorizar":"No vinculada"));
   let control="";
   if(p.id==="chatgpt_account")control='<button class="primary" data-chatgpt="1">'+(p.connected?"Reautorizar ChatGPT":"Continue with ChatGPT")+'</button>';
   else if(p.id==="google_account")control='<button class="primary" data-google="1" '+(p.configured?"":"disabled")+'>Vincular Google</button>';

@@ -34,6 +34,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const constructorStatus = document.getElementById('constructor-mode-status');
     const chatProviderSelect = document.getElementById('chat-provider');
     const chatModelSelect = document.getElementById('chat-model');
+    const chatModelStatus = document.getElementById('chat-model-status');
 
     // ── State ─────────────────────────────────────────────
     let chatHistory      = [];   // [{role, content, ts}]
@@ -155,9 +156,25 @@ document.addEventListener('DOMContentLoaded', async () => {
         automatic.textContent = 'Modelo automático';
         chatModelSelect.appendChild(automatic);
         try {
-            const response = await fetch(endpoint, { signal: AbortSignal.timeout(12000) });
+            const [response, catalogResponse] = await Promise.all([
+                fetch(endpoint, { signal: AbortSignal.timeout(12000) }),
+                provider === 'local'
+                    ? fetch('/modules/catalog', { signal: AbortSignal.timeout(6000) }).catch(() => null)
+                    : Promise.resolve(null)
+            ]);
             if (!response.ok) throw new Error('HTTP ' + response.status);
             const data = await response.json();
+            let inference = data.inference || null;
+            if (!inference && catalogResponse?.ok) {
+                const catalog = await catalogResponse.json();
+                const service = (catalog.modules || []).find(item => item.id === 'inference');
+                if (service) inference = {
+                    status: service.status,
+                    backend_available: service.backend_available,
+                    model_loaded: service.model_loaded,
+                    model_count: (data.models || []).filter(name => name !== 'auto').length
+                };
+            }
             const items = provider === 'chatgpt_account'
                 ? (data.models || []).map(item => ({ value: item.slug, label: item.display_name || item.slug }))
                 : (data.models || []).filter(name => name !== 'auto').map(name => ({ value: name, label: name }));
@@ -172,6 +189,31 @@ document.addEventListener('DOMContentLoaded', async () => {
             } else {
                 chatModelSelect.value = 'auto';
             }
+            if (chatModelStatus) {
+                if (provider === 'chatgpt_account') {
+                    chatModelStatus.textContent = items.length + ' modelos de tu cuenta · selección automática disponible.';
+                    chatModelStatus.className = 'chat-model-status online';
+                } else {
+                    const state = inference || {};
+                    const count = items.length;
+                    if (state.status === 'available' && count > 0) {
+                        chatModelStatus.textContent = 'Inferencia Infinity en línea · ' + count + ' modelos · selección automática por tarea.';
+                        chatModelStatus.className = 'chat-model-status online';
+                    } else if (state.status === 'available') {
+                        chatModelStatus.textContent = 'Servidor y motor en línea, pero no hay modelos GGUF instalados; el chat no puede generar respuestas todavía.';
+                        chatModelStatus.className = 'chat-model-status offline';
+                    } else if (state.status === 'degraded') {
+                        chatModelStatus.textContent = 'Servidor 4444 en línea; falta un motor local compatible. La selección automática está lista cuando se configure.';
+                        chatModelStatus.className = 'chat-model-status offline';
+                    } else if (state.status === 'port_conflict') {
+                        chatModelStatus.textContent = 'El puerto registrado de inferencia responde con otro servicio; Infinity no lo reemplazará.';
+                        chatModelStatus.className = 'chat-model-status offline';
+                    } else {
+                        chatModelStatus.textContent = 'Servidor de inferencia 4444 desconectado · verifica el estado de los módulos.';
+                        chatModelStatus.className = 'chat-model-status offline';
+                    }
+                }
+            }
         } catch (error) {
             chatModelSelect.value = 'auto';
             const fallback = document.createElement('option');
@@ -179,6 +221,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             fallback.textContent = 'Modelos no disponibles';
             fallback.disabled = true;
             chatModelSelect.appendChild(fallback);
+            if (chatModelStatus) {
+                chatModelStatus.textContent = 'No se pudo consultar el catálogo del proveedor: ' + String(error.message || error);
+                chatModelStatus.className = 'chat-model-status offline';
+            }
         }
     };
 
@@ -216,6 +262,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     refreshChatProvider();
     refreshChatModels();
     setInterval(refreshChatProvider, 30000);
+    setInterval(refreshChatModels, 30000);
     if (chatProviderSelect) {
         chatProviderSelect.addEventListener('change', () => {
             const selected = chatProviderSelect.value;
@@ -238,34 +285,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // ── Unified brain capability overview ─────────────────
     const capabilityPanel = document.getElementById('brain-capabilities');
-    const readApiJson = async (response) => {
-        const raw = await response.text();
-        let data;
-        try { data = raw ? JSON.parse(raw) : {}; }
-        catch { throw new Error('El servidor devolvió una respuesta no JSON (HTTP ' + response.status + '): ' + raw.slice(0, 180)); }
-        if (!response.ok) throw new Error(data.detail || data.message || ('HTTP ' + response.status));
-        return data;
-    };
     const refreshBrainCapabilities = async () => {
         if (!capabilityPanel) return;
         try {
             const response = await fetch('/orchestrator/status', { signal: AbortSignal.timeout(4000) });
             if (!response.ok) throw new Error('HTTP ' + response.status);
-            const data = await readApiJson(response);
+            const data = await response.json();
             capabilityPanel.replaceChildren();
             const heading = document.createElement('strong');
             heading.textContent = 'Estado del cerebro Infinity';
             capabilityPanel.appendChild(heading);
             const summary = document.createElement('p');
-            summary.textContent = (data.status === 'degraded' ? 'Diagnóstico parcial · ' : 'Cerebro disponible · ') +
-                (data.model_count || 0) + ' modelos locales detectados · ' +
+            summary.textContent = (data.model_count || 0) + ' modelos locales detectados · ' +
                 (data.loaded_model || 'sin modelo cargado') + ' · memoria: ' +
                 (data.memory_count ?? '—') + ' documentos';
-            if (data.diagnostics && Object.keys(data.diagnostics).length) {
-                const diagnostic = document.createElement('p');
-                diagnostic.textContent = 'Avisos: ' + Object.entries(data.diagnostics).map(([key, value]) => key + ': ' + value).join(' · ');
-                capabilityPanel.appendChild(diagnostic);
-            }
             capabilityPanel.appendChild(summary);
             const list = document.createElement('ul');
             list.className = 'capability-list';
@@ -282,7 +315,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
             capabilityPanel.appendChild(list);
         } catch (error) {
-            capabilityPanel.textContent = 'Estado del cerebro parcialmente disponible. ' + String(error.message || error);
+            capabilityPanel.textContent = 'No se pudo consultar el estado del cerebro. ' + String(error.message || error);
         }
     };
     refreshBrainCapabilities();
@@ -308,6 +341,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     : item.status === 'not_implemented' || !item.implemented ? 'Sin implementar'
                     : item.status === 'port_conflict' ? 'Conflicto' : 'Apagado';
                 const iconPaths = [
+                    ['terminal', '<path d="M4 5h16v14H4z"/><path d="m7 9 3 3-3 3m5 0h5"/>'],
                     ['studio', '<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M10 18h4"/>'],
                     ['taller', '<path d="m14.7 6.3 3 3L8 19H5v-3z"/><path d="m13 8 3 3M4 4l4 4M4 4l3-2 4 4-2 3z"/>'],
                     ['media', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>'],
@@ -316,11 +350,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                     ['security', '<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>'],
                     ['system', '<circle cx="12" cy="12" r="3"/><path d="m19 13 2 1-2 4-2-1-2 1v2h-5v-2l-2-1-2 1-2-4 2-1v-2l-2-1 2-4 2 1 2-1V4h5v2l2 1 2-1 2 4-2 1z"/>'],
                     ['files', '<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>']
+                    ,['alpha', '<path d="M12 3 20 7v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V7z"/><path d="m9 12 2 2 4-5"/>']
                 ];
-                const moduleType = item.id.includes('studio') ? 'studio' : item.id.includes('taller') ? 'taller'
+                const moduleType = item.id === 'terminal' ? 'terminal' : item.id.includes('studio') ? 'studio' : item.id.includes('taller') ? 'taller'
                     : item.id.includes('media') ? 'media' : item.id.includes('mcp') ? 'mcp'
                     : item.id.includes('portal') ? 'portal' : item.id.includes('security') ? 'security'
-                    : item.id.includes('system') ? 'system' : item.id.includes('files') ? 'files' : 'files';
+                    : item.id.includes('system') ? 'system' : item.id.includes('alpha') ? 'alpha' : item.id.includes('files') ? 'files' : 'files';
                 const iconPath = (iconPaths.find(entry => entry[0] === moduleType) || iconPaths[7])[1];
                 const icon = document.createElement('span');
                 icon.className = 'module-icon';
@@ -336,6 +371,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 button.title = item.implemented ? ('Puerto ' + item.port + ' · ' + state)
                     : 'Pendiente de desarrollo: todavía no tiene servidor/interfaz implementado.';
                 button.addEventListener('click', async () => {
+                    if (item.id === 'terminal') { window.open('/terminal', '_blank', 'noopener'); return; }
                     if (item.status === 'port_conflict') {
                         addMessage('⚠️ El puerto ' + item.port + ' está ocupado por otro proceso. Infinity no lo detendrá ni abrirá ese servicio.', 'bot');
                         return;
@@ -598,16 +634,40 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 setTimeout(() => copyBtn.innerHTML = copyIcon + '<span>Copiar</span>', 1800);
             };
+            const shareBtn = document.createElement('button');
+            shareBtn.type = 'button';
+            shareBtn.className = 'msg-share-btn';
+            shareBtn.textContent = 'Compartir';
+            shareBtn.onclick = async () => {
+                try {
+                    if (navigator.share) {
+                        await navigator.share({ title: 'Respuesta de Infinity', text });
+                    } else {
+                        await navigator.clipboard.writeText(text);
+                        shareBtn.textContent = 'Copiado para compartir';
+                        setTimeout(() => { shareBtn.textContent = 'Compartir'; }, 1800);
+                    }
+                } catch (error) {
+                    if (error?.name !== 'AbortError') {
+                        shareBtn.textContent = 'No se pudo compartir';
+                        setTimeout(() => { shareBtn.textContent = 'Compartir'; }, 1800);
+                    }
+                }
+            };
             const speakBtn = document.createElement('button');
             speakBtn.type = 'button';
             speakBtn.className = 'msg-speak-btn';
             const playIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3v18l15-9z"/></svg>';
-            const stopIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
-            const setSpeakButton = (playing) => {
-                speakBtn.innerHTML = (playing ? stopIcon : playIcon) + '<span>' + (playing ? 'Detener' : 'Escuchar') + '</span>';
-                speakBtn.title = playing ? 'Detener reproducción' : 'Reproducir respuesta';
+            const pauseIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5v14M16 5v14"/></svg>';
+            let speechState = 'idle';
+            const setSpeakButton = (state) => {
+                speechState = state ? (state === true ? 'playing' : state) : 'idle';
+                const icon = speechState === 'playing' ? pauseIcon : playIcon;
+                const label = speechState === 'playing' ? 'Pausar' : speechState === 'paused' ? 'Continuar' : 'Escuchar';
+                speakBtn.innerHTML = icon + '<span>' + label + '</span>';
+                speakBtn.title = label + ' reproducción';
                 speakBtn.setAttribute('aria-label', speakBtn.title);
-                speakBtn.classList.toggle('speaking', playing);
+                speakBtn.classList.toggle('speaking', speechState !== 'idle');
             };
             setSpeakButton(false);
             let serverAudio = null;
@@ -624,6 +684,19 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                 setSpeakButton(false);
                 if (activeSpeechCancel === resetSpeechButton) activeSpeechCancel = null;
+            };
+            const toggleSpeechPause = async () => {
+                if (speechState === 'playing') {
+                    if (serverAudio && !serverAudio.paused) serverAudio.pause();
+                    else if ('speechSynthesis' in window && window.speechSynthesis.speaking) window.speechSynthesis.pause();
+                    setSpeakButton('paused');
+                    return;
+                }
+                if (speechState === 'paused') {
+                    if (serverAudio?.paused) await serverAudio.play();
+                    else if ('speechSynthesis' in window && window.speechSynthesis.paused) window.speechSynthesis.resume();
+                    setSpeakButton('playing');
+                }
             };
             const playWithServer = async () => {
                 const response = await fetch('/voice/speak', {
@@ -642,7 +715,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     serverAudio = new Audio(url);
                     serverAudio.onended = () => { URL.revokeObjectURL(url); resetSpeechButton(); };
                     serverAudio.onerror = () => { URL.revokeObjectURL(url); resetSpeechButton(); addMessage('⚠️ El navegador no pudo reproducir el audio generado.', 'bot'); };
-                    setSpeakButton(true);
+                    setSpeakButton('playing');
                     await serverAudio.play();
                     return;
                 }
@@ -651,8 +724,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 resetSpeechButton();
             };
             speakBtn.onclick = async () => {
-                if (speakBtn.classList.contains('speaking')) {
-                    resetSpeechButton();
+                if (speechState === 'playing' || speechState === 'paused') {
+                    await toggleSpeechPause();
                     return;
                 }
                 if (activeSpeechCancel) activeSpeechCancel();
@@ -679,7 +752,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         if (spanish) utterance.voice = spanish;
                         let started = false;
                         let finished = false;
-                        utterance.onstart = () => { started = true; setSpeakButton(true); };
+                        utterance.onstart = () => { started = true; setSpeakButton('playing'); };
                         utterance.onend = () => { finished = true; resetSpeechButton(); };
                         utterance.onerror = () => {
                             finished = true;
@@ -705,7 +778,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 try { await playWithServer(); }
                 catch (error) { resetSpeechButton(); addMessage('⚠️ No se pudo reproducir la voz: ' + error.message, 'bot'); }
             };
-            actions.appendChild(copyBtn); actions.appendChild(speakBtn);
+            actions.appendChild(copyBtn); actions.appendChild(shareBtn); actions.appendChild(speakBtn);
             group.appendChild(actions);
         }
 
@@ -866,62 +939,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const transcribeBlob = async (blob, extension) => {
         if (!blob || !blob.size) throw new Error('La grabación está vacía. Mantén pulsado el micrófono mientras hablas.');
+        const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('No se pudo leer la grabación.'));
+            reader.readAsDataURL(blob);
+        });
         const voiceLoading = addMessage('🎙️ Transcribiendo audio…', 'loading');
-        let socket = null;
         try {
-            const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
-            socket = new WebSocket(scheme + '//' + location.host + '/ws/voice');
-            const waitFor = (expected, timeoutMs = 12000) => new Promise((resolve, reject) => {
-                const timer = setTimeout(() => {
-                    socket.removeEventListener('message', onMessage);
-                    reject(new Error('Tiempo de espera agotado en WebSocket de voz.'));
-                }, timeoutMs);
-                const onMessage = event => {
-                    let data;
-                    try { data = JSON.parse(event.data); } catch { return; }
-                    if (data.type === 'error') {
-                        clearTimeout(timer);
-                        socket.removeEventListener('message', onMessage);
-                        const error = new Error(data.detail || 'Error de voz.');
-                        error.serverError = true;
-                        reject(error);
-                    } else if (expected.includes(data.type)) {
-                        clearTimeout(timer);
-                        socket.removeEventListener('message', onMessage);
-                        resolve(data);
-                    }
-                };
-                socket.addEventListener('message', onMessage);
-            });
-            await new Promise((resolve, reject) => {
-                socket.onopen = resolve;
-                socket.onerror = () => reject(new Error('No se pudo abrir el WebSocket de voz.'));
-                socket.onclose = () => reject(new Error('El WebSocket de voz se cerró antes de completar la transcripción.'));
-            });
-            socket.send(JSON.stringify({ type: 'config', extension, language: 'es' }));
-            await waitFor(['configured']);
-            const chunkSize = 256 * 1024;
-            for (let offset = 0; offset < blob.size; offset += chunkSize) {
-                const chunk = await blob.slice(offset, Math.min(offset + chunkSize, blob.size)).arrayBuffer();
-                socket.send(chunk);
-                await waitFor(['ack']);
-            }
-            socket.send(JSON.stringify({ type: 'finish' }));
-            const message = await waitFor(['transcription'], 120000);
-            const transcript = String(message.result?.texto || '').trim();
-            if (!transcript) throw new Error('No se detectó voz en la grabación.');
-            userInput.value = (userInput.value ? userInput.value.trimEnd() + ' ' : '') + transcript;
-            autoResize();
-            userInput.focus();
-        } catch (websocketError) {
-            if (websocketError.serverError) throw websocketError;
-            if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
-            const dataUrl = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result);
-                reader.onerror = () => reject(new Error('No se pudo leer la grabación.'));
-                reader.readAsDataURL(blob);
-            });
             const response = await fetch('/voice/transcribe', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -935,7 +960,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             autoResize();
             userInput.focus();
         } finally {
-            if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
             removeEl(voiceLoading);
         }
     };
@@ -1127,35 +1151,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // ── Intent detection ──────────────────────────────────
-    const detectMedia = (text, hasFile, hasThreadImage = false) => {
-        const l = (text || '').toLowerCase();
-        const isVideo  = /\b(video|animaci[oó]n|clip|reel|gr[aá]bame|grabaci[oó]n|gif animado|animar|an[ií]mala)\b/.test(l);
-        const isImage  = /\b(imagen|foto|dibujo|ilustraci[oó]n|logo|wallpaper|retrato|poster|im[aá]gen|thumbnail|banner|diseño|disenar|dibuja|ilustra)\b/.test(l);
-        const isCreate = /\b(crea|crear|genera|generar|haz|hazme|dibuja|dise[nñ]a|produce|diseña|genera)\b/.test(l);
-        const isEdit   = /\b(edita|editar|modifica|cambia|quita|pon|ponle|agrega|mejora|transforma|convierte|convi[eé]rtela|reemplaza|borra|filtr[ao]|colorea|recorta|redimensiona|a[nñ]ade|mejorar|arregla|ajusta|retoca|enhance|afterglow|atardecer|cinematogr[aá]fic[oa]|estilo|hazla|hazlo)\b/.test(l);
+    const detectMedia = (text, hasImage = false, hasVideo = false, hasThreadImage = false) => {
+        const l = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const isVideo  = /\b(video|animacion|clip|reel|grabame|grabacion|gif animado|animar|animalo)\b/.test(l);
+        const isImage  = /\b(imagen|foto|dibujo|ilustracion|logo|wallpaper|retrato|poster|thumbnail|banner|diseno|dibuja|ilustra)\b/.test(l);
+        const isCreate = /\b(crea\w*|genera\w*|haz\w*|dibuja\w*|disena\w*|produce\w*)\b/.test(l);
+        const isEdit   = /\b(edita\w*|modifica\w*|cambia\w*|quit\w*|elimina\w*|borra\w*|reemplaza\w*|pon\w*|agrega\w*|anade\w*|mejora\w*|transforma\w*|convierte\w*|recorta\w*|redimensiona\w*|filtra\w*|colorea\w*|arregla\w*|ajusta\w*|retoca\w*|enhance|afterglow|atardecer|cinematografica\w*|estilo)\b/.test(l);
+        const isVision = /\b(describe\w*|analiza\w*|explica\w*|que\s+(es|hay|ves|dice)|lee\w*|identifica\w*|reconoce\w*|vision)\b/.test(l);
+        const hasInstruction = Boolean(l.trim()) && !/^procesar archivo adjunto$/.test(l.trim());
 
-        const isVision = /\b(describe|analiza|explica|qu[eé]\s+(es|hay|ves|dice)|lee|identifica|reconoce|vision)\b/.test(l);
-
-        if (hasFile) {
-            if (isVideo) return { endpoint: '/edit-video', label: 'Esperando resultado de video editado...' };
-            if (isVision && !isEdit && !isCreate) {
-                return { endpoint: '/analyze-image', label: 'Analizando imagen con modelo de visión local (SmolVLM)...' };
-            }
-            if (isCreate && !isEdit) {
-                return { endpoint: '/generate-image', label: 'Esperando resultado de imagen creada con tu imagen...' };
-            }
-            if (isEdit) return { endpoint: '/edit-image', label: 'Esperando resultado de imagen ya editada...' };
-            return { endpoint: '/analyze-image', label: 'Analizando imagen adjunta con visión IA...' };
+        if (hasVideo || (isVideo && (hasImage || hasThreadImage))) {
+            return { endpoint: '/edit-video', label: 'Preparando el vídeo con la imagen de referencia...' };
         }
-        if (hasThreadImage && (isEdit || isVideo || isVision)) {
-            if (isVideo) return { endpoint: '/edit-video', label: 'Esperando resultado de video con la imagen del hilo...', useThreadImage: true };
-            if (isVision && !isEdit) return { endpoint: '/analyze-image', label: 'Analizando imagen del hilo con SmolVLM...', useThreadImage: true };
-            return { endpoint: '/edit-image', label: 'Esperando resultado de imagen editada (siguiendo el hilo)...', useThreadImage: true };
+        if (hasImage) {
+            if (isVision && !isEdit && !isCreate) return { endpoint: '/analyze-image', label: 'Analizando imagen con Infinity Media...' };
+            if (isCreate && !isEdit) return { endpoint: '/generate-image', label: 'Creando imagen a partir de tu referencia...' };
+            if (isEdit || (hasInstruction && !isVision)) return { endpoint: '/edit-image', label: 'Editando la imagen adjunta...' };
+            return { endpoint: '/analyze-image', label: 'Analizando imagen adjunta...' };
+        }
+        if (hasThreadImage && (isEdit || isVideo || isVision || (hasInstruction && !isCreate))) {
+            if (isVision && !isEdit && !isVideo) return { endpoint: '/analyze-image', label: 'Analizando la imagen del hilo...', useThreadImage: true };
+            return { endpoint: '/edit-image', label: 'Editando la imagen anterior del hilo...', useThreadImage: true };
         }
         if (isCreate && isVideo) return { endpoint: '/generate-video', label: 'Creando vídeo con Infinity Media...' };
-        if (isEdit   && isVideo) return { endpoint: '/edit-video',    label: 'Esperando resultado de video editado...' };
         if (isCreate && isImage) return { endpoint: '/generate-image', label: 'Creando imagen con Infinity Media...' };
-        if (isEdit && isImage && hasThreadImage) return { endpoint: '/edit-image', label: 'Editando imagen del hilo...', useThreadImage: true };
         return null;
     };
 
@@ -1174,7 +1193,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const selectedAttachments = attachedFiles.slice();
         const hasFile        = selectedAttachments.length > 0;
         const fileType       = selectedAttachments[0]?.file.type || '';
-        const fileName       = selectedAttachments[0]?.file.name || '';
         const currentB64     = selectedAttachments[0]?.base64 || null;
         const firstImageAttachment = selectedAttachments.find(item => item.file.type.startsWith('image/'));
         if (firstImageAttachment?.base64) threadImageB64 = firstImageAttachment.base64;
@@ -1196,7 +1214,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         sendBtn.disabled = true;
 
         const firstMediaFile = selectedAttachments.find(item => item.file.type.startsWith('image/') || item.file.type.startsWith('video/'));
-        const hasMediaFile = Boolean(firstMediaFile);
         if (promptIsConstructorRollback) {
             const rollbackLoader = addLoading('Constructor: revirtiendo el último cambio…');
             try {
@@ -1219,7 +1236,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
 
-        const mediaIntent = detectMedia(promptText + (firstMediaFile?.file.type.startsWith('video/') ? ' video' : ''), hasMediaFile, Boolean(threadImageB64));
+        const mediaIntent = detectMedia(
+            promptText,
+            Boolean(firstMediaFile?.file.type.startsWith('image/')),
+            Boolean(firstMediaFile?.file.type.startsWith('video/')),
+            Boolean(threadImageB64)
+        );
         const activeImageB64 = firstMediaFile?.base64 || (mediaIntent?.useThreadImage ? threadImageB64 : null);
 
         if (mediaIntent) {
@@ -1282,7 +1304,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                         ? `\n- **Cambios aplicados:** ${data.operations.join(', ')}`
                         : '';
                     const mediaLabel = data.type === 'video' ? 'Vídeo' : 'Imagen';
-                    const providerNote = data.ai_generated === false ? '\\n\\n_Nota: este resultado se procesó localmente; el motor no confirmó generación con IA._' : '';
+                    const localFallback = data.ai_generated === false || (data.operations || []).some(operation => /respaldo local|ninguna API|no se ejecut[oó]/i.test(operation));
+                    const providerNote = localFallback
+                        ? `\n\n_Nota: se aplicaron operaciones locales; no hay un proveedor de edición con IA configurado._`
+                        : '';
                     const botText = `✅ **Listo.** ${mediaLabel} procesada para tu solicitud:\n> ${promptText}${opsText}${providerNote}`;
                     const ts = now();
                     addMessage(
@@ -1438,188 +1463,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     userInput.addEventListener('keydown', ev => {
         if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); sendMessage(); }
     });
-
-    // ── Hub Panel (RAG / Memoria / MCP / Observabilidad / Automatización) ──
-    const hubToggle = document.getElementById('hub-toggle');
-    const hubPanel  = document.getElementById('hub-panel');
-    const closeHub  = document.getElementById('close-hub-btn');
-    const hubContent = document.getElementById('hub-content');
-    let activeHubTab = 'rag';
-
-    const renderHubTab = async (tab) => {
-        activeHubTab = tab;
-        document.querySelectorAll('.hub-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-        hubContent.innerHTML = '<div class="hub-card">Cargando…</div>';
-        try {
-            if (tab === 'rag') {
-                const st = await readApiJson(await fetch('/rag/stats'));
-                hubContent.innerHTML = `
-                    <div class="hub-card">
-                        <strong>Vectores:</strong> ${st.vector_store.count} · <strong>Dimensiones:</strong> ${(st.vector_store.dimensions || []).join(', ') || '—'} · <strong>Documentos Memoria:</strong> ${st.memory_documents}
-                    </div>
-                    <div class="hub-row">
-                        <input id="rag-id" class="hub-input" placeholder="ID opcional (ej. nota_1)" style="max-width:160px;">
-                        <input id="rag-text" class="hub-input" placeholder="Texto o conocimiento a indexar con embeddings locales...">
-                        <button id="rag-add-btn" class="btn-gold">➕ Indexar</button>
-                    </div>
-                    <div class="hub-row">
-                        <input id="rag-q" class="hub-input" placeholder="Consultar base vectorial + RAG...">
-                        <button id="rag-q-btn" class="btn-silver">🔍 Consultar</button>
-                    </div>
-                    <div id="rag-out" class="hub-card">Listo para indexar o consultar.</div>
-                `;
-                document.getElementById('rag-add-btn').onclick = async () => {
-                    const text = document.getElementById('rag-text').value.trim();
-                    const id = document.getElementById('rag-id').value.trim() || undefined;
-                    if (!text) return;
-                    const r = await readApiJson(await fetch('/rag/ingest', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id, text }) }));
-                    document.getElementById('rag-out').textContent = `✅ Indexado (${r.id}) con ${r.embedding_model}. Total vectores: ${r.vector_stats.count}`;
-                };
-                document.getElementById('rag-q-btn').onclick = async () => {
-                    const query = document.getElementById('rag-q').value.trim();
-                    if (!query) return;
-                    const r = await readApiJson(await fetch('/rag/query', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ query }) }));
-                    document.getElementById('rag-out').innerHTML = `<strong>Modelo Embeddings:</strong> ${escHtml(r.embedding_model)}<br>`
-                        + (r.vector_results || []).map(v => `• [${v.score}] <b>${escHtml(v.id)}</b>: ${escHtml(v.text.slice(0, 140))}`).join('<br>') || 'Sin resultados';
-                };
-            } else if (tab === 'memory') {
-                const mem = await readApiJson(await fetch('/memory/list'));
-                hubContent.innerHTML = `
-                    <div class="hub-row">
-                        <input id="mem-text" class="hub-input" placeholder="Guardar dato en memoria persistente FTS5...">
-                        <button id="mem-add-btn" class="btn-gold">💾 Guardar</button>
-                    </div>
-                    <div class="hub-row">
-                        <input id="mem-q" class="hub-input" placeholder="Buscar en memoria...">
-                        <button id="mem-q-btn" class="btn-silver">🔍 Buscar</button>
-                    </div>
-                    <div id="mem-out" class="hub-card">Total en memoria: ${mem.total}<br>${(mem.items || []).slice(0, 5).map(i => `• <b>${escHtml(i.id)}</b>: ${escHtml(i.content.slice(0, 110))}`).join('<br>')}</div>
-                `;
-                document.getElementById('mem-add-btn').onclick = async () => {
-                    const content = document.getElementById('mem-text').value.trim();
-                    if (!content) return;
-                    await fetch('/memory/add', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ content }) });
-                    renderHubTab('memory');
-                };
-                document.getElementById('mem-q-btn').onclick = async () => {
-                    const query = document.getElementById('mem-q').value.trim();
-                    if (!query) return;
-                    const r = await readApiJson(await fetch('/memory/search', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ query }) }));
-                    document.getElementById('mem-out').innerHTML = (r.results || []).map(x => `• <b>${escHtml(x.id)}</b>: ${escHtml(x.snippet || x.content)}`).join('<br>') || 'Sin coincidencias';
-                };
-            } else if (tab === 'media') {
-                const base = 'http://127.0.0.1:4447';
-                const profile = await readApiJson(await fetch(base + '/learning/profile'));
-                const learning = profile.learning || {};
-                hubContent.innerHTML = `
-                    <div class="hub-card">
-                        <b>Aprendizaje del editor</b><br>
-                        Resultados evaluados: ${learning.feedback_count || 0}<br>
-                        Estilos preferidos: ${(learning.preferred_styles || []).map(x => escHtml(x[0]) + ' (' + x[1] + ')').join(', ') || 'Aún sin preferencias aprendidas'}<br>
-                        Proveedores mejor valorados: ${(learning.provider_successes || []).map(x => escHtml(x[0]) + ' (' + x[1] + ')').join(', ') || 'Aún sin datos'}
-                    </div>
-                    <div class="hub-card">
-                        <b>Enseñarle a Infinity</b>
-                        <p>Después de generar o editar, indica el nombre del archivo para guardar tu valoración y correcciones.</p>
-                        <input id="media-filename" class="hub-input" placeholder="Nombre del archivo (ej. edit_img_....png)">
-                        <select id="media-rating" class="hub-input">
-                            <option value="5">5 — Excelente</option><option value="4">4 — Bueno</option>
-                            <option value="3">3 — Regular</option><option value="2">2 — Malo</option><option value="1">1 — Muy malo</option>
-                        </select>
-                        <input id="media-style" class="hub-input" placeholder="Estilo preferido (realista, anime, cinematográfico...)">
-                        <textarea id="media-correction" class="hub-input" rows="2" placeholder="¿Qué debe corregir o mantener en próximos resultados?"></textarea>
-                        <textarea id="media-notes" class="hub-input" rows="2" placeholder="Notas adicionales"></textarea>
-                        <button id="media-feedback-save" class="btn-gold">💾 Guardar aprendizaje</button>
-                        <div id="media-feedback-status" class="hub-card">La memoria aprende de tus valoraciones; no modifica pesos del modelo.</div>
-                    </div>
-                `;
-                document.getElementById('media-feedback-save').onclick = async () => {
-                    const status = document.getElementById('media-feedback-status');
-                    const filename = document.getElementById('media-filename').value.trim();
-                    if (!filename) { status.textContent = 'Indica el nombre exacto del archivo generado.'; return; }
-                    const response = await fetch(base + '/learning/feedback', {
-                        method: 'POST', headers: {'Content-Type':'application/json'},
-                        body: JSON.stringify({
-                            filename,
-                            rating: Number(document.getElementById('media-rating').value),
-                            preferred_style: document.getElementById('media-style').value.trim(),
-                            correction: document.getElementById('media-correction').value.trim(),
-                            notes: document.getElementById('media-notes').value.trim()
-                        })
-                    });
-                    const result = await readApiJson(response);
-                    status.textContent = response.ok ? '✅ Aprendizaje guardado. Infinity usará estas preferencias como contexto.' : '❌ ' + (result.detail || 'No se pudo guardar.');
-                    if (response.ok) renderHubTab('media');
-                };
-            } else if (tab === 'mcp') {
-                const mcp = await readApiJson(await fetch('/mcp/status'));
-                const rows = Object.entries(mcp.services || {}).map(([k, v]) => `
-                    <div class="hub-card hub-row" style="justify-content:space-between;">
-                        <span><b>${escHtml(v.label)}</b> (:${v.port}) — <span class="${v.status === 'online' ? 'hub-badge-ok' : 'hub-badge-off'}">${v.status}</span></span>
-                        <span class="hub-row">
-                            <button class="btn-gold mcp-act" data-act="start" data-agent="${k}">▶ Iniciar</button>
-                            <button class="btn-silver mcp-act" data-act="stop" data-agent="${k}">■ Detener</button>
-                        </span>
-                    </div>
-                `).join('');
-                hubContent.innerHTML = rows;
-                hubContent.querySelectorAll('.mcp-act').forEach(btn => {
-                    btn.onclick = async () => {
-                        btn.disabled = true;
-                        await fetch('/mcp/action', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ action: btn.dataset.act, agent: btn.dataset.agent }) });
-                        renderHubTab('mcp');
-                    };
-                });
-            } else if (tab === 'obs') {
-                const obs = await readApiJson(await fetch('/observability'));
-                const events = (obs.recent_events || []).slice(0, 8).map(e => `• [${e.ts}] <b>${escHtml(e.kind)}</b> (${escHtml(e.model || '-')}, ${e.latency_ms ?? '-'}ms): ${escHtml(e.detail)}`).join('<br>');
-                hubContent.innerHTML = `
-                    <div class="hub-card">
-                        <b>Modelo LLM activo:</b> ${escHtml(obs.loaded_model || 'ninguno aún')}<br>
-                        <b>Modelo Embeddings:</b> ${escHtml(obs.embedding_model || 'fallback')}<br>
-                        <b>Peticiones:</b> ${obs.metrics.total_requests} (Chat: ${obs.metrics.chat_requests}, RAG/Emb: ${obs.metrics.rag_queries}, Media: ${obs.metrics.media_requests}, Errores: ${obs.metrics.errors})<br>
-                        <b>Vectores:</b> ${obs.vector_store.count} · <b>Memoria:</b> ${obs.memory_count}
-                    </div>
-                    <div class="hub-card">${events || 'Sin eventos aún.'}</div>
-                `;
-            } else if (tab === 'auto') {
-                const data = await readApiJson(await fetch('/automation/tasks'));
-                hubContent.innerHTML = (data.tasks || []).map(t => `
-                    <div class="hub-card hub-row" style="justify-content:space-between;">
-                        <div>
-                            <b>${escHtml(t.name)}</b><br>
-                            <span style="color:var(--text-dim);font-size:.78rem;">${escHtml(t.description)} · Última: ${t.last_run || 'nunca'} (${t.last_status})</span>
-                        </div>
-                        <button class="btn-gold auto-run" data-id="${t.id}">▶ Ejecutar</button>
-                    </div>
-                `).join('');
-                hubContent.querySelectorAll('.auto-run').forEach(btn => {
-                    btn.onclick = async () => {
-                        btn.disabled = true; btn.textContent = '⏳...';
-                        const approved = btn.dataset.id !== 'cleanup_outputs' || window.confirm('Esta tarea elimina archivos multimedia con más de 24 horas. ¿Confirmas la limpieza?');
-                        if (!approved) { btn.disabled = false; btn.textContent = '▶ Ejecutar'; return; }
-                        const res = await readApiJson(await fetch('/automation/run', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ task_id: btn.dataset.id, confirm: approved }) }));
-                        addMessage(`⚡ Automatización **${btn.dataset.id}** ejecutada:\n\`\`\`json\n${JSON.stringify(res.result, null, 2)}\n\`\`\``, 'bot');
-                        renderHubTab('auto');
-                    };
-                });
-            }
-        } catch (err) {
-            hubContent.innerHTML = `<div class="hub-card">❌ Error cargando panel: ${escHtml(err.message)}</div>`;
-        }
-    };
-
-    if (hubToggle && hubPanel && closeHub) {
-        hubToggle.addEventListener('click', () => {
-            hubPanel.classList.toggle('hidden');
-            if (!hubPanel.classList.contains('hidden')) renderHubTab(activeHubTab);
-            if (window.innerWidth <= 768) sidebar.classList.add('collapsed');
-        });
-        closeHub.addEventListener('click', () => hubPanel.classList.add('hidden'));
-        document.querySelectorAll('.hub-tab').forEach(btn => {
-            btn.addEventListener('click', () => renderHubTab(btn.dataset.tab));
-        });
-    }
 
     // ── Autoevaluación de capacidades ─────────────────────
     const selfReviewBtn = document.getElementById('self-review-btn');

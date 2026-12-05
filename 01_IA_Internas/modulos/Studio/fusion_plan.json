@@ -1,0 +1,68 @@
+{
+  "title": "Infinity Studio · plan de fusión KDF",
+  "version": 1,
+  "source": "fusion.json",
+  "constraints": [
+    "No implementar cifrado ni bóveda de credenciales o archivos.",
+    "No cambiar los puertos registrados que ya usa Infinity.",
+    "No crear un segundo servidor para Infinity; Studio permanece en su servicio actual.",
+    "Reutilizar las APIs de Infinity y los módulos existentes; cualquier servicio de otra herramienta debe permanecer separado y sujeto a confirmación.",
+    "No activar shell arbitrario, flasheo, bypass, borrado destructivo ni funciones simuladas."
+  ],
+  "service_map": [
+    {"name":"Infinity","port":4445,"role":"chat, orquestador, RAG, voz y motor cognitivo"},
+    {"name":"Studio","port":4443,"role":"hub, editor, constructor y plan de integración"},
+    {"name":"Taller","port":4442,"role":"diagnóstico local disponible"},
+    {"name":"Media","port":4447,"role":"generación y edición multimedia disponible"},
+    {"name":"Archivos","port":4450,"role":"explorador y operaciones de archivos disponibles"},
+    {"name":"MCP / Skills","port":4451,"role":"catálogo externo existente y herramientas con confirmación"},
+    {"name":"Alpha","port":4454,"role":"CyberLab y OSINT público"}
+  ],
+  "areas": [
+    {"id":"core","name":"Studio Core","summary":"Proyectos, editor, compilación, Git y herramientas MCP.","features":[
+      {"name":"Proyectos Android y Web","status":"available","priority":"actual","detail":"Constructor, lista de proyectos y editor de archivos ya disponibles en Studio."},
+      {"name":"Compilación Android","status":"partial","priority":"actual","detail":"APK Debug con Gradle cuando Java, SDK y dependencias locales están disponibles; firma y AAB quedan pendientes."},
+      {"name":"Code Workspace y YAML","status":"partial","priority":"alta","detail":"Editor limitado a proyectos creados por Studio; lectura y guardado con respaldo, confirmación y validación YAML/JSON/sintaxis compatible."},
+      {"name":"Acciones guiadas de desarrollo","status":"partial","priority":"crítica","detail":"Inspección, validación estática y estado Git como acciones directas; no se exponen archivos ejecutables como opciones de usuario."},
+      {"name":"MCP Tools Center","status":"partial","priority":"alta","detail":"Catálogo único de 4451 visible y filtrable con origen, estado y requisito de confirmación; la ejecución permanece en el módulo propietario."},
+      {"name":"GitHub y cambios","status":"available","priority":"actual","detail":"Seguimiento cognitivo existente; el pull local pide confirmación y solo aplica fast-forward con clon limpio."},
+      {"name":"Autodiagnóstico y reparación","status":"partial","priority":"media","detail":"Inspección de entorno disponible; convertir reparaciones propuestas en cambios revisables y confirmados."}
+    ]},
+    {"id":"ai","name":"Studio AI","summary":"Orquestación, generador de interfaz, chat, voz e historial.","features":[
+      {"name":"Orquestador y modelos","status":"partial","priority":"alta","detail":"Usar el orquestador y los modelos configurados por Infinity; no duplicar proveedores ni servicios."},
+      {"name":"AI Developer Studio","status":"planned","priority":"alta","detail":"Generar pantallas Compose y componentes web desde prompts, revisar diff y previsualizar antes de aplicar."},
+      {"name":"Chat, voz e historial","status":"partial","priority":"alta","detail":"Reutilizar chat, RAG, TTS/STT actuales; integrar contexto de proyecto e historial de Studio."},
+      {"name":"Traducción y multilingüe","status":"planned","priority":"media","detail":"Añadir detección y traducción como acción revisable, sin cambiar automáticamente archivos."}
+    ]},
+    {"id":"media","name":"Studio Media","summary":"Imagen, vídeo, cámara y procesamiento usando el módulo Media existente.","features":[
+      {"name":"Media Studio","status":"partial","priority":"alta","detail":"Conectar con Media 4447 para tareas disponibles; unificar estado y resultados dentro de Studio."},
+      {"name":"Capas y proyectos de imagen","status":"planned","priority":"alta","detail":"Integrar canvas, capas, deshacer/rehacer y exportación cuando el motor Media lo soporte."},
+      {"name":"Cámara y LUT","status":"planned","priority":"media","detail":"Tratar como herramienta opcional del dispositivo; comprobar hardware y permisos antes de ofrecer controles."},
+      {"name":"Video y cola de trabajos","status":"partial","priority":"media","detail":"Mostrar trabajos y resultados reales del servicio Media; no presentar copias de archivos como filtros aplicados."}
+    ]},
+    {"id":"system","name":"Studio System","summary":"Dispositivos, diagnósticos, permisos, telemetría y tareas.","features":[
+      {"name":"Device Lab","status":"partial","priority":"alta","detail":"Enlazar diagnósticos de Taller 4442 y distinguir capacidades disponibles de permisos ausentes."},
+      {"name":"Observabilidad","status":"available","priority":"actual","detail":"Reutilizar métricas y bitácoras existentes de Infinity."},
+      {"name":"Preflight de permisos","status":"planned","priority":"media","detail":"Explicar permisos requeridos antes de una tarea; no solicitar ni ejecutar cambios silenciosamente."},
+      {"name":"Sandbox de proyectos","status":"planned","priority":"media","detail":"Añadir vista previa y validación aislada para proyectos; conservar confirmación para escribir o compilar."}
+    ]},
+    {"id":"extensions","name":"Studio Extensions","summary":"Catálogo, temas y activación de funciones.","features":[
+      {"name":"Plugin Manager","status":"partial","priority":"alta","detail":"Reutilizar catálogo de extensiones/MCP existente; activar o instalar solo con confirmación."},
+      {"name":"Theme & UI Studio","status":"partial","priority":"media","detail":"Extender temas CSS existentes con vista previa, variables y aplicación por interfaz."},
+      {"name":"Acciones guiadas","status":"partial","priority":"alta","detail":"Mostrar tareas por objetivo con alcance y confirmación; no presentar scripts crudos como botones."},
+      {"name":"Sesiones e historial","status":"partial","priority":"media","detail":"Reutilizar el historial del chat y añadir sesiones de proyecto sin crear almacenamiento secreto."}
+    ]},
+    {"id":"cloud","name":"Studio Cloud","summary":"Integraciones externas y publicación, con estado visible y consentimiento.","features":[
+      {"name":"Google Cloud y Firebase","status":"planned","priority":"media","detail":"Diseñar conectores oficiales por separado; no copiar credenciales de repositorios ni crear una bóveda."},
+      {"name":"Publicación de aplicaciones","status":"partial","priority":"media","detail":"Preparar artefactos y documentación; publicación externa requiere revisión y confirmación expresa."},
+      {"name":"Facturación y licencias","status":"excluded","priority":"baja","detail":"Fuera del primer alcance; requiere reglas de negocio y fuentes verificables."}
+    ]}
+  ],
+  "phases": [
+    {"id":"0","name":"Base verificada","status":"current","items":["Mantener Studio y sus puertos registrados.","Usar el catálogo real de capacidades como fuente de estado.","Reutilizar Chat, Media, Taller, Archivos y MCP existentes."]},
+    {"id":"1","name":"Studio Core","status":"current","items":["Editor de proyectos con confirmación, respaldo y validación de YAML.","Consola limitada a inspección, validación estática y estado Git.","Catálogo filtrable del servicio MCP existente 4451; las llamadas se ejecutan desde su módulo propietario.","Pendiente: workspace de repositorios con diff y registro por tarea."]},
+    {"id":"2","name":"Studio AI","status":"planned","items":["Generador UI con previsualización y diff.","Contexto de proyecto para orquestador, chat, RAG y voz.","Traducción opcional con revisión antes de guardar."]},
+    {"id":"3","name":"Media y dispositivos","status":"planned","items":["Unificar trabajos reales del módulo Media.","Integrar capas y procesamiento de imagen/video comprobable.","Enlazar diagnósticos de Taller y permisos disponibles."]},
+    {"id":"4","name":"Extensiones y nube","status":"planned","items":["Temas, acciones guiadas, plugins y sandbox con estados reales.","Conectores Google/Firebase opcionales y publicación confirmada.","Validación final de rendimiento, permisos e interfaces."]}
+  ]
+}

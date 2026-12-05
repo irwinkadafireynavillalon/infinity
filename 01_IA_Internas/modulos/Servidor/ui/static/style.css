@@ -765,3 +765,70 @@ video.inline-media { max-height: 280px; }
 .composer-icon-btn.processing{opacity:.8;cursor:progress;animation:none}
 .composer-icon-btn.processing svg{animation:spin-audio 1.2s linear infinite}
 @keyframes spin-audio{to{transform:rotate(360deg)}}
+
+/* Infinity × KDF LuX: conserva el chat y suma la paleta viva de las APK. */
+:root {
+    --bg-dark: #080711;
+    --bg-mid: #130d20;
+    --bg-sidebar: #100c1b;
+    --bg-bubble-bot: linear-gradient(145deg, rgba(43,24,65,.96), rgba(20,20,34,.96));
+    --bg-bubble-usr: linear-gradient(120deg, #ffe36e 0%, #e8b936 48%, #f2dca1 100%);
+    --bg-composer: rgba(23,17,34,.97);
+    --gold: #ffdc63;
+    --gold-soft: rgba(255,220,99,.14);
+    --purple-bright: #c77dff;
+    --border-gold: rgba(255,220,99,.43);
+    --border-silver: rgba(196,180,225,.22);
+    --shadow-gold: 0 0 24px rgba(255,197,54,.18), 0 0 42px rgba(155,77,255,.1);
+}
+.app-shell {
+    background:
+      radial-gradient(ellipse at 12% 8%, rgba(155,77,255,.19), transparent 34%),
+      radial-gradient(ellipse at 91% 88%, rgba(0,207,232,.1), transparent 30%),
+      radial-gradient(ellipse at 68% 0%, rgba(255,205,66,.11), transparent 28%),
+      var(--bg-dark);
+}
+.sidebar {
+    background: linear-gradient(180deg, rgba(25,17,39,.98), rgba(12,10,20,.98));
+    border-right-color: rgba(199,125,255,.36);
+}
+.sidebar-header { border-bottom-color: rgba(199,125,255,.25); }
+.brand-name, .topbar-title, .welcome-title {
+    background: linear-gradient(90deg,#fff8d5 0%,#ffda59 42%,#d49aff 76%,#64e8f4 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: none;
+}
+.topbar { border-bottom-color: rgba(199,125,255,.28); background: rgba(12,9,20,.88); }
+.welcome-logo { color: #d99cff; text-shadow: 0 0 20px rgba(199,125,255,.65),0 0 44px rgba(255,215,95,.28); }
+.welcome-screen { position: relative; }
+.welcome-screen::before {
+    content:""; position:absolute; width:min(620px,80vw); height:min(390px,52vh);
+    border-radius:50%; pointer-events:none; z-index:0;
+    background:radial-gradient(ellipse,rgba(155,77,255,.13),rgba(0,205,232,.055) 42%,transparent 70%);
+}
+.welcome-screen > * { position:relative; z-index:1; }
+.welcome-sub { color:#c1b5d1; }
+.chip {
+    background:linear-gradient(135deg,rgba(155,77,255,.18),rgba(0,190,220,.1));
+    border-color:rgba(199,125,255,.48);
+    box-shadow:inset 0 1px rgba(255,255,255,.04);
+}
+.chip:nth-child(2n) { border-color:rgba(255,220,99,.48); background:linear-gradient(135deg,rgba(255,220,99,.15),rgba(155,77,255,.11)); }
+.chip:hover { background:linear-gradient(120deg,rgba(255,220,99,.24),rgba(155,77,255,.25)); border-color:#ffdf73; box-shadow:0 0 18px rgba(199,125,255,.2); }
+.message-group.bot .bubble { border-color:rgba(199,125,255,.29); box-shadow:0 8px 24px rgba(0,0,0,.12); }
+.message-group.user .bubble { box-shadow:0 5px 20px rgba(232,185,54,.14); }
+.composer-wrap { background:linear-gradient(180deg,transparent,rgba(8,7,17,.84) 20%); }
+.composer { border-color:rgba(199,125,255,.4); box-shadow:0 0 0 1px rgba(255,220,99,.07),0 8px 32px rgba(0,0,0,.25); }
+.composer:focus-within { border-color:#ffdc63; box-shadow:0 0 0 2px rgba(255,220,99,.13),0 0 26px rgba(155,77,255,.16); }
+.constructor-mode-toggle[aria-pressed="true"] { border-color:#c77dff; color:#e4baff; background:linear-gradient(120deg,rgba(155,77,255,.28),rgba(0,190,220,.13)); }
+.status-dot.online { background:#35e1a0; box-shadow:0 0 11px rgba(53,225,160,.7); }
+.chat-model-status { display:block; margin-top:5px; font-size:.72rem; line-height:1.35; color:#b6a9c6; }
+.chat-model-status.online { color:#68e6b0; }
+.chat-model-status.offline { color:#ff9e92; }
+@media(max-width:560px) {
+    .welcome-title { font-size:1.9rem; }
+    .welcome-chips { gap:8px; }
+    .chip { padding:8px 11px; font-size:.78rem; }
+}

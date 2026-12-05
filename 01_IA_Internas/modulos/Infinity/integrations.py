@@ -5,6 +5,40 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
 
+MODULES_ROOT = Path(__file__).resolve().parents[1]
+LOCAL_ENV_FILES = (
+    MODULES_ROOT / "Servidor" / "config" / ".env",
+    MODULES_ROOT.parent / ".env",
+    MODULES_ROOT.parent.parent / ".env",
+    Path.home() / ".env",
+)
+
+
+def _load_local_environment() -> None:
+    """Load local-only configuration without overriding the process environment."""
+    for env_file in LOCAL_ENV_FILES:
+        try:
+            lines = env_file.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("export "):
+                line = line[7:].lstrip()
+            if "=" not in line:
+                continue
+            name, value = line.split("=", 1)
+            name, value = name.strip(), value.strip()
+            if value[:1] in ("\"", "'") and value[-1:] == value[:1]:
+                value = value[1:-1]
+            if name and name.replace("_", "").isalnum():
+                os.environ.setdefault(name, value)
+
+
+_load_local_environment()
+
 VAULT_DIR=Path(os.getenv("INFINITY_VAULT_DIR",Path.home()/".config"/"infinity")).expanduser()
 VAULT_FILE=VAULT_DIR/"credentials.enc";KEY_FILE=VAULT_DIR/"vault.key"
 _AAD=b"Infinity-Credential-Vault-v1";_LOCK=threading.RLock();_PENDING:dict[str,dict[str,Any]]={}
@@ -24,7 +58,7 @@ PROVIDERS=[
  {"id":"custom_openai","name":"Otro proveedor compatible","auth_method":"api_key","summary":"Clave de una API compatible con OpenAI.",
   "setup_env":["INFINITY_CUSTOM_API_BASE_URL"],"note":"La URL base se configura en el entorno local."},
  {"id":"supabase","name":"Supabase","auth_method":"environment","summary":"Usa la conexión Supabase ya configurada.",
-  "setup_env":["SUPABASE_URL","SUPABASE_KEY"],"note":"No reemplaza ni modifica la conexión existente."}
+  "setup_env":["SUPABASE_URL","SUPABASE_SECRET_KEY"],"note":"No reemplaza ni modifica la conexión existente."}
 ]
 
 
@@ -223,6 +257,7 @@ def chatgpt_authorization_url()->dict[str,str]:
         "redirect_uri":redirect_uri,
         "scope":"openid profile email offline_access resource.invoke chatgpt.tokens.use.direct",
         "resource":CHATGPT_RESOURCE,
+        "ext_agent_host_id":_chatgpt_host_id(),
         "state":state,
         "nonce":nonce,
         "code_challenge_method":"S256",

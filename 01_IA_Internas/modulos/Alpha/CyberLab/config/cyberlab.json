@@ -4,20 +4,20 @@
   "platform": "Android-Termux",
   "integrations": {
     "infinity": true,
-    "shizuku": true,
+    "shizuku": false,
     "termux": true,
     "nethunter": false
   },
   "modules": {
-    "osint": true,
-    "network": true,
-    "web_security": true,
-    "vulnerability_scanner": true,
-    "android_security": true,
-    "digital_forensics": true,
-    "password_audit": true,
-    "kali_nethunter": true,
-    "security_reports": true
+    "osint_username_search": true,
+    "network": false,
+    "web_security": false,
+    "vulnerability_scanner": false,
+    "android_security": false,
+    "digital_forensics": false,
+    "password_audit": false,
+    "kali_nethunter": false,
+    "security_reports": false
   },
   "security": {
     "authorized_targets_only": true,

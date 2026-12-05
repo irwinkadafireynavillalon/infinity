@@ -35,6 +35,9 @@ _inf_prepare() {
     return 1
   }
   export INFINITY_MODULES_ROOT="$root"
+  if [[ -n "${TERMUX_VERSION:-}" && -d "${PREFIX:-/data/data/com.termux/files/usr}/lib" ]]; then
+    export LD_LIBRARY_PATH="${PREFIX:-/data/data/com.termux/files/usr}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  fi
   export PYTHONPATH="$(dirname "$root")${PYTHONPATH:+:$PYTHONPATH}"
   if [[ -n "${PREFIX:-}" && -d "$PREFIX/opt/android-sdk" ]]; then
     export ANDROID_HOME="${ANDROID_HOME:-$PREFIX/opt/android-sdk}"
@@ -76,6 +79,11 @@ Infinity() {
   fi
   echo "Los servicios siguen activos en segundo plano. Usa off para detenerlos y liberar el wakelock."
   return "$terminal_status"
+}
+
+# Acepta la palabra de activación en minúsculas en shells sensibles a mayúsculas.
+infinity() {
+  Infinity "$@"
 }
 
 off() {

@@ -17,20 +17,20 @@ fi
 echo "== Infinity: preparar Termux =="
 pkg update -y
 pkg upgrade -y
-pkg install -y python python-pip python-numpy python-pillow nodejs-lts ffmpeg sox libsndfile git openssl curl wget unzip zip file which openssh termux-api termux-services jq ripgrep llama-cpp openjdk-21 gradle android-sdk android-tools aapt aapt2 aidl apksigner d8 zipalign clang cmake ninja make pkg-config ndk-sysroot gh
+pkg install -y python python-pip python-numpy python-pillow nodejs-lts ffmpeg sox libsndfile git openssl curl wget openssh termux-api termux-services jq ripgrep llama-cpp
+
+echo "== Configurar el comando infinity en Bash =="
+BASHRC="$HOME/.bashrc"
+INFINITY_ENTRYPOINT="$MODULES/modulos/Terminal/bashrc_infinity.sh"
+if ! grep -Fq "$INFINITY_ENTRYPOINT" "$BASHRC" 2>/dev/null; then
+  printf '\n# Infinity: comando de activación y administración local\n[ -r "%s" ] && . "%s"\n' \
+    "$INFINITY_ENTRYPOINT" "$INFINITY_ENTRYPOINT" >>"$BASHRC"
+fi
 
 cd "$MODULES"
 export PYTHONPATH="$MODULES${PYTHONPATH:+:$PYTHONPATH}"
 
 echo
-export ANDROID_HOME="${ANDROID_HOME:-$PREFIX/opt/android-sdk}"
-export ANDROID_SDK_ROOT="$ANDROID_HOME"
-export JAVA_HOME="${JAVA_HOME:-$PREFIX/lib/jvm/java-21-openjdk}"
-if [[ -d "$ANDROID_HOME/build-tools" ]]; then
-  ANDROID_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-  export PATH="$ANDROID_BUILD_TOOLS:$ANDROID_HOME/platform-tools:$PATH"
-fi
-
 echo "== Verificar runtimes Python/Node y herramientas de audio =="
 python --version
 node --version
@@ -53,19 +53,12 @@ echo "== Instalar dependencias Python y detectar motores =="
 python -m modulos.Infinity.installer.bootstrap --repair --skip-system-packages
 
 echo
-echo "== Iniciar MCP local (8080) =="
-if ! curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then
-  nohup python "$MODULES/modulos/Servidor/mcp/mcp_server_fallback.py" \
-    >>"$LOGS/mcp.log" 2>&1 </dev/null &
-  for _ in $(seq 1 20); do
-    if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then break; fi
-    sleep 0.5
-  done
+echo "== Comprobar dependencia MCP externa (8080, solo lectura) =="
+if curl -sS --max-time 1 -o /dev/null http://127.0.0.1:8080/health 2>/dev/null; then
+  echo "MCP externo accesible; Infinity no lo administra."
+else
+  echo "MCP externo no disponible; Infinity continuará sin esa integración opcional."
 fi
-curl -fsS http://127.0.0.1:8080/health || {
-  echo "ERROR: MCP no respondió. Revisa $LOGS/mcp.log"
-  exit 1
-}
 
 echo
 echo "== Reiniciar chatbot para cargar las nuevas funciones =="
@@ -94,7 +87,9 @@ else
 fi
 
 echo "Infinity terminó la preparación inicial."
+echo "Abre una terminal nueva o ejecuta: source \"$INFINITY_ENTRYPOINT\""
+echo "Después escribe: infinity"
 echo "Chat: http://127.0.0.1:4445/"
 echo "Terminal compartida: http://127.0.0.1:4454/"
-echo "MCP local: http://127.0.0.1:8080/health"
+echo "MCP externo (si está instalado): http://127.0.0.1:8080/health"
 echo "Registros: $LOGS"

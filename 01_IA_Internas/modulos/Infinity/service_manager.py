@@ -126,13 +126,15 @@ def start(service_id: str) -> dict:
     current = status(service_id)
     if current["status"] in ("available", "degraded"):
         return {"status": "already_running", **current}
-    if current["status"] == "starting":
-        return {"status": "starting", **current}
     if current["status"] == "port_conflict":
         return {"status": "port_conflict", "service": service_id, "port": spec["port"], "detail": "El puerto está ocupado por un proceso que no corresponde al servicio registrado; Infinity no lo terminará."}
     PID_DIR.mkdir(parents=True, exist_ok=True)
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
+    if os.getenv("TERMUX_VERSION") or os.getenv("ANDROID_ROOT"):
+        termux_lib = str(Path(sys.prefix) / "lib")
+        inherited_lib = env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = termux_lib + (os.pathsep + inherited_lib if inherited_lib else "")
     env["INFINITY_MODULES_ROOT"] = str(MODULES_ROOT)
     env["PYTHONPATH"] = str(PYTHON_ROOT) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     log = open(LOG_DIR / f"{service_id}.log", "ab", buffering=0)
@@ -194,17 +196,17 @@ def stop(service_id: str) -> dict:
 
 def start_core() -> list[dict]:
     # 8080 nunca aparece en registry.services y no se gestiona aquí.
-    return [start(service_id) for service_id in ("inference", "infinity", "mcp_catalog", "terminal")]
+    return [start(service_id) for service_id in ("inference", "infinity", "mcp_catalog")]
 
 
 def start_modules() -> list[dict]:
     """Inicia los módulos de usuario sin duplicar los servicios núcleo."""
-    module_ids = ("taller", "studio", "estudios", "media", "security", "system", "files", "memory", "portal")
+    module_ids = ("taller", "studio", "estudios", "media", "security", "system", "files", "alpha", "memory", "portal")
     return [start(service_id) for service_id in module_ids if service_id in _services()]
 
 
 def stop_modules() -> list[dict]:
-    module_ids = ("taller", "studio", "estudios", "media", "security", "system", "files", "memory", "portal")
+    module_ids = ("taller", "studio", "estudios", "media", "security", "system", "files", "alpha", "memory", "portal")
     return [stop(service_id) for service_id in module_ids if service_id in _services()]
 
 
