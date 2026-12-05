@@ -290,3 +290,9 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 
 - Vector store limita embeddings a 16,384 dimensiones, textos a 500,000 caracteres, IDs a 256 caracteres y metadatos a 64 KB para evitar entradas desproporcionadas.
 - Se ampliaron las pruebas unitarias para cubrir los límites de dimensiones, texto y metadatos.
+
+## Verificación de artefactos de Studio · 2026-12-05
+
+- Tras compilar APK/AAB, Studio comprueba que el artefacto sea un ZIP íntegro antes de presentarlo como generado.
+- Para APK ejecuta apksigner verify cuando la herramienta está disponible; si no existe, el estado de firma queda como desconocido en lugar de afirmarse sin evidencia. Un APK cuya verificación de firma falla se marca como artefacto inválido.
+- Studio calcula SHA-256 del APK/AAB por bloques de 1 MiB para no cargar el archivo completo en memoria.
