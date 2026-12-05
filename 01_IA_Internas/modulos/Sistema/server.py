@@ -35,7 +35,7 @@ HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name=
 <style>
 :root{color-scheme:dark;font:15px system-ui;background:#0b0b12;color:#f4f1f7}*{box-sizing:border-box}body{margin:0;padding:20px;max-width:1100px;margin:auto}h1,h2{color:#ffdf73}.card{background:#171520;border:1px solid #493b58;border-radius:14px;padding:16px;margin:14px 0}.muted{color:#aaa1b4}.task{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid #393040;padding:12px 0}.task:last-child{border:0}button{background:#e5c158;color:#17131f;border:0;padding:9px 12px;border-radius:9px;font-weight:800}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0b12;padding:12px;border-radius:9px}nav a{color:#ffdf73;margin-right:12px}@media(max-width:600px){.task{align-items:flex-start;flex-direction:column}}
 </style></head><body><header><h1>∞ Infinity · Sistema</h1><p class="muted">Automatización y tareas programadas con confirmación para operaciones que modifican o eliminan datos.</p><nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4448/">Seguridad</a><a href="http://127.0.0.1:4450/">Archivos</a></nav></header>
-<section class="card"><h2>Estado del dispositivo y recursos</h2><button id="refreshDevice">Actualizar estado</button><pre id="resources">Consultando métricas disponibles…</pre></section><section class="card"><h2>Administrador de aplicaciones</h2><p class="muted">Todas las aplicaciones, incluidas las del sistema y las deshabilitadas. Los cambios dependen de los permisos reales de Android.</p><select id="appFilter"><option value="all">Todas</option><option value="system">Sistema</option><option value="user">Usuario</option><option value="disabled">Deshabilitadas</option></select> <button id="refreshApps">Actualizar</button> <button id="deviceSpecial">Permisos especiales del dispositivo</button><pre id="deviceSpecialDetails">Consulta los accesos especiales del sistema.</pre><div id="apps">Consultando inventario…</div><h3>Permisos y accesos especiales de la aplicación</h3><pre id="appDetails">Selecciona una aplicación.</pre></section><section class="card"><h2>Automatizaciones disponibles</h2><div id="tasks">Cargando…</div></section><section class="card"><h2>Resultado</h2><pre id="result">Selecciona una tarea.</pre></section>
+<section class="card"><h2>Estado del dispositivo y recursos</h2><button id="refreshDevice">Actualizar estado</button><pre id="resources">Consultando métricas disponibles…</pre></section><section class="card"><h2>Administrador de aplicaciones</h2><p class="muted">Todas las aplicaciones, incluidas las del sistema y las deshabilitadas. Los cambios dependen de los permisos reales de Android.</p><select id="appFilter"><option value="all">Todas</option><option value="system">Sistema</option><option value="user">Usuario</option><option value="disabled">Deshabilitadas</option><option value="hidden">Ocultas</option></select> <button id="refreshApps">Actualizar</button> <button id="deviceSpecial">Permisos especiales del dispositivo</button><pre id="deviceSpecialDetails">Consulta los accesos especiales del sistema.</pre><div id="apps">Consultando inventario…</div><h3>Permisos y accesos especiales de la aplicación</h3><pre id="appDetails">Selecciona una aplicación.</pre></section><section class="card"><h2>Automatizaciones disponibles</h2><div id="tasks">Cargando…</div></section><section class="card"><h2>Resultado</h2><pre id="result">Selecciona una tarea.</pre></section>
 <script>
 async function load(){const r=await fetch('/tasks');const d=await r.json();const root=document.getElementById('tasks');root.replaceChildren();for(const t of d.tasks){const row=document.createElement('div');row.className='task';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=t.name;const desc=document.createElement('p');desc.className='muted';desc.textContent=t.description+' · Estado: '+t.last_status;info.append(title,desc);const btn=document.createElement('button');btn.textContent='Ver plan y ejecutar';btn.onclick=()=>run(t);row.append(info,btn);root.append(row)}}
 async function refreshDevice(){const r=await fetch('/resources').then(x=>x.json());document.getElementById('resources').textContent=JSON.stringify(r,null,2)}
@@ -149,7 +149,7 @@ def _adb_serial(device_id: str) -> str | None:
 @app.get("/apps")
 def applications(
     include_system: bool = Query(default=True),
-    category: str = Query(default="all", pattern="^(all|system|user|disabled)$"),
+    category: str = Query(default="all", pattern="^(all|system|user|disabled|hidden)$"),
     device_id: str = Query(default="auto", max_length=128),
 ):
     serial = _adb_serial(device_id)
@@ -190,13 +190,18 @@ def applications(
         version_name = re.search(r"versionName=([^\s]+)", details)
         version_code = re.search(r"versionCode=(\d+)", details)
         label_match = re.search(r"nonLocalizedLabel=([^,}]+)", details)
+        user_state = re.search(r"(?m)^\\s*User 0:.*$", details)
+        hidden = bool(user_state and re.search(r"\\bhidden=true\\b", user_state.group(0)))
         apps.append({"package": package, "label": label_match.group(1).strip() if label_match else package,
                      "is_system": package in system_names, "disabled": package in disabled_names,
+                     "hidden": hidden,
                      "version_name": version_name.group(1) if version_name else None,
                      "version_code": int(version_code.group(1)) if version_code else None,
                      "details_available": bool(details)})
+    if category == "hidden":
+        apps = [item for item in apps if item["hidden"]]
     return {"available": True, "source": "adb", "device_id": serial,
-            "category": category, "count": len(packages), "returned": len(apps), "apps": apps,
+            "category": category, "count": len(apps), "returned": len(apps), "apps": apps,
             "include_system": include_system}
 
 
