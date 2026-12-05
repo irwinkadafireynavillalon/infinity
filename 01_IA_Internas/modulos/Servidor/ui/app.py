@@ -196,6 +196,37 @@ async def chat(request: Request):
     # Retrieve RAG + Memory context automatically (skip for greetings / short messages)
     rag_snippets: list[str] = []
     rag_warning: str | None = None
+    self_review_requested = bool(re.search(
+        r"\\b(que te falta|qué te falta|que te hace falta|qué te hace falta|qué necesitas|que necesitas|que herramientas te faltan|qué herramientas te faltan|como puedes mejorar|cómo puedes mejorar|automejora|auto.?evaluaci[oó]n)\\b",
+        str(last_user_text), re.I
+    ))
+    self_review_instruction = ""
+    if self_review_requested:
+        try:
+            snapshot = await asyncio.to_thread(capability_status)
+            gaps = [
+                item for item in snapshot.get("capabilities", [])
+                if item.get("status") != "available"
+            ]
+            review = {
+                "capacidades": snapshot.get("capabilities", []),
+                "carencias_observadas": gaps,
+                "modelos_detectados": snapshot.get("models", []),
+                "extensiones": snapshot.get("extensions", {}),
+            }
+            rag_snippets.append(
+                "[AUTOEVALUACIÓN REAL DE INFINITY]\n"
+                + json.dumps(review, ensure_ascii=False)[:12000]
+            )
+            self_review_instruction = (
+                "\\n\\nEl usuario pidió una autoevaluación. Explica qué capacidades están disponibles, "
+                "cuáles faltan o están degradadas según el inventario real, y propone herramientas o conexiones "
+                "concretas para añadir. Separa hechos observados de ideas nuevas. Prioriza mejoras útiles para "
+                "este dispositivo. No afirmes que instalaste, conectaste o modificaste nada: presenta una propuesta "
+                "y espera autorización explícita antes de cualquier cambio."
+            )
+        except Exception as exc:
+            rag_warning = "No se pudo completar la autoevaluación: " + str(exc)
     _txt_clean = last_user_text.strip().lower()
     _is_short_or_greeting = len(_txt_clean) < 15 or _txt_clean in {
         "hola", "hi", "hey", "buenos dias", "buenas tardes", "buenas noches", "gracias", "ok", "vale"
@@ -298,6 +329,7 @@ async def chat(request: Request):
         # Sign in with ChatGPT is a separate, user-selected provider. It does not
         # read ChatGPT conversations and does not require the local GGUF backend.
         sys_prompt = body.get("system_prompt") or _SETTINGS["system_prompt"]
+        sys_prompt += self_review_instruction
         sys_prompt += (
             "\n\nPlan de Infinity: capacidad=" + routing_plan["capability"]
             + "; destino=" + routing_plan["label"]
@@ -488,6 +520,7 @@ async def chat(request: Request):
         selected_model = current_model or selected_model
 
     sys_prompt = body.get("system_prompt") or _SETTINGS["system_prompt"]
+    sys_prompt += self_review_instruction
     sys_prompt += (
         "\n\nPlan de Infinity: capacidad=" + routing_plan["capability"]
         + "; destino=" + routing_plan["label"]
@@ -1596,6 +1629,49 @@ async def document_read_endpoint(request: Request):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=422, detail="No se pudo extraer el texto del documento: " + str(exc)) from exc
+
+
+@app.get("/self-improvement/gaps")
+def self_improvement_gaps():
+    """Inventario observado para que Infinity explique carencias y sugiera mejoras."""
+    snapshot = capability_status()
+    gaps = [
+        item for item in snapshot.get("capabilities", [])
+        if item.get("status") != "available"
+    ]
+    recommendations = []
+    for item in gaps:
+        state = item.get("status")
+        capability = item.get("id")
+        if state == "not_implemented":
+            action = "Implementar el módulo y sus pruebas antes de anunciar la capacidad como disponible."
+        elif state in ("offline", "degraded"):
+            action = "Revisar dependencias, iniciar el servicio administrado y comprobar su endpoint de salud."
+        elif state == "not_available":
+            action = "Instalar o configurar el componente requerido y verificar que exista en este dispositivo."
+        else:
+            action = "Inspeccionar el componente y confirmar su disponibilidad real."
+        recommendations.append({
+            "capability": capability,
+            "name": item.get("name"),
+            "module": item.get("module"),
+            "status": state,
+            "suggestion": action,
+        })
+    return {
+        "product": "Infinity",
+        "capabilities_total": len(snapshot.get("capabilities", [])),
+        "capabilities_available": len(snapshot.get("capabilities", [])) - len(gaps),
+        "gaps": gaps,
+        "recommendations": recommendations,
+        "models": snapshot.get("models", []),
+        "extensions": snapshot.get("extensions", {}),
+        "policy": {
+            "analysis_only": True,
+            "no_automatic_install_or_code_changes": True,
+            "user_confirmation_required_for_changes": True,
+        },
+    }
 
 
 @app.get("/health")
