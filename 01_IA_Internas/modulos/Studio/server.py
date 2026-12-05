@@ -175,12 +175,16 @@ def _write_project(req: AndroidAppRequest) -> dict:
         '}\n',
         encoding="utf-8",
     )
-    (project_dir / "gradle.properties").write_text(
-        "org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8\n"
-        "android.useAndroidX=true\n"
-        "kotlin.code.style=official\n",
-        encoding="utf-8",
-    )
+    gradle_properties = [
+        "org.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8",
+        "org.gradle.daemon=false",
+        "android.useAndroidX=true",
+        "kotlin.code.style=official",
+    ]
+    native_aapt2 = shutil.which("aapt2")
+    if native_aapt2 and os.getenv("TERMUX_VERSION"):
+        gradle_properties.append(f"android.aapt2FromMavenOverride={native_aapt2}")
+    (project_dir / "gradle.properties").write_text("\n".join(gradle_properties) + "\n", encoding="utf-8")
     metadata = {
         "name": req.name.strip(),
         "slug": slug,
