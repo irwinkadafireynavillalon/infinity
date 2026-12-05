@@ -75,6 +75,10 @@ class AgentToolRuntimeTests(unittest.TestCase):
                 "system.run_task", "system.uninstall_user_app", "files.create_folder",
                 "files.rename", "files.copy", "files.move", "files.delete", "files.write",
                 "memory.add_document", "portal.create_support_ticket",
+                "offline.cache_file", "studio.create_android_app", "studio.build_android_app",
+                "studio.write_project_file", "media.generate_image", "media.edit_image",
+                "media.generate_video", "media.edit_video", "estudios.create_session",
+                "estudios.add_note", "estudios.complete_session", "estudios.add_rule",
             ):
                 self.assertTrue(tools_by_name[name]["approval_required"], name)
             for name in (
