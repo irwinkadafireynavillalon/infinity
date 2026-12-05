@@ -1,4 +1,5 @@
 import json
+import socket
 import time
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import httpx
 from modulos.Infinity.chatbot.agents.agent_embeddings import embed_texts
 from modulos.Memoria.memory import add_document
 from modulos.Seguridad.observability.log import record_event
+from modulos.Infinity.service_manager import all_status
 from modulos.Memoria.vector_store.store import add_vector
 
 MODULOS_DIR = Path(__file__).resolve().parents[2]
@@ -24,7 +26,7 @@ DEFAULT_TASKS = [
     {
         "id": "check_mcp_health",
         "name": "Auditoría MCP de todos los servicios",
-        "description": "Verifica puertos 4442-4448 y registra el estado en Observabilidad.",
+        "description": "Verifica el estado de todos los servicios registrados en Infinity y registra el resultado en Observabilidad.",
         "last_run": None,
         "last_status": "pendiente",
     },
@@ -94,24 +96,25 @@ async def run_task(task_id: str, confirm: bool = False) -> dict:
         result = {"status": "ok", "indexed_files": indexed}
 
     elif task_id == "check_mcp_health":
-        ports = {
-            "taller": 4442,
-            "studio": 4443,
-            "server": 4444,
-            "ui": 4445,
-            "api": 4446,
-            "media": 4447,
-            "memory": 4448,
+        services = await __import__("asyncio").to_thread(all_status)
+        external_mcp = False
+        try:
+            with socket.create_connection(("127.0.0.1", 8080), timeout=0.5):
+                external_mcp = True
+        except OSError:
+            pass
+        result = {
+            "status": "ok",
+            "services": {
+                item["id"]: {
+                    "status": item["status"],
+                    "port": item["port"],
+                    "managed_by_infinity": item["managed_by_infinity"],
+                }
+                for item in services
+            },
+            "termux_mcp_8080": "online" if external_mcp else "offline",
         }
-        statuses = {}
-        async with httpx.AsyncClient(timeout=1.5) as client:
-            for name, port in ports.items():
-                try:
-                    r = await client.get(f"http://127.0.0.1:{port}/health")
-                    statuses[name] = "online" if r.status_code == 200 else f"http_{r.status_code}"
-                except Exception:
-                    statuses[name] = "offline"
-        result = {"status": "ok", "services": statuses}
 
     elif task_id == "cleanup_outputs":
         removed = 0
