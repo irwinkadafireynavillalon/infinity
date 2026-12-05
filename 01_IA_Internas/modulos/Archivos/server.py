@@ -5,6 +5,8 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse
+from modulos.Infinity.capability_inventory import module_tools
+from modulos.Infinity.offline_cache import cache_status
 
 app = FastAPI(title="Infinity Archivos", version="1.0.0")
 
@@ -83,3 +85,15 @@ def download(path: str = Query(...)):
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "files", "root": str(_root()), "mode": "read_only"}
+
+
+@app.get("/capabilities")
+def capabilities():
+    items = module_tools("archivos")
+    return {"module": "archivos", "tool_count": len(items), "tools": items,
+            "policy": {"discovery_executes_code": False, "execution_requires_permission": True}}
+
+
+@app.get("/offline-cache")
+def offline_cache():
+    return cache_status()

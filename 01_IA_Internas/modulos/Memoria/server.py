@@ -5,6 +5,8 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from modulos.Memoria.memory import add_document, count_documents, list_documents, search
+from modulos.Infinity.capability_inventory import module_tools
+from modulos.Infinity.offline_cache import cache_status
 
 app = FastAPI(title="Infinity Memoria", version="1.0.0")
 
@@ -55,3 +57,15 @@ def search_documents(req: MemoryQuery):
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "memory", "documents": count_documents()}
+
+
+@app.get("/capabilities")
+def capabilities():
+    items = module_tools("memoria")
+    return {"module": "memoria", "tool_count": len(items), "tools": items,
+            "policy": {"discovery_executes_code": False, "execution_requires_permission": True}}
+
+
+@app.get("/offline-cache")
+def offline_cache():
+    return cache_status()

@@ -177,3 +177,10 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 
 - Se agregó `WS /ws/voice` para recibir audio en fragmentos de hasta 25 MiB y transcribirlo localmente; la interfaz ahora lo utiliza y conserva fallback HTTP. La reproducción TTS existente se mantiene.
 - Los permisos de micrófono siguen bajo consentimiento del navegador/Android; el WebSocket no los concede ni los evita. La integración nativa de WebView y servicio foreground queda pendiente para APK.
+
+
+## Endpoints comunes de módulos · 2026-12-04
+
+- Archivos, Memoria, Seguridad y Sistema exponen inventario de capacidades/herramientas y estado de caché offline.
+- Seguridad conserva su endpoint `/capabilities` de postura de seguridad y añade `/tool-inventory` para no romper el contrato existente.
+- Studio, Taller y Media ya exponen catálogo de herramientas y caché. El núcleo Servidor conserva el inventario global.

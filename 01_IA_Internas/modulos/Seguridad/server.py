@@ -6,6 +6,8 @@ from fastapi.responses import HTMLResponse
 from modulos.Infinity.orchestrator import capability_status
 from modulos.Infinity.service_manager import all_status
 from modulos.Seguridad.observability.log import get_observability_snapshot
+from modulos.Infinity.capability_inventory import module_tools
+from modulos.Infinity.offline_cache import cache_status
 
 app = FastAPI(title="Infinity Seguridad", version="1.0.0")
 
@@ -39,3 +41,14 @@ def capabilities():
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "security", "mode": "read_only"}
+
+
+@app.get("/tool-inventory")
+def tool_inventory():
+    items = module_tools("seguridad")
+    return {"module": "seguridad", "tool_count": len(items), "tools": items}
+
+
+@app.get("/offline-cache")
+def offline_cache():
+    return cache_status()

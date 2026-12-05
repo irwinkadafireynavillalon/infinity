@@ -5,6 +5,8 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from modulos.Sistema.automation.engine import list_tasks, run_task
+from modulos.Infinity.capability_inventory import module_tools
+from modulos.Infinity.offline_cache import cache_status
 
 app = FastAPI(title="Infinity Sistema", version="1.0.0")
 
@@ -37,3 +39,15 @@ async def execute_task(task_id: str, req: TaskRunRequest):
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "system", "tasks": len(list_tasks())}
+
+
+@app.get("/capabilities")
+def capabilities():
+    items = module_tools("sistema")
+    return {"module": "sistema", "tool_count": len(items), "tools": items,
+            "policy": {"discovery_executes_code": False, "execution_requires_permission": True}}
+
+
+@app.get("/offline-cache")
+def offline_cache():
+    return cache_status()
