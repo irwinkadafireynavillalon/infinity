@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
@@ -11,6 +12,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel
 
 from .tools.inspeccionar_entorno import inspect_environment
@@ -640,6 +642,9 @@ def create_web_app(req: WebAppRequest):
     if project_dir.exists():
         raise HTTPException(status_code=409, detail="Ya existe un proyecto con ese nombre.")
     package_name = re.sub(r"[^a-z0-9-]+", "-", slug.lower()).strip("-") or "infinity-app"
+    safe_html_name = html.escape(req.name, quote=True)
+    safe_js_name = json.dumps(req.name, ensure_ascii=True)
+    safe_js_description = json.dumps(req.description, ensure_ascii=True)
     (project_dir / "src").mkdir(parents=True)
     (project_dir / "public").mkdir()
     files = {
@@ -690,7 +695,7 @@ def export_project(project: str):
                 if any(part in excluded or part.casefold().startswith(".env") for part in relative.parts):
                     continue
                 archive.write(item, Path(slug) / relative)
-        return FileResponse(archive_path, filename=slug + ".zip", media_type="application/zip", background=None)
+        return FileResponse(archive_path, filename=slug + ".zip", media_type="application/zip", background=BackgroundTask(lambda: Path(archive_path).unlink(missing_ok=True)))
     except Exception:
         try:
             os.unlink(archive_path)
