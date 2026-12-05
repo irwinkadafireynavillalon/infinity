@@ -24,6 +24,10 @@ def inspect_environment() -> dict:
         }
 
     sdk_value = os.getenv("ANDROID_SDK_ROOT") or os.getenv("ANDROID_HOME")
+    if not sdk_value and os.getenv("PREFIX"):
+        termux_sdk = Path(os.environ["PREFIX"]) / "opt" / "android-sdk"
+        if termux_sdk.is_dir():
+            sdk_value = str(termux_sdk)
     sdk_path = Path(sdk_value).expanduser() if sdk_value else None
     sdk_exists = bool(sdk_path and sdk_path.is_dir())
     sdk_platforms = []
