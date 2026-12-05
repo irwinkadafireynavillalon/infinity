@@ -33,6 +33,7 @@ jobs:
             01_IA_Internas/modulos/Infinity/runtime/platform.py \
             01_IA_Internas/modulos/Infinity/orchestrator.py \
             01_IA_Internas/modulos/Infinity/constructor_engine.py \
+            01_IA_Internas/modulos/Infinity/cognitive_engine.py \
             01_IA_Internas/modulos/Infinity/service_manager.py \
             01_IA_Internas/modulos/Infinity/inference/server.py \
             01_IA_Internas/modulos/Infinity/libs/orchestrator_router.py \
@@ -45,6 +46,7 @@ jobs:
             01_IA_Internas/modulos/Servidor/config/install_dependencies.py \
             01_IA_Internas/modulos/Studio/server.py \
             01_IA_Internas/modulos/Studio/tools/inspeccionar_entorno.py \
+            01_IA_Internas/modulos/Memoria/server.py \
             01_IA_Internas/modulos/Taller/server.py \
             01_IA_Internas/modulos/Taller/tools/diagnostico_dispositivos.py \
             01_IA_Internas/modulos/MCP/server.py \
@@ -81,6 +83,7 @@ jobs:
         run: |
           node --check 01_IA_Internas/modulos/Servidor/ui/static/script.js
           node --check 01_IA_Internas/modulos/Servidor/ui/static/kdf-theme.js
+          node --check 01_IA_Internas/modulos/Servidor/ui/static/module-assistant.js
           node --check 01_IA_Internas/modulos/Servidor/portal/static/app.js
       - name: Validate shell syntax
         run: |
