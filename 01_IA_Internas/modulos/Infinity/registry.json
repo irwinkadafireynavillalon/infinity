@@ -88,6 +88,14 @@
       "app": "modulos.Servidor.portal.app:app",
       "health": "/",
       "autostart": false
+    },
+    "memory": {
+      "label": "Memoria · RAG",
+      "port": 4453,
+      "kind": "asgi",
+      "app": "modulos.Memoria.server:app",
+      "health": "/health",
+      "autostart": false
     }
   },
   "runtime": {
