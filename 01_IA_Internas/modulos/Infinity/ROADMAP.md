@@ -296,3 +296,7 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Tras compilar APK/AAB, Studio comprueba que el artefacto sea un ZIP íntegro antes de presentarlo como generado.
 - Para APK ejecuta apksigner verify cuando la herramienta está disponible; si no existe, el estado de firma queda como desconocido en lugar de afirmarse sin evidencia. Un APK cuya verificación de firma falla se marca como artefacto inválido.
 - Studio calcula SHA-256 del APK/AAB por bloques de 1 MiB para no cargar el archivo completo en memoria.
+
+## Confirmación de automatizaciones destructivas · 2026-12-05
+
+- El Centro IA solicita confirmación antes de ejecutar la limpieza de archivos multimedia antiguos y envía la aprobación explícita al backend. Las tareas de consulta e indexación conservan su flujo de solo lectura/escritura acotada.
