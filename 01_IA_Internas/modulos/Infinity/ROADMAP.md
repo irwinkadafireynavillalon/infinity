@@ -245,3 +245,13 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Studio ya incorpora creación de proyectos web/PWA con Vite + React 19 + TypeScript + Tailwind y exportación ZIP segura. Se corrigió la expresión JSX del nombre generado y la limpieza del ZIP temporal tras descargar.
 - El Constructor conserva el clon local como destino de escritura versionada en `main`; la disponibilidad de MCP 8080 es opcional para descubrir herramientas y no bloquea el contexto local.
 - Pendiente de validación física: iniciar Infinity en Termux, consultar `/health`, `/orchestrator/status`, `/rag/stats`, abrir el panel y probar indexación/búsqueda. GitHub Actions no ha asignado runner a las ejecuciones recientes, por lo que no se afirma que las pruebas hayan corrido en CI.
+
+
+## Studio y toolchain Termux · 2026-12-05 (continuación)
+
+- Studio Android ya no fuerza `--offline`: Gradle puede resolver automáticamente plugins y dependencias la primera vez. En Termux se exportan las rutas JDK/SDK detectadas, se prioriza AAPT2 nativo y se limita el heap a 1536 MiB + 512 MiB de metaspace.
+- El generador Android crea `gradle.properties` con `android.aapt2FromMavenOverride` cuando detecta Termux y el binario nativo. El constructor de proyectos admite objetivo APK Debug o AAB Release; el AAB queda sin firma de publicación hasta que exista una configuración de firma autorizada.
+- Studio Web/PWA tiene endpoint de compilación que instala dependencias npm y ejecuta el script `build`; la interfaz expone el flujo de crear, compilar y exportar ZIP.
+- El instalador y bootstrap Termux incorporan paquetes nativos `aapt`, `aapt2` y `aidl`, además de JDK 21, Gradle, SDK, ADB/Fastboot, D8, apksigner y zipalign. La Terminal y el inspector detectan también herramientas Java de firma e inspección.
+- El catálogo MCP muestra disponibilidad real y permite invocar herramientas externas de termux-mcp desde su interfaz. Toda herramienta sin anotación explícita `readOnlyHint=true` requiere confirmación; el servidor externo 8080 sigue sin ser administrado por Infinity.
+- La Terminal compartida 4454 mantiene sesiones, directorio de trabajo e historial persistente. Cada comando se ejecuta en un proceso shell nuevo: aún no es un PTY interactivo persistente con procesos de larga duración ni variables shell conservadas entre comandos.
