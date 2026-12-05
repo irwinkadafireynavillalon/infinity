@@ -36,6 +36,16 @@ _inf_prepare() {
   }
   export INFINITY_MODULES_ROOT="$root"
   export PYTHONPATH="$(dirname "$root")${PYTHONPATH:+:$PYTHONPATH}"
+  if [[ -n "${PREFIX:-}" && -d "$PREFIX/opt/android-sdk" ]]; then
+    export ANDROID_HOME="${ANDROID_HOME:-$PREFIX/opt/android-sdk}"
+    export ANDROID_SDK_ROOT="$ANDROID_HOME"
+    export JAVA_HOME="${JAVA_HOME:-$PREFIX/lib/jvm/java-21-openjdk}"
+    if [[ -d "$ANDROID_HOME/build-tools" ]]; then
+      local build_tools
+      build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+      export PATH="$build_tools:$ANDROID_HOME/platform-tools:$PATH"
+    fi
+  fi
 }
 
 Infinity() {
