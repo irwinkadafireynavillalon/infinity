@@ -130,3 +130,8 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Taller `/tool-catalog` ahora enumera operaciones de KDF-Tools, protocolos, motores de seguridad, optimización, GSM, StressLab y licencias, con estados disponible/restringido/referencia/bloqueado.
 - Se documentaron hallazgos de seguridad del código fuente: credencial IA embebida, bóveda XOR, secreto maestro por defecto, Auto-Healer con rutas/puertos fijos y ejecución arbitraria. No se trasladan a Infinity.
 - Las capacidades de flasheo, bypass, alteración de IMEI, root y estrés quedan catalogadas pero no ejecutables automáticamente.
+
+
+- El catálogo de Taller incluye ahora el índice de scripts KDF-Tools, además de las operaciones y motores de origen, con destino y estado explícitos.
+- Se documentó el mapa de rutas de la app fuente hacia Infinity (Taller, Studio, Sistema, Seguridad, Media, Archivos, MCP, Voz y Finanzas), evitando duplicar un segundo servidor Flask.
+- Se identificó una credencial de proveedor IA embebida en el repositorio público KDF-Tools; no se copió. Debe rotarse. La bóveda XOR y el secreto maestro heredado quedan bloqueados.

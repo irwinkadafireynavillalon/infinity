@@ -175,12 +175,48 @@ def tool_catalog():
         {"name": "StressLab y pruebas de resiliencia APK", "description": "CPU/RAM/storage/network chaos puede degradar o bloquear el dispositivo; requiere sandbox y límites.", "status": "restricted", "status_label": "Sandbox pendiente"},
         {"name": "Licencias, cuotas y panel comercial", "description": "El módulo fuente contiene secretos por defecto y necesita rediseño de claves antes de migrarse.", "status": "blocked", "status_label": "Bloqueado · secretos heredados"},
     ]
+    script_reference_items = [
+        ("backup_partitions.sh", "Respaldo de particiones", "restricted", "Requiere permisos, almacenamiento y destino confirmados."),
+        ("bootloader_unlock.sh", "Desbloqueo de bootloader", "blocked", "No habilitar bypass ni desbloqueo no autorizado."),
+        ("clean_memory.sh", "Limpieza de caché y memoria", "restricted", "No ejecutar wipe ni borrar datos automáticamente."),
+        ("create_usb_boot.sh", "Crear USB booteable", "restricted", "Puede sobrescribir y borrar unidades."),
+        ("diagnose_connectivity.sh", "Diagnóstico de conectividad", "available", "La API de diagnóstico de Infinity ofrece una versión de solo lectura."),
+        ("disable_blocker.sh", "Desactivar aplicaciones bloqueadoras", "restricted", "No eliminar MDM/financiación ni desactivar apps sin autorización."),
+        ("download_firmware.sh", "Descargar firmware", "reference_only", "Solo fuentes oficiales y verificación criptográfica antes de usar."),
+        ("download_manager.sh", "Gestor de descargas", "reference_only", "Debe verificar origen, tamaño, hash y cuota antes de almacenar."),
+        ("editar_imagen.sh", "Edición de imágenes", "media_module", "Pertenece a Infinity Media; no al flujo de reparación de Taller."),
+        ("edl_flasher.sh", "Flasheo EDL", "restricted", "No ejecutar escritura ni cargar loaders automáticamente."),
+        ("enter_safe_mode.sh", "Gestión de modo seguro", "restricted", "Cambio de estado requiere selección y permiso."),
+        ("flash_aosp_gsi.sh", "Flasheo AOSP/GSI", "restricted", "Escritura de particiones y posible pérdida de datos."),
+        ("flash_moto_g24.sh", "Flasheo Motorola Moto G24", "restricted", "Validar variante, región, firmware y hashes manualmente."),
+        ("frp_universal_engine.sh", "Motor FRP universal", "blocked", "No se habilita elusión de Factory Reset Protection."),
+        ("generar_imagen.sh", "Generación de imágenes", "media_module", "Pertenece a Infinity Media; requiere proveedor configurado."),
+        ("icloud_bypass.sh", "Bypass iCloud", "blocked", "No se habilita elusión de Activation Lock."),
+        ("imei_repair.sh", "Alteración de IMEI", "blocked", "No se habilita modificación de identificadores del dispositivo."),
+        ("install_apk.sh", "Instalar APK vía ADB", "restricted", "Requiere seleccionar dispositivo, paquete y confirmar instalación."),
+        ("low_level_diagnostic.sh", "Diagnóstico de bajo nivel", "reference_only", "Revisar protocolo y permisos; sin comandos de escritura."),
+        ("mitool_service.sh", "MiTool Service", "restricted", "Solo diagnóstico de lectura; no bypass de cuenta ni flasheo."),
+        ("nh_root_tool.sh", "Root/Magisk/KernelSU", "restricted", "Privilegios elevados y cambios de arranque; no automático."),
+        ("payjoy_unlock.sh", "Bypass PayJoy", "blocked", "No se habilita elusión de bloqueos financieros."),
+        ("payload_extractor.py", "Extractor de payload.bin", "reference_only", "Puede adaptarse como parser de solo lectura con pruebas y límites."),
+        ("return_home.sh", "Reinicio del dispositivo", "restricted", "Reinicio requiere confirmación explícita."),
+        ("unbrick_recovery.sh", "Recuperación de bootloop", "restricted", "Diagnóstico antes de cualquier escritura de firmware."),
+        ("unlock_bootloader.sh", "Desbloqueo de bootloader", "blocked", "No se habilita bypass ni desbloqueo no autorizado."),
+        ("verify_hashes.sh", "Verificación de hashes", "reference_only", "Adaptar a SHA-256 con rutas seguras y evidencia."),
+        ("gcloud_cost_optimizer.sh", "Optimización de costes cloud", "system_module", "Pertenece a Sistema/Finanzas, no al diagnóstico de hardware."),
+    ]
+    script_items = [
+        {"name": filename, "description": f"{label} · {note}", "status": status,
+         "status_label": status.replace("_", " ").title()}
+        for filename, label, status, note in script_reference_items
+    ]
     return {
         "module": "taller",
         "groups": [
             {"name": "Herramientas locales", "items": local_items},
             {"name": "Catálogo KDF-Tools y protocolos", "items": reference_items},
             {"name": "Operaciones heredadas KDF-Tools", "items": operation_items},
+            {"name": "Índice completo de scripts KDF-Tools", "items": script_items},
             {"name": "Motores y servicios de KDF-Tools", "items": core_extra},
             {"name": "Límites de seguridad", "items": blocked},
         ],
