@@ -2,7 +2,7 @@
 # ==============================================================================
 # KDF · BLINDAJE DE RED TOTAL, MÓDEM Y MODO SIGILO (~/scripts/blindaje_red_total.sh)
 # ==============================================================================
-set -e
+set -Eeuo pipefail
 
 CYAN='\033[1;36m'
 GREEN='\033[1;32m'
@@ -11,7 +11,7 @@ RED='\033[1;31m'
 PURPLE='\033[1;35m'
 NC='\033[0m'
 
-clear 2>/dev/null || true
+if command -v clear >/dev/null 2>&1; then clear; else printf "\033[2J\033[H"; fi
 echo -e "${RED}╔═════════════════════════════════════════════════════════════════════╗${NC}"
 echo -e "${RED}║${NC}   ${PURPLE}🛡️ KDF · ESCUDO DE MÁXIMA PROTECCIÓN DE RED Y MÓDEM 🛡️${NC}         ${RED}║${NC}"
 echo -e "${RED}╚═════════════════════════════════════════════════════════════════════╝${NC}"
@@ -70,4 +70,8 @@ echo -e "${GREEN}[✓] ¡BLINDAJE LOCAL Y ESCANEO COMPLETADOS CON ÉXITO!${NC}"
 echo -e "${GREEN}==============================================================${NC}"
 
 # Notificación Android
-termux-notification --title "🛡️ KDF Red Blindada" --content "Modo Sigilo activo. Puertos externos cerrados. Solo este cel y USB." --id "kdf-net-shield" 2>/dev/null || true
+if command -v termux-notification >/dev/null 2>&1; then
+    termux-notification --title "🛡️ KDF Red Blindada" --content "Modo Sigilo activo. Puertos externos cerrados. Solo este cel y USB." --id "kdf-net-shield"
+else
+    echo "AVISO: termux-notification no está instalado; no se envió notificación."
+fi
