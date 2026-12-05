@@ -34,7 +34,7 @@ class PermissionAction(BaseModel):
 class AppOpAction(BaseModel):
     package: str
     operation: str
-    mode: str
+    mode: str = "default"
     device_id: str = "auto"
     confirm: bool = False
 
