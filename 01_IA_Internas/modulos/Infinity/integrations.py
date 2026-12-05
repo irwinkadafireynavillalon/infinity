@@ -12,7 +12,7 @@ PROVIDERS=[
  {"id":"google_account","name":"Cuenta Google","auth_method":"device_oauth","summary":"Autoriza una cuenta Google mediante código de dispositivo.",
   "setup_env":["INFINITY_GOOGLE_CLIENT_ID"],"note":"El permiso inicial solo cubre identidad. Drive, Gmail, Calendar y Gemini requieren conectores o permisos separados."},
  {"id":"github_account","name":"GitHub","auth_method":"device_oauth","summary":"Vincula GitHub mediante OAuth Device Flow.",
-  "setup_env":["INFINITY_GITHUB_CLIENT_ID"],"note":"Empieza con read:user; permisos a repositorios se solicitarán cuando hagan falta."},
+  "setup_env":["INFINITY_GITHUB_CLIENT_ID"],"note":"Solicita read:user y repo para leer commits, ramas y archivos del repositorio autorizado; no publica cambios por OAuth."},
  {"id":"chatgpt_account","name":"Cuenta ChatGPT","auth_method":"oauth_pkce_plan","summary":"Vincula tu cuenta ChatGPT y, con permiso explícito, permite el uso de tu plan en solicitudes elegibles para cuentas Plus/Pro compatibles.",
   "setup_env":[],"note":"OpenAI autoriza por OAuth y PKCE. El uso del plan requiere chatgpt.tokens.use.direct y no da acceso a tus conversaciones."},
  {"id":"openai_api","name":"OpenAI API","auth_method":"api_key","summary":"Clave de proyecto para usar la API de OpenAI.",
