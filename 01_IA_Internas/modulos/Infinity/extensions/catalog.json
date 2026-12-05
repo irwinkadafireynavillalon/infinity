@@ -129,8 +129,7 @@
       "root": "Servidor/portal",
       "service_id": "portal",
       "capabilities": [
-        "portal_admin",
-        "productivity"
+        "portal_admin"
       ]
     },
     {
@@ -139,8 +138,7 @@
       "root": "Terminal",
       "service_id": "terminal",
       "capabilities": [
-        "terminal_shared",
-        "programming"
+        "terminal_shared"
       ]
     }
   ]
