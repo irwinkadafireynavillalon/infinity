@@ -3,7 +3,7 @@
 # KDF-STUDIO · INSTALADOR DE NAVEGADOR, SEGURIDAD Y CÁMARA (CERO COSTO · SIN API KEY)
 # Despliega e instala APKs nativas con permisos completos en Android
 # ==============================================================================
-set -e
+set -Eeuo pipefail
 
 DOWNLOADS="/data/data/com.termux/files/home/KDF-LX-AO/05_Boveda_y_Documentacion"
 APK_BROWSER="$DOWNLOADS/KDF-Browser.apk"
@@ -18,8 +18,17 @@ echo -e "\033[1;36m=============================================================
 
 # 1. Asegurar copias sincronizadas en Downloads
 echo -e "\n\033[1;33m[1/3] 📦 Verificando paquetes APK compilados en /data/data/com.termux/files/home/KDF-LX-AO/05_Boveda_y_Documentacion...\033[0m"
-cp -f "$HOME/KDF-LuX/downloads/KDF-Browser.apk" "$APK_BROWSER" 2>/dev/null || true
-cp -f "$HOME/KDF-LuX/downloads/KDF-Camera.apk" "$APK_CAMERA" 2>/dev/null || true
+for pair in "$HOME/KDF-LuX/downloads/KDF-Browser.apk:$APK_BROWSER" "$HOME/KDF-LuX/downloads/KDF-Camera.apk:$APK_CAMERA"; do
+    source="${pair%%:*}"
+    destination="${pair#*:}"
+    if [ -f "$source" ]; then
+        cp -f "$source" "$destination"
+    elif [ -f "$destination" ]; then
+        echo "Ya existe el APK: $destination"
+    else
+        echo "AVISO: APK no disponible: $source"
+    fi
+done
 
 for f in "$APK_BROWSER" "$APK_CAMERA" "$APK_SECURITY" "$APK_ESCUDO" "$APK_TERMUX_API"; do
     if [ -f "$f" ]; then
@@ -36,7 +45,7 @@ if command -v termux-camera-info >/dev/null 2>&1; then
     echo -e "  \033[1;32m✓\033[0m Sensor de Cámara Termux API activo (Frontal + Trasera)."
 else
     echo -e "  \033[1;33m[!]\033[0m Instalando paquete Termux API..."
-    pkg install -y termux-api || true
+    pkg install -y termux-api
 fi
 
 # 3. Lanzar instalación interactiva en pantalla de Android
@@ -47,7 +56,14 @@ lanzar_instalador() {
     local desc="$2"
     if [ -f "$apk" ]; then
         echo -e "\n\033[1;36m[*] Abriendo instalador para:\033[0m $desc..."
-        termux-open "$apk" 2>/dev/null || /data/data/com.termux/files/usr/bin/termux-open "$apk"
+        if command -v termux-open >/dev/null 2>&1; then
+            termux-open "$apk"
+        elif [ -x /data/data/com.termux/files/usr/bin/termux-open ]; then
+            /data/data/com.termux/files/usr/bin/termux-open "$apk"
+        else
+            echo "ERROR: termux-open no está instalado." >&2
+            return 127
+        fi
         sleep 2
     fi
 }
