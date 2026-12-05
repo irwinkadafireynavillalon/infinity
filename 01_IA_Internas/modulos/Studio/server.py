@@ -239,6 +239,7 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <label for="source">Código de MainActivity (opcional)</label><textarea id="source" placeholder="Deja vacío para generar una pantalla inicial básica."></textarea>
 <button id="submit" type="submit">Crear estructura del proyecto</button></form></div>
 <div class="card"><h2>Resultado</h2><div id="result" class="status">Todavía no se ha creado ningún proyecto desde esta sesión.</div></div>
+<div class="card wide"><h2>Motor Cognitivo de Infinity · GitHub</h2><p>Indexa archivos, símbolos y dependencias; conserva decisiones y detecta cambios publicados en GitHub/main. El análisis es de solo lectura: no descarga ni sobrescribe tu clon local.</p><div id="cognitiveStatus" class="status">Consultando motor…</div><button id="cognitiveScan" type="button">Analizar repositorio</button><button id="githubSync" type="button">Sincronizar cambios de GitHub</button><div id="githubChanges" class="status" style="margin-top:10px">Cambios recientes pendientes de consulta.</div></div>
 <div class="card wide"><h2>Biblioteca de herramientas y motores</h2><p>Funciones conectadas a los endpoints actuales y componentes de referencia identificados en KDF-STUDIO-TOOLS, KDF-Tools y studio-ao-imagen. Una referencia no se presenta como ejecutable hasta integrar y validar su adaptador.</p><div id="capabilities" class="status">Cargando catálogo de funciones…</div><button id="reloadCapabilities" type="button">Actualizar biblioteca</button></div>
 <div class="card wide"><h2>Proyectos de Studio</h2><div id="projects" class="status">Cargando proyectos…</div><div class="small" style="margin-top:12px">Compilación local (offline): requiere JDK, Gradle, Android SDK y dependencias Gradle ya disponibles.</div><label for="buildProject">Proyecto a compilar</label><select id="buildProject"><option value="">Selecciona un proyecto</option></select><button id="buildProjectBtn" type="button">Compilar APK Debug</button><button id="reloadProjects" type="button">Actualizar proyectos</button></div>
 </section></main>
@@ -254,6 +255,16 @@ async function loadTools(){
   $("tools").appendChild(box);
  }
  $("sdk").textContent=JSON.stringify(d.android_sdk,null,2);
+}
+async function cognitiveRequest(path,method="GET"){
+ const base=location.protocol+"//"+location.hostname+":4445";
+ const r=await fetch(base+path,{method,headers:{"Content-Type":"application/json"}});
+ const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));return d;
+}
+async function loadCognitive(){
+ const [s,g,ch]=await Promise.all([cognitiveRequest("/cognitive/status"),cognitiveRequest("/cognitive/github/status"),cognitiveRequest("/cognitive/github/changes?limit=15")]);
+ $("cognitiveStatus").textContent=JSON.stringify({engine:s.engine,counts:s.counts,github:g},null,2);
+ $("githubChanges").textContent=ch.changes.length?JSON.stringify(ch.changes,null,2):"No hay cambios registrados todavía.";
 }
 async function loadCapabilities(){
  const r=await fetch("/tool-catalog");const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
@@ -304,6 +315,9 @@ $("create").onsubmit=async e=>{
  finally{$("submit").disabled=false;}
 };
 loadTools().catch(e=>$("summary").textContent=e.message);loadProjects().catch(e=>$("projects").textContent=e.message);$("reloadCapabilities").onclick=()=>loadCapabilities().catch(e=>$("capabilities").textContent=e.message);loadCapabilities().catch(e=>$("capabilities").textContent=e.message);
+$("cognitiveScan").onclick=async()=>{ $("cognitiveScan").disabled=true;$("cognitiveStatus").textContent="Analizando archivos y dependencias…";try{const result=await cognitiveRequest("/cognitive/scan","POST");$("cognitiveStatus").textContent=JSON.stringify(result,null,2);await loadCognitive()}catch(e){$("cognitiveStatus").textContent=e.message}finally{$("cognitiveScan").disabled=false}};
+$("githubSync").onclick=async()=>{ $("githubSync").disabled=true;$("githubChanges").textContent="Consultando GitHub…";try{const result=await cognitiveRequest("/cognitive/github/sync","POST");$("githubChanges").textContent=JSON.stringify(result,null,2);await loadCognitive()}catch(e){$("githubChanges").textContent=e.message}finally{$("githubSync").disabled=false}};
+loadCognitive().catch(e=>$("cognitiveStatus").textContent=e.message);
 </script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="studio";s.dataset.label="Studio";document.head.appendChild(s)})();</script>
 </body></html>"""
 
