@@ -1463,8 +1463,10 @@ async def orchestrator_status():
         errors["vector_store"] = snapshot["vector_store"]["error"]
     try:
         snapshot["memory_count"] = count_documents()
+        snapshot["memory_storage"] = memory_stats()
     except Exception as exc:
         snapshot["memory_count"] = 0
+        snapshot["memory_storage"] = {"available": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
         errors["memory"] = f"{type(exc).__name__}: {exc}"[:300]
     snapshot["status"] = "degraded" if errors else "available"
     snapshot["diagnostics"] = errors
