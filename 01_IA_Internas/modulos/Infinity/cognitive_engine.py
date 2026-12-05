@@ -33,6 +33,10 @@ SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".gradle", 
 TEXT_SUFFIXES = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".html", ".css", ".json", ".md", ".txt", ".sh", ".bash", ".yml", ".yaml", ".toml", ".xml", ".kt", ".kts", ".gradle", ".properties", ".sql"}
 MAX_FILE_BYTES = 750_000
 MAX_FILES = 20_000
+SECRET_TEXT_PATTERNS = [
+    re.compile(r"(?i)\\b(?:gh[pousr]_|github_pat_|sk-|AIza|xox[baprs]-)[A-Za-z0-9_./+-]{16,}"),
+    re.compile(r"(?i)(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\\s*[:=]\\s*[^\\s,;]{8,}"),
+]
 
 
 def _db() -> sqlite3.Connection:
@@ -235,10 +239,13 @@ def sync_local_clone() -> dict[str, Any]:
 def record_decision(category: str, content: str) -> dict[str, Any]:
     if not category.strip() or not content.strip():
         raise ValueError("La categoría y el contenido son obligatorios.")
+    safe_content = content[:12000]
+    for pattern in SECRET_TEXT_PATTERNS:
+        safe_content = pattern.sub("[REDACTED]", safe_content)
     with _db() as conn:
         cursor = conn.execute("INSERT INTO decisions(created_at,category,content) VALUES(?,?,?)",
-                              (time.time(), category[:80], content[:12000]))
-        return {"id": cursor.lastrowid, "status": "recorded"}
+                              (time.time(), category[:80], safe_content))
+        return {"id": cursor.lastrowid, "status": "recorded", "redacted": safe_content != content[:12000]}
 
 
 @router.get("/status")
