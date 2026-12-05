@@ -18,7 +18,7 @@ HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name=
 <script>
 async function load(){const [a,b,c]=await Promise.all([fetch('/snapshot').then(r=>r.json()),fetch('/services').then(r=>r.json()),fetch('/capabilities').then(r=>r.json())]);document.getElementById('metrics').textContent=JSON.stringify(a.metrics,null,2);document.getElementById('events').textContent=JSON.stringify(a.recent_events,null,2);document.getElementById('services').textContent=JSON.stringify(b.services,null,2);document.getElementById('caps').textContent=JSON.stringify(c.capabilities,null,2)}
 document.getElementById('refresh').onclick=()=>load().catch(e=>alert(e.message));load().catch(e=>{document.getElementById('metrics').textContent=e.message});
-</script><script src="http://127.0.0.1:4445/static/module-assistant.js" data-module="security" data-label="Seguridad"></script></body></html>"""
+</script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="security";s.dataset.label="Seguridad";document.head.appendChild(s)})();</script></body></html>"""
 
 @app.get("/", response_class=HTMLResponse)
 def home():
