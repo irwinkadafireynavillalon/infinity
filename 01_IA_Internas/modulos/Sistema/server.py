@@ -20,7 +20,7 @@ HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name=
 async function load(){const r=await fetch('/tasks');const d=await r.json();const root=document.getElementById('tasks');root.replaceChildren();for(const t of d.tasks){const row=document.createElement('div');row.className='task';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=t.name;const desc=document.createElement('p');desc.className='muted';desc.textContent=t.description+' · Estado: '+t.last_status;info.append(title,desc);const btn=document.createElement('button');btn.textContent='Ejecutar';btn.onclick=()=>run(t);row.append(info,btn);root.append(row)}}
 async function run(t){let confirm=false;if(t.id==='cleanup_outputs'){confirm=window.confirm('Esta tarea elimina archivos multimedia de más de 24 horas. ¿Confirmas la limpieza?');if(!confirm)return}const r=await fetch('/tasks/'+encodeURIComponent(t.id)+'/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm})});const d=await r.json();document.getElementById('result').textContent=JSON.stringify(d,null,2);await load()}
 load().catch(e=>document.getElementById('tasks').textContent=e.message);
-</script><script src="http://127.0.0.1:4445/static/module-assistant.js" data-module="system" data-label="Sistema"></script></body></html>"""
+</script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="system";s.dataset.label="Sistema";document.head.appendChild(s)})();</script></body></html>"""
 
 @app.get("/", response_class=HTMLResponse)
 def home():
