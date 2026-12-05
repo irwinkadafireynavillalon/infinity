@@ -45,7 +45,14 @@ install_apk() {
     local name="$2"
     if [ -f "$target" ]; then
         echo -e "\n\033[1;36m[*] Lanzando instalador para: $name...\033[0m"
-        termux-open "$target" 2>/dev/null || /data/data/com.termux/files/usr/bin/termux-open "$target"
+        if command -v termux-open >/dev/null 2>&1; then
+            termux-open "$target"
+        elif [ -x /data/data/com.termux/files/usr/bin/termux-open ]; then
+            /data/data/com.termux/files/usr/bin/termux-open "$target"
+        else
+            echo -e "\033[1;31mERROR: termux-open no está instalado.\033[0m" >&2
+            return 127
+        fi
         echo -e "\033[1;32m[✓] Ventana de instalación abierta. Confirma 'Instalar' o 'Actualizar'.\033[0m"
     fi
 }
