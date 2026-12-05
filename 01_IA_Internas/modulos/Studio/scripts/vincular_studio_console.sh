@@ -15,8 +15,18 @@ APK_SOURCE="$HOME/APKs_Respaldo"
 
 # 1. Validar Google Cloud Console CLI
 if [ -x "$GCLOUD_BIN" ]; then
-    ACCOUNT=$("$GCLOUD_BIN" config get-value account 2>/dev/null || echo "No configurada")
-    PROJECT=$("$GCLOUD_BIN" config get-value project 2>/dev/null || echo "No configurado")
+    if ACCOUNT=$("$GCLOUD_BIN" config get-value account); then
+        if [ -z "$ACCOUNT" ] || [ "$ACCOUNT" = "(unset)" ]; then ACCOUNT="No configurada"; fi
+    else
+        echo "ERROR: gcloud no pudo leer la cuenta configurada." >&2
+        exit 1
+    fi
+    if PROJECT=$("$GCLOUD_BIN" config get-value project); then
+        if [ -z "$PROJECT" ] || [ "$PROJECT" = "(unset)" ]; then PROJECT="No configurado"; fi
+    else
+        echo "ERROR: gcloud no pudo leer el proyecto configurado." >&2
+        exit 1
+    fi
     echo -e "  • Google Cloud Cuenta  : \033[1;32m$ACCOUNT\033[0m"
     echo -e "  • Google Cloud Proyecto: \033[1;32m$PROJECT\033[0m"
 else
@@ -36,12 +46,16 @@ if [ -f "$KEYSTORE" ]; then
 fi
 
 # 4. Enlazar herramientas al PATH de KDF
-mkdir -p "$HOME/.local/bin"
-ln -sf "$GCLOUD_BIN" "$HOME/.local/bin/gcloud" 2>/dev/null || true
+if [ -x "$GCLOUD_BIN" ]; then
+    mkdir -p "$HOME/.local/bin"
+    ln -sf "$GCLOUD_BIN" "$HOME/.local/bin/gcloud"
+else
+    echo "AVISO: Google Cloud CLI no está instalado; no se creó el enlace simbólico."
+fi
 
 # 5. Notificación de sincronización
 if command -v termux-notification >/dev/null 2>&1; then
-    (termux-notification --title "KDF-Studio Conectado" --content "Google Cloud Console y AI Studio vinculados con éxito." &) 2>/dev/null || true
+    termux-notification --title "KDF-Studio Estado" --content "Se completó la comprobación de Google Cloud y AI Studio."
 fi
 
 echo -e "\n\033[1;32m[✓] ¡KDF-Studio vinculado al 100% con Google Console y AI Studio!\033[0m"
