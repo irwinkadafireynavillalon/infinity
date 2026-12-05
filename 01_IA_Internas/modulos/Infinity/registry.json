@@ -48,28 +48,25 @@
       "label": "Seguridad",
       "port": 4448,
       "kind": "asgi",
-      "app": null,
+      "app": "modulos.Seguridad.server:app",
       "health": "/health",
-      "autostart": false,
-      "status": "not_implemented"
+      "autostart": false
     },
     "system": {
       "label": "Sistema",
       "port": 4449,
       "kind": "asgi",
-      "app": null,
+      "app": "modulos.Sistema.server:app",
       "health": "/health",
-      "autostart": false,
-      "status": "not_implemented"
+      "autostart": false
     },
     "files": {
       "label": "Archivos",
       "port": 4450,
       "kind": "asgi",
-      "app": null,
+      "app": "modulos.Archivos.server:app",
       "health": "/health",
-      "autostart": false,
-      "status": "not_implemented"
+      "autostart": false
     },
     "mcp_catalog": {
       "label": "Cliente y catálogo MCP",
