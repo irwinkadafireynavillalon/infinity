@@ -337,3 +337,4 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Se amplió la protección de componentes esenciales para impedir también forzar detención de SystemUI, Ajustes, telefonía y launchers OEM conocidos.
 - El inventario de Sistema también añade filtro de aplicaciones ocultas a partir del estado de usuario que Android expone en `dumpsys package`; si el fabricante no publica ese estado, se conserva como desconocido/no detectado en vez de inventarlo.
 - El listado se optimizó para consultar el volcado de paquetes una sola vez, en lugar de lanzar un proceso ADB por cada aplicación.
+- El inventario de aplicaciones incorpora paginación (200 por bloque, botón «Cargar más») para no ocultar paquetes cuando el dispositivo supera el primer lote; se amplió el buffer de ADB para no truncar listados extensos.
