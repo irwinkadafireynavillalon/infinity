@@ -47,14 +47,18 @@
       "label": "Studio",
       "root": "Studio",
       "service_id": "studio",
-      "capabilities": []
+      "capabilities": [
+        "app_development"
+      ]
     },
     {
       "id": "taller",
       "label": "Taller",
       "root": "Taller",
       "service_id": "taller",
-      "capabilities": []
+      "capabilities": [
+        "device_diagnostics"
+      ]
     },
     {
       "id": "media",
