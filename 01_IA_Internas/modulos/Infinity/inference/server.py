@@ -67,10 +67,11 @@ def _select_model(requested: str | None = None) -> Path:
         return by_name[name]
     preferred = os.getenv("INFINITY_MODEL")
     if preferred:
-        if preferred not in CHAT_PRIORITY:
+        preferred_name = Path(preferred).name
+        if preferred_name not in CHAT_PRIORITY:
             raise HTTPException(status_code=400, detail="INFINITY_MODEL apunta a un modelo no clasificado para conversación.")
-        if preferred in by_name:
-            return by_name[preferred]
+        if preferred_name in by_name:
+            return by_name[preferred_name]
     for name in CHAT_PRIORITY:
         if name in by_name:
             return by_name[name]
