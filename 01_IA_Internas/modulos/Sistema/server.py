@@ -168,14 +168,14 @@ def applications(
         command.append("-d")
     elif not include_system:
         command.append("-3")
-    listed = _run_readonly(command, timeout=15)
+    listed = _run_readonly(command, timeout=15, max_output=500000)
     if not listed.get("available"):
         return {"available": False, "source": "adb", "count": 0, "apps": [],
                 "detail": listed.get("detail") or listed.get("output"), "device_id": serial}
     packages = sorted(line.split(":", 1)[-1].strip() for line in listed["output"].splitlines()
                       if line.strip().startswith("package:"))
-    system_list = _run_readonly(["adb", "-s", serial, "shell", "pm", "list", "packages", "-s"], timeout=10)
-    disabled_list = _run_readonly(["adb", "-s", serial, "shell", "pm", "list", "packages", "-d"], timeout=10)
+    system_list = _run_readonly(["adb", "-s", serial, "shell", "pm", "list", "packages", "-s"], timeout=10, max_output=500000)
+    disabled_list = _run_readonly(["adb", "-s", serial, "shell", "pm", "list", "packages", "-d"], timeout=10, max_output=500000)
     system_names = {line.split(":", 1)[-1].strip() for line in system_list.get("output", "").splitlines() if line.startswith("package:")}
     disabled_names = {line.split(":", 1)[-1].strip() for line in disabled_list.get("output", "").splitlines() if line.startswith("package:")}
     # Una sola consulta de dumpsys evita cientos de procesos ADB en el primer render.
