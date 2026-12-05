@@ -1,8 +1,11 @@
 import json
 import os
+import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException, Request
+from pydantic import BaseModel, Field
 from fastapi.responses import HTMLResponse
 
 app = FastAPI(title="Infinity MCP Catalog", version="1.0.0")
@@ -10,7 +13,10 @@ app = FastAPI(title="Infinity MCP Catalog", version="1.0.0")
 MCP_URL = os.getenv("TERMUX_MCP_URL", "http://127.0.0.1:8080/mcp")
 MODULOS_DIR = Path(__file__).resolve().parent.parent
 
-READ_ONLY_PREFIXES = ("get_", "list_", "read_", "search_", "info_", "status_", "health")
+class ToolCallRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    arguments: dict = {}
+    confirm: bool = False
 
 
 def _get_local_mcp_token() -> str:
@@ -25,36 +31,53 @@ def _get_local_mcp_token() -> str:
     return ""
 
 
-def _requires_confirmation(name: str) -> bool:
-    low = name.lower()
-    return not low.startswith(READ_ONLY_PREFIXES)
+def _requires_confirmation(tool: dict) -> bool:
+    annotations = tool.get("annotations", {}) if isinstance(tool, dict) else {}
+    # Solo una anotación explícita readOnlyHint=true se considera lectura.
+    return not (isinstance(annotations, dict) and annotations.get("readOnlyHint") is True)
 
 
-def _fetch_termux_mcp_tools() -> list[dict]:
-    payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}).encode()
+def _mcp_rpc(method: str, params: dict) -> dict:
+    payload = json.dumps({"jsonrpc": "2.0", "id": str(uuid.uuid4()), "method": method, "params": params}).encode("utf-8")
     headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
     token = _get_local_mcp_token()
     if token:
-        headers["Authorization"] = f"Bearer {token}"
+        headers["Authorization"] = "Bearer " + token
+    req = urllib.request.Request(MCP_URL, data=payload, headers=headers, method="POST")
+    with urllib.request.urlopen(req, timeout=8) as response:
+        raw = response.read().decode("utf-8", "replace")
+        content_type = response.headers.get("Content-Type", "")
+    if "text/event-stream" in content_type:
+        data_lines = [line[5:].strip() for line in raw.splitlines() if line.startswith("data:")]
+        if not data_lines:
+            raise RuntimeError("La respuesta SSE de MCP no contiene datos JSON.")
+        raw = data_lines[-1]
+    data = json.loads(raw)
+    if data.get("error"):
+        raise RuntimeError(data["error"].get("message", "Error RPC de MCP"))
+    return data.get("result", {})
+
+
+def _fetch_termux_mcp_tools() -> list[dict]:
     try:
-        req = urllib.request.Request(MCP_URL, data=payload, headers=headers)
-        with urllib.request.urlopen(req, timeout=3) as resp:
-            data = json.loads(resp.read().decode("utf-8", "replace"))
-        tools = data.get("result", {}).get("tools", [])
-        return [
-            {
-                "name": t.get("name", ""),
-                "origin": "termux",
-                "active": True,
-                "requires_confirmation": _requires_confirmation(t.get("name", "")),
-                "description": t.get("description", ""),
-            }
-            for t in tools
-            if t.get("name")
-        ]
+        result = _mcp_rpc("tools/list", {})
+        items = result.get("tools", [])
+        return [{
+            "name": item.get("name", ""),
+            "origin": "termux",
+            "active": True,
+            "requires_confirmation": _requires_confirmation(item),
+            "description": item.get("description", ""),
+            "input_schema": item.get("inputSchema", {}),
+            "annotations": item.get("annotations", {}),
+            "callable": True,
+        } for item in items if isinstance(item, dict) and item.get("name")]
     except Exception:
         return []
 
+
+def _call_termux_mcp_tool(name: str, arguments: dict) -> dict:
+    return _mcp_rpc("tools/call", {"name": name, "arguments": arguments})
 
 def _get_infinity_tools() -> list[dict]:
     items = [
