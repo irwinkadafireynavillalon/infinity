@@ -28,7 +28,8 @@ python --version
 node --version
 npm --version
 for tool in termux-microphone-record termux-tts-speak ffmpeg sox; do
-  if tool_path="$(command -v "$tool")"; then
+  if command -v "$tool" >/dev/null 2>&1; then
+    tool_path="$(command -v "$tool")"
     echo "Disponible: $tool ($tool_path)"
   else
     echo "AVISO: herramienta opcional no instalada: $tool"
