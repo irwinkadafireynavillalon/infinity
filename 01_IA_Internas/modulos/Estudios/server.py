@@ -17,6 +17,7 @@ from modulos.Infinity.capability_inventory import module_tools
 from modulos.Infinity.model_registry import model_inventory, select_model_for_prompt
 from modulos.Infinity.offline_cache import cache_status
 from modulos.Infinity.registry import service_url
+from modulos.Infinity.service_manager import start as start_service
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = Path(os.getenv("INFINITY_STUDIES_DB", Path.home() / ".local/share/infinity/estudios.sqlite3")).expanduser()
@@ -103,7 +104,14 @@ def _rules():
     return [dict(row) for row in rows]
 
 
+def _ensure_inference():
+    started = start_service("inference")
+    if started.get("status") not in {"started", "already_running", "starting"}:
+        raise HTTPException(status_code=503, detail=started.get("detail") or "No se pudo iniciar la inferencia local.")
+
+
 async def _ask_model(messages: list[dict], prompt: str, requested: str = "auto"):
+    _ensure_inference()
     try:
         model, _ = select_model_for_prompt(prompt)
     except FileNotFoundError as exc:
