@@ -1105,6 +1105,15 @@ def capabilities():
     """Inventario de rutas y herramientas Media detectadas por AST."""
     items = module_tools("media")
     return {"module": "media", "tool_count": len(items), "tools": items,
+            "source_references": [
+                {"name": "AIProvider / GeminiProvider / FluxProvider / LocalProvider / MultiProviderManager / StableDiffusionServerProvider", "source": "studio-ao-imagen", "status": "integrated_or_provider_config_required"},
+                {"name": "ModelDownloadManager", "source": "studio-ao-imagen", "status": "partial"},
+                {"name": "ImageCacheManager", "source": "studio-ao-imagen", "status": "integrated_with_infinity_offline_cache"},
+                {"name": "ImageGenerationWorker", "source": "studio-ao-imagen", "status": "integrated"},
+                {"name": "CharacterRepository / ChatRepository / ImageRepository / ProjectRepository", "source": "studio-ao-imagen", "status": "reference_for_media_data_layer"},
+                {"name": "ChatScreen / ImageEditorScreen / ProjectsScreen / CharacterScreen / SettingsScreen", "source": "studio-ao-imagen", "status": "reference_for_unified_ui"},
+                {"name": "SecureKeyStorage", "source": "studio-ao-imagen", "status": "restricted_crypto_audit"}
+            ],
             "policy": {"discovery_executes_code": False, "execution_requires_permission": True}}
 
 
