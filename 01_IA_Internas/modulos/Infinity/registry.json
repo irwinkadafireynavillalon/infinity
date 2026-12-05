@@ -201,9 +201,29 @@
       "kind": "agent",
       "path": "Infinity/chatbot/agents",
       "owner": "infinity"
+    },
+    "file_management": {
+      "label": "Gestión de archivos y documentos",
+      "kind": "service",
+      "service": "files",
+      "owner": "files"
     }
   },
   "routes": [
+    {
+      "capability": "file_management",
+      "keywords": [
+        "archivo",
+        "archivos",
+        "carpeta",
+        "carpetas",
+        "explorador de archivos",
+        "documento local",
+        "mis documentos",
+        "buscar archivo",
+        "abrir archivo"
+      ]
+    },
     {
       "capability": "media",
       "keywords": [
