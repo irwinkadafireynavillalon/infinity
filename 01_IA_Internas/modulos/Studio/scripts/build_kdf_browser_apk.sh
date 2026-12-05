@@ -377,7 +377,8 @@ apksigner sign --ks "$KEYSTORE" \
     "$BUILD_DIR/build/app.apk.aligned"
 
 # Copia adicional a Downloads del almacenamiento de Android
-cp -f "$OUTPUT_APK" "/data/data/com.termux/files/home/KDF-LX-AO/02_Aplicaciones_APK/KDF-Browser.apk" || true
+mkdir -p "/data/data/com.termux/files/home/KDF-LX-AO/02_Aplicaciones_APK"
+cp -f "$OUTPUT_APK" "/data/data/com.termux/files/home/KDF-LX-AO/02_Aplicaciones_APK/KDF-Browser.apk"
 
 echo "=========================================================="
 echo "✔ KDF-Browser.apk ACTUALIZADO EXITOSAMENTE:"
