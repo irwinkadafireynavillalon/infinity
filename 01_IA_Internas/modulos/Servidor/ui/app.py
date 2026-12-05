@@ -35,7 +35,7 @@ from modulos.Infinity.runtime.platform import detect_runtime
 from modulos.Infinity.service_manager import start as start_registered_service, stop as stop_registered_service, status as service_status
 from modulos.Servidor.ui.web_tools import search_web, fetch_webpage, read_document, download_public_file
 from modulos.Infinity.constructor_engine import build_constructor_context, apply_constructor_changes, rollback_last_constructor_commit
-from modulos.Infinity.cognitive_engine import router as cognitive_router
+from modulos.Infinity.cognitive_engine import router as cognitive_router, record_decision as cognitive_record_decision
 
 app = FastAPI(title="Infinity UI")
 app.include_router(cognitive_router)
@@ -1016,6 +1016,12 @@ async def constructor_context(request: Request):
         context = await asyncio.to_thread(build_constructor_context, prompt)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"No se pudo preparar el contexto del Constructor: {exc}") from exc
+    try:
+        context["persistent_memory"] = await asyncio.to_thread(
+            cognitive_record_decision, "construction_instruction", prompt
+        )
+    except Exception as exc:
+        context["persistent_memory"] = {"status": "error", "detail": f"{type(exc).__name__}: {exc}"[:800]}
     record_event("constructor", "contexto preparado")
     return context
 
@@ -1034,6 +1040,16 @@ async def constructor_apply(request: Request):
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"El Constructor no pudo guardar los cambios: {exc}") from exc
+    try:
+        result["persistent_memory"] = await asyncio.to_thread(
+            cognitive_record_decision,
+            "constructor_change",
+            json.dumps({"summary": summary, "files": result.get("files", []),
+                        "commit": result.get("commit"), "status": result.get("status")},
+                       ensure_ascii=False),
+        )
+    except Exception as exc:
+        result["persistent_memory"] = {"status": "error", "detail": f"{type(exc).__name__}: {exc}"[:800]}
     record_event("constructor", summary[:160] + " | " + ", ".join(result.get("files", [])))
     return result
 
