@@ -63,7 +63,7 @@ print("MODELOS:", len(models["data"]))
 payload = {
     "messages": [
         {"role": "system", "content": "Responde en español y de forma breve."},
-        {"role": "user", "content": "Responde exactamente: INFINITY_ENGINE_OK"}
+        {"role": "user", "content": "Escribe únicamente este identificador, sin comillas ni explicaciones: INFINITY_ENGINE_OK"}
     ],
     "max_tokens": 24,
     "temperature": 0
@@ -82,7 +82,7 @@ except urllib.error.HTTPError as error:
     raise
 answer = result["choices"][0]["message"]["content"]
 print("RESPUESTA:", answer)
-if not answer.strip():
-    raise SystemExit("ERROR: el motor devolvió una respuesta vacía")
-print("OK: Inferencia local real completada a través de Infinity 4444.")
+if "INFINITY_ENGINE_OK" not in answer:
+    raise SystemExit("ERROR: hubo inferencia, pero la respuesta no contiene el identificador esperado. El motor no supera la prueba funcional.")
+print("OK: Inferencia local real y respuesta funcional verificadas a través de Infinity 4444.")
 PY
