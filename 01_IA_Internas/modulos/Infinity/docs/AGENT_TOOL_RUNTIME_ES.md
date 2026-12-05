@@ -1,0 +1,30 @@
+# Runtime de herramientas de Infinity
+
+## Qué incorpora
+
+`agent_runtime.py` registra adaptadores allowlisted para:
+- Inventario de módulos/capacidades, estado de servicios y caché offline.
+- Búsqueda y lectura acotada del workspace.
+- Búsqueda de memoria local.
+- Preparación de contexto del Constructor.
+- Entorno y proyectos de Studio, creación de proyectos Android nuevos y compilación.
+- Diagnóstico, catálogo, detalles y listado de aplicaciones de Taller.
+- Listado de automatizaciones sin ejecutarlas.
+
+Cada invocación pasa por `run_supervised`, produce un estado y una bitácora de evidencia con hash de resultado. No ejecuta comandos shell arbitrarios ni ejecuta scripts descubiertos por el inventario.
+
+## API
+
+- `GET /agent/tools`: catálogo de herramientas disponibles.
+- `POST /agent/execute`: ejecuta una herramienta registrada con `tool`, `arguments` y `task_id` opcional.
+- `GET /tasks/{task_id}/evidence`: recupera la bitácora y verifica su integridad.
+
+## Integración con conversación
+
+El endpoint de chat detecta un conjunto pequeño de intenciones de solo lectura inequívocas (estado de servicios, inventario, caché, diagnóstico Taller, catálogo, proyectos Studio, automatizaciones, búsqueda en workspace y memoria). Cuando coincide, Infinity ejecuta la herramienta, incorpora el resultado real al contexto del modelo y expone la evidencia en los metadatos de la respuesta.
+
+No intenta inferir ni ejecutar automáticamente instrucciones destructivas. La creación de proyectos Android y compilación están disponibles en el catálogo para invocación explícita; no se disparan por coincidencia ambigua en lenguaje natural.
+
+## Límites
+
+Este es el primer conjunto de adaptadores, no todas las herramientas de los repositorios fuente. Las funciones que requieren permisos USB/ADB, Android SDK, modelos, conectividad o servicios externos solo funcionarán cuando esas dependencias estén realmente disponibles. La autonomía de edición general del repositorio y la orquestación multi-paso de todas las herramientas siguen siendo trabajo pendiente.

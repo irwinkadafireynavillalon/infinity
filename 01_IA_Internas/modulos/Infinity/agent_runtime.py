@@ -1,0 +1,294 @@
+"""Runtime de herramientas locales para el cerebro de Infinity.
+
+Los adaptadores son explícitos y allowlisted. No ejecuta shell arbitrario ni
+importa scripts descubiertos por el inventario. Cada invocación pasa por el
+supervisor y deja evidencia verificable.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any, Callable
+
+import httpx
+
+from .capability_inventory import module_inventory
+from .evidence_store import EvidenceStore, redact
+from .offline_cache import cache_status
+from .registry import MODULES_ROOT, service_url
+from .task_supervisor import Verification, run_supervised
+from .service_manager import all_status
+
+
+def _get_json(service_id: str, path: str, *, timeout: float = 15.0) -> dict:
+    response = httpx.get(service_url(service_id, path), timeout=timeout)
+    response.raise_for_status()
+    data = response.json()
+    if not isinstance(data, dict):
+        raise ValueError(f"{service_id}{path} no devolvió un objeto JSON.")
+    return data
+
+
+def _post_json(service_id: str, path: str, payload: dict, *, timeout: float = 300.0) -> dict:
+    response = httpx.post(service_url(service_id, path), json=payload, timeout=timeout)
+    response.raise_for_status()
+    data = response.json()
+    if not isinstance(data, dict):
+        raise ValueError(f"{service_id}{path} no devolvió un objeto JSON.")
+    return data
+
+
+def _workspace_search(query: str, limit: int = 8) -> list[dict]:
+    terms = [part.casefold() for part in re.findall(r"[\w.-]{3,}", query)[:8]]
+    if not terms:
+        return []
+    hits = []
+    scanned = 0
+    for suffix in ("*.md", "*.py", "*.sh", "*.json", "*.js", "*.html"):
+        for path in MODULES_ROOT.rglob(suffix):
+            if any(part in path.parts for part in (".git", "__pycache__", "node_modules", "build", "outputs", "logs")):
+                continue
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > 750_000:
+                continue
+            scanned += 1
+            if scanned > 1800:
+                break
+            try:
+                content = path.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            lowered = content.casefold()
+            score = sum(lowered.count(term) for term in terms)
+            if score:
+                position = min((lowered.find(term) for term in terms if lowered.find(term) >= 0), default=0)
+                hits.append({
+                    "path": path.relative_to(MODULES_ROOT).as_posix(),
+                    "score": score,
+                    "snippet": content[max(0, position - 100):position + 280].replace("\n", " "),
+                })
+        if scanned > 1800:
+            break
+    hits.sort(key=lambda item: item["score"], reverse=True)
+    return hits[:max(1, min(int(limit), 20))]
+
+
+def _read_workspace_file(relative: str) -> dict:
+    raw = str(relative or "").strip()
+    if not raw or "\x00" in raw:
+        raise ValueError("Ruta de archivo vacía o no válida.")
+    candidate = MODULES_ROOT / raw
+    if candidate.is_symlink():
+        raise ValueError("No se permiten enlaces simbólicos.")
+    resolved = candidate.resolve()
+    if MODULES_ROOT.resolve() not in resolved.parents or not resolved.is_file():
+        raise FileNotFoundError("El archivo no existe dentro del workspace de Infinity.")
+    if (resolved.name.casefold().startswith(".env") or any(token in resolved.name.casefold() for token in ("secret", "credential", "token", "private_key")) or resolved.suffix.casefold() in {".pem", ".key", ".p12", ".pfx"} or resolved.name.casefold() in {"id_rsa", "id_ed25519"}):
+        raise PermissionError("Este tipo de archivo sensible no se expone al runtime.")
+    if resolved.stat().st_size > 250_000:
+        raise ValueError("El archivo supera el límite de lectura de 250 KiB.")
+    content = resolved.read_text(encoding="utf-8")
+    return {
+        "path": resolved.relative_to(MODULES_ROOT).as_posix(),
+        "content": redact(content),
+        "size_bytes": resolved.stat().st_size,
+        "sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+    }
+
+
+def _memory_search(query: str, limit: int = 5) -> dict:
+    from modulos.Memoria.memory import search
+    return {"results": search(str(query), limit=max(1, min(int(limit), 20)))}
+
+
+def _constructor_context(prompt: str) -> dict:
+    from .constructor_engine import build_constructor_context
+    return build_constructor_context(str(prompt))
+
+
+def _tool_specs() -> dict[str, dict[str, Any]]:
+    return {
+        "system.capabilities": {
+            "module": "Infinity", "description": "Inventario real de módulos y herramientas locales.",
+            "input": {}, "handler": lambda args: module_inventory(),
+        },
+        "system.services": {
+            "module": "Infinity", "description": "Estado observado de todos los servicios y puertos registrados.",
+            "input": {}, "handler": lambda args: {"services": all_status()},
+        },
+        "system.offline_cache": {
+            "module": "Infinity", "description": "Uso y cuota de caché offline por módulo/categoría.",
+            "input": {}, "handler": lambda args: cache_status(),
+        },
+        "workspace.search": {
+            "module": "Archivos", "description": "Busca texto y código en el workspace local.",
+            "input": {"query": "string", "limit": "integer opcional"},
+            "handler": lambda args: {"results": _workspace_search(str(args.get("query", "")), args.get("limit", 8))},
+        },
+        "workspace.read_file": {
+            "module": "Archivos", "description": "Lee un archivo no sensible dentro del workspace, con límite de tamaño.",
+            "input": {"path": "ruta relativa"},
+            "handler": lambda args: _read_workspace_file(str(args.get("path", ""))),
+        },
+        "memory.search": {
+            "module": "Memoria", "description": "Busca recuerdos y documentos indexados localmente.",
+            "input": {"query": "string", "limit": "integer opcional"},
+            "handler": lambda args: _memory_search(str(args.get("query", "")), args.get("limit", 5)),
+        },
+        "constructor.context": {
+            "module": "Studio", "description": "Prepara contexto del repositorio, archivos y herramientas para una tarea de construcción.",
+            "input": {"prompt": "descripción de la tarea"},
+            "handler": lambda args: _constructor_context(str(args.get("prompt", ""))),
+        },
+        "studio.environment": {
+            "module": "Studio", "description": "Detecta JDK, Kotlin, Gradle, Android SDK y herramientas instaladas.",
+            "input": {}, "handler": lambda args: _get_json("studio", "/tools"),
+        },
+        "studio.projects": {
+            "module": "Studio", "description": "Lista proyectos existentes en el workspace de Studio.",
+            "input": {}, "handler": lambda args: _get_json("studio", "/projects"),
+        },
+        "studio.create_android_app": {
+            "module": "Studio", "description": "Crea un proyecto Android nuevo sin sobrescribir proyectos existentes.",
+            "input": {"name": "nombre", "package": "com.ejemplo.app", "kotlin_code": "código Kotlin opcional"},
+            "handler": lambda args: _post_json("studio", "/create-android-app", {
+                key: args[key] for key in ("name", "package", "kotlin_code", "java_code") if key in args
+            }),
+        },
+        "studio.build_android_app": {
+            "module": "Studio", "description": "Compila un proyecto Studio existente y devuelve el estado real del APK.",
+            "input": {"project": "nombre del proyecto", "timeout_seconds": "entero opcional"},
+            "handler": lambda args: _post_json("studio", "/build", {
+                "project": args.get("project", ""),
+                "timeout_seconds": args.get("timeout_seconds", 300),
+            }),
+        },
+        "taller.diagnostics": {
+            "module": "Taller", "description": "Ejecuta diagnóstico de solo lectura de herramientas, USB, ADB y Fastboot.",
+            "input": {}, "handler": lambda args: _get_json("taller", "/diagnostics"),
+        },
+        "taller.catalog": {
+            "module": "Taller", "description": "Consulta el catálogo de herramientas y protocolos de reparación.",
+            "input": {}, "handler": lambda args: _get_json("taller", "/tool-catalog"),
+        },
+        "taller.device_details": {
+            "module": "Taller", "description": "Consulta modelo, versión Android, batería y almacenamiento vía ADB autorizado.",
+            "input": {"device_id": "auto o serial ADB"},
+            "handler": lambda args: _get_json("taller", "/device-details?device_id=" + str(args.get("device_id", "auto"))),
+        },
+        "taller.device_apps": {
+            "module": "Taller", "description": "Lista aplicaciones instaladas por el usuario vía ADB, sin modificarlas.",
+            "input": {"device_id": "auto o serial ADB"},
+            "handler": lambda args: _get_json("taller", "/device-apps?device_id=" + str(args.get("device_id", "auto"))),
+        },
+        "automation.list": {
+            "module": "Sistema", "description": "Lista automatizaciones disponibles sin ejecutarlas.",
+            "input": {}, "handler": lambda args: _automation_list(),
+        },
+    }
+
+
+def _automation_list() -> dict:
+    from modulos.Sistema.automation.engine import list_tasks
+    return {"tasks": list_tasks()}
+
+
+class AgentToolRuntime:
+    """Ejecutor allowlisted con supervisión, refutación y bitácora por invocación."""
+
+    def __init__(self, evidence_store: EvidenceStore | None = None):
+        self.evidence_store = evidence_store or EvidenceStore()
+        self.specs = _tool_specs()
+
+    def list_tools(self) -> list[dict]:
+        return [
+            {"name": name, "module": spec["module"], "description": spec["description"],
+             "input": spec["input"], "approval_required": False, "execution": "supervised"}
+            for name, spec in self.specs.items()
+        ]
+
+    def suggest_tool(self, prompt: str) -> dict[str, Any] | None:
+        """Reconoce consultas claras de solo lectura; no adivina acciones de escritura."""
+        text = str(prompt or "").casefold()
+        rules = [
+            ("taller.diagnostics", ("diagnostica dispositivos", "diagnóstico de dispositivos", "diagnostico de dispositivos",
+                                   "dispositivos conectados", "adb devices", "fastboot devices", "diagnostica mi teléfono",
+                                   "diagnostica mi telefono")),
+            ("taller.catalog", ("catálogo de taller", "catalogo de taller", "herramientas de reparación",
+                                "herramientas de reparacion", "protocolos de reparación", "protocolos de reparacion")),
+            ("system.services", ("estado de servicios", "servicios activos", "qué módulos están activos",
+                                 "que modulos estan activos", "qué está funcionando", "que esta funcionando",
+                                 "estado de los módulos", "estado de los modulos")),
+            ("system.capabilities", ("qué herramientas tienes", "que herramientas tienes", "lista tus herramientas",
+                                     "inventario de módulos", "inventario de modulos", "capacidades disponibles")),
+            ("system.offline_cache", ("caché offline", "cache offline", "caché sin conexión", "cache sin conexion",
+                                      "espacio de caché", "espacio de cache")),
+            ("studio.environment", ("entorno de desarrollo", "herramientas de desarrollo", "android sdk instalado",
+                                    "estado de studio")),
+            ("studio.projects", ("lista proyectos de studio", "proyectos de studio", "proyectos creados en studio")),
+            ("automation.list", ("automatizaciones disponibles", "lista de automatizaciones", "tareas automatizadas")),
+        ]
+        for name, phrases in rules:
+            if any(phrase in text for phrase in phrases):
+                return {"name": name, "arguments": {}}
+        if any(phrase in text for phrase in ("busca en el repositorio", "busca en el código", "busca en el codigo",
+                                              "encuentra en el proyecto", "busca dentro del workspace")):
+            return {"name": "workspace.search", "arguments": {"query": prompt, "limit": 8}}
+        if any(phrase in text for phrase in ("busca en mi memoria", "qué recuerdas de", "que recuerdas de",
+                                              "consulta mi memoria")):
+            return {"name": "memory.search", "arguments": {"query": prompt, "limit": 5}}
+        return None
+
+    def execute(self, name: str, arguments: dict[str, Any] | None = None, *, task_id: str | None = None) -> dict:
+        if name not in self.specs:
+            raise KeyError(f"Herramienta no registrada: {name}")
+        if not isinstance(arguments or {}, dict):
+            raise ValueError("arguments debe ser un objeto.")
+        spec = self.specs[name]
+        current_task_id = task_id or os.urandom(12).hex()
+        output_holder: dict[str, Any] = {}
+
+        def run(_description: str, _repairs: list[str]) -> dict:
+            output = spec["handler"](arguments or {})
+            if not isinstance(output, dict):
+                raise TypeError("La herramienta debe devolver un objeto.")
+            output_holder["value"] = output
+            return output
+
+        def verify(_description: str, output: Any, _attempt: int) -> Verification:
+            if not isinstance(output, dict):
+                return Verification(False, ["La salida no es un objeto verificable."])
+            if output.get("status") in {"error", "failed", "not_implemented"}:
+                return Verification(False, [str(output.get("detail") or output.get("status"))])
+            canonical = json.dumps(output, ensure_ascii=False, sort_keys=True, default=str)
+            digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            return Verification(True, evidence=[
+                f"tool={name}",
+                f"module={spec['module']}",
+                f"result_sha256={digest}",
+            ])
+
+        supervised = run_supervised(
+            f"Ejecutar herramienta local {name}",
+            run,
+            verify,
+            max_attempts=1 if name == "studio.create_android_app" else 2,
+            approval_granted=True,
+            task_id=current_task_id,
+            evidence_store=self.evidence_store,
+        )
+        return {
+            "task_id": supervised.task_id,
+            "tool": name,
+            "module": spec["module"],
+            "status": supervised.status,
+            "attempts": supervised.attempts,
+            "result": supervised.output,
+            "findings": supervised.findings,
+            "evidence": supervised.evidence,
+            "evidence_integrity": self.evidence_store.verify(current_task_id),
+            "history": supervised.history,
+        }

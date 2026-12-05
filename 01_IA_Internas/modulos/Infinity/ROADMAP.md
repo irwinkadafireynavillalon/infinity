@@ -107,3 +107,13 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - El endpoint `/constructor/apply` ya ejecuta los cambios mediante el supervisor, registra hashes de los archivos cambiados y solo marca la tarea como completada si verifica rama `main`, coincidencia del commit, archivos existentes y push confirmado a GitHub. Un push pendiente o evidencia insuficiente escala a `needs_attention`.
 - La autonomía genérica de todas las herramientas desde el chat sigue pendiente: este paso conecta el Constructor y las APIs de evidencia, pero no afirma que cada módulo tenga todavía un ejecutor autónomo.
 - Se corrigió el workflow para validar el conjunto de capacidades requerido sin fijar un total obsoleto. No hay todavía un resultado de CI asociado al commit de esta etapa; se debe revisar la disponibilidad de runners antes de declarar la suite aprobada.
+
+
+## Runtime inicial de herramientas del agente · 2026-12-04
+
+- Se añadió `agent_runtime.py` con adaptadores allowlisted para inventario, estado de servicios, caché offline, búsqueda/lectura acotada de workspace, memoria, contexto del Constructor, entorno/proyectos/creación/compilación de Studio, diagnóstico/catálogo/detalles de Taller y listado de automatizaciones.
+- Cada invocación se envuelve en el supervisor, registra evidencia SHA-256 y devuelve estado, intentos, hallazgos e integridad.
+- Chat Infinity ahora detecta intenciones inequívocas de solo lectura para diagnóstico, inventario, estado de servicios, caché, entorno/proyectos, automatizaciones, búsqueda en workspace y memoria; ejecuta la herramienta y pasa su resultado real al modelo.
+- API nueva: `GET /agent/tools`, `POST /agent/execute` y `GET /tasks/{task_id}/evidence`.
+- No se ejecuta shell arbitrario ni scripts descubiertos. La creación/compilación Android está disponible como herramienta explícita, no se activa por coincidencias ambiguas.
+- Pendiente: expandir adaptadores a todas las funciones útiles de los repositorios fuente, integrar el planificador multi-paso del modelo, conectar el runtime a WebSockets/tareas persistentes y verificar cada flujo en los entornos reales.

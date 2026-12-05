@@ -30,6 +30,7 @@ from modulos.Infinity.audio_voz.transcribir_a_texto import transcribir as transc
 from modulos.Infinity.audio_voz.texto_a_voz import sintetizar as sintetizar_voz
 from modulos.Memoria.vector_store.store import add_vector, list_vectors, search_vector, stats as vector_stats
 from modulos.Infinity.orchestrator import capability_status, plan_request
+from modulos.Infinity.agent_runtime import AgentToolRuntime
 from modulos.Infinity.capability_inventory import module_inventory
 from modulos.Infinity.offline_cache import cache_status
 from modulos.Infinity.evidence_store import EvidenceStore
@@ -44,6 +45,7 @@ from modulos.Infinity.constructor_engine import build_constructor_context, apply
 from modulos.Infinity.cognitive_engine import router as cognitive_router, record_decision as cognitive_record_decision
 
 app = FastAPI(title="Infinity UI")
+tool_runtime = AgentToolRuntime()
 app.include_router(cognitive_router)
 app.add_middleware(
     CORSMiddleware,
@@ -209,6 +211,27 @@ async def chat(request: Request):
         str(last_user_text), re.I
     ))
     self_review_instruction = ""
+    tool_execution: dict[str, Any] | None = None
+    if not self_review_requested:
+        suggested_tool = tool_runtime.suggest_tool(str(last_user_text))
+        if suggested_tool:
+            try:
+                tool_execution = await asyncio.to_thread(
+                    tool_runtime.execute,
+                    suggested_tool["name"],
+                    suggested_tool.get("arguments", {}),
+                )
+                rag_snippets.append(
+                    "[HERRAMIENTA LOCAL EJECUTADA Y SUPERVISADA]\n"
+                    + json.dumps(tool_execution, ensure_ascii=False, default=str)[:12000]
+                )
+            except Exception as exc:
+                tool_execution = {
+                    "tool": suggested_tool["name"],
+                    "status": "failed",
+                    "detail": f"{type(exc).__name__}: {exc}"[:1200],
+                }
+                rag_warning = "La herramienta local no pudo completarse: " + tool_execution["detail"]
     if self_review_requested:
         try:
             snapshot = await asyncio.to_thread(capability_status)
@@ -495,6 +518,7 @@ async def chat(request: Request):
                 "rag_hits": len(rag_snippets),
                 "web_sources": web_results,
                 "rag_warning": rag_warning,
+                "tool_execution": tool_execution,
             },
         }
 
@@ -598,6 +622,7 @@ async def chat(request: Request):
             "rag_hits": len(rag_snippets),
             "web_sources": web_results,
             "rag_warning": rag_warning,
+            "tool_execution": tool_execution,
         }
         record_event(
             "chat",
@@ -1173,6 +1198,36 @@ async def constructor_status():
         "workspace": "Termux/local clone",
         "publish_target": "origin/main",
     }
+
+
+@app.get("/agent/tools")
+async def agent_tools_endpoint():
+    """Catálogo de herramientas allowlisted que Infinity puede ejecutar con supervisión."""
+    return {"tools": tool_runtime.list_tools(), "count": len(tool_runtime.list_tools())}
+
+
+@app.post("/agent/execute")
+async def agent_execute_endpoint(request: Request):
+    """Ejecuta una herramienta registrada, con verificación y bitácora de evidencia."""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="JSON inválido")
+    tool_name = str(body.get("tool") or "")
+    arguments = body.get("arguments") or {}
+    try:
+        return await asyncio.to_thread(
+            tool_runtime.execute,
+            tool_name,
+            arguments,
+            task_id=body.get("task_id"),
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"La herramienta no pudo ejecutarse: {type(exc).__name__}: {exc}") from exc
 
 
 @app.get("/capabilities/inventory")
