@@ -42,7 +42,7 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 @media(max-width:700px){.grid,.tools{grid-template-columns:1fr}.wide{grid-column:auto}}
 </style></head>
 <body><header><div class="brand">∞ INFINITY TALLER / TOOLS</div><div class="sub">Diagnóstico y mantenimiento autorizado · Puerto 4442</div>
-<nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4443/">Studio</a><a href="http://127.0.0.1:4447/">Media</a><a href="http://127.0.0.1:4451/">MCP · Skills</a><a href="http://127.0.0.1:3333/">Catálogo</a></nav></header>
+<nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4443/">Studio</a><a href="http://127.0.0.1:4447/">Media</a><a href="http://127.0.0.1:4451/">MCP · Skills</a></nav></header>
 <main><div class="grid">
 <section class="card wide"><h1>Diagnóstico del dispositivo</h1><p>Comprueba herramientas, conexión USB, dispositivos ADB/Fastboot y red local. Estas comprobaciones son de solo lectura.</p>
 <div class="notice">Taller no reportará un flasheo como listo si no se ha ejecutado. El borrado, desbloqueo del bootloader y escritura de firmware no están habilitados en esta interfaz.</div></section>
