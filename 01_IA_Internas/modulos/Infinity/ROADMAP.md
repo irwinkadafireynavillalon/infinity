@@ -327,3 +327,8 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - La base vectorial tiene una cuota predeterminada independiente de 200 MiB, configurable con `INFINITY_VECTOR_MAX_BYTES`. Al llenarse rechaza nuevos registros sin borrar embeddings existentes.
 - Se añadieron pruebas unitarias para verificar que ambas cuotas no eliminan registros existentes. Los límites por registro de dimensiones, texto y metadatos siguen vigentes.
 - Validación pendiente: las modificaciones están guardadas en GitHub `main`, pero no hay confirmación de ejecución en Termux ni CI aprobado hasta que GitHub asigne un runner y ejecute pasos.
+
+- La interfaz Sistema ya presenta botones directos de permisos, forzar detención, deshabilitar/habilitar, desinstalar, compartir y exportar APK; el detalle incluye acciones de permisos runtime, AppOps, tamaño de APK/datos/caché cuando ADB puede leerlos y accesos especiales nativos.
+- Los cambios de permisos especiales que Android exige aprobar se abren en Ajustes del sistema; Infinity no simula la aprobación ni intenta eludir el diálogo del usuario.
+- La confirmación de automatización está vinculada al hash del plan mostrado. Indexar RAG también solicita aprobación porque modifica las memorias.
+- El Centro IA recibe estadísticas de cuota de memoria textual y base vectorial para mostrar espacio ocupado/disponible.
