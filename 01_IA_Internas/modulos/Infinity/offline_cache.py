@@ -57,21 +57,10 @@ def put_bytes(
         raise ValueError("No se permiten enlaces simbólicos en la caché.")
     current = _usage(folder)
     previous = destination.stat().st_size if destination.is_file() else 0
-    projected = current - previous + len(content)
-    if projected > quota_bytes:
-        raise OSError(f"Cuota excedida: {projected} > {quota_bytes} bytes.")
-    fd, temporary = tempfile.mkstemp(prefix=filename + ".", suffix=".tmp", dir=str(folder))
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(content)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, destination)
-    finally:
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
+    metadata_path = folder / (filename + ".cache.json")
+    if metadata_path.is_symlink():
+        raise ValueError("No se permiten enlaces simbólicos para metadatos.")
+    previous_metadata = metadata_path.stat().st_size if metadata_path.is_file() else 0
     digest = hashlib.sha256(content).hexdigest()
     metadata = {
         "name": filename,
@@ -81,9 +70,29 @@ def put_bytes(
         "module": module,
         "category": category,
     }
-    (folder / (filename + ".cache.json")).write_text(
-        json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    metadata_text = json.dumps(metadata, ensure_ascii=False, indent=2) + "\n"
+    projected = current - previous - previous_metadata + len(content) + len(metadata_text.encode("utf-8"))
+    if projected > quota_bytes:
+        raise OSError(f"Cuota excedida: {projected} > {quota_bytes} bytes.")
+    fd, temporary = tempfile.mkstemp(prefix=filename + ".", suffix=".tmp", dir=str(folder))
+    meta_fd, meta_temporary = tempfile.mkstemp(prefix=filename + ".meta.", suffix=".tmp", dir=str(folder))
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        with os.fdopen(meta_fd, "w", encoding="utf-8") as stream:
+            stream.write(metadata_text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, destination)
+        os.replace(meta_temporary, metadata_path)
+    finally:
+        for temporary_path in (temporary, meta_temporary):
+            try:
+                os.unlink(temporary_path)
+            except FileNotFoundError:
+                pass
     return {**metadata, "used_bytes": _usage(folder), "quota_bytes": quota_bytes}
 
 

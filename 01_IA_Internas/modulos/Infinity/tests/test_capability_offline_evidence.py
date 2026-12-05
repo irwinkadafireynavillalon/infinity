@@ -13,10 +13,13 @@ class OfflineCacheTests(unittest.TestCase):
     def test_each_folder_has_independent_quota(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            put_bytes("studio", "models", "a.bin", b"1234", quota_bytes=8, root=root)
-            put_bytes("studio", "templates", "b.bin", b"5678", quota_bytes=8, root=root)
-            self.assertEqual(get_bytes("studio", "models", "a.bin", root=root), b"1234")
-            self.assertEqual(cache_status(root=root, quota_bytes=8)["folder_count"], 2)
+            payload_a, payload_b = b"1" * 300, b"2" * 300
+            put_bytes("studio", "models", "a.bin", payload_a, quota_bytes=512, root=root)
+            put_bytes("studio", "templates", "b.bin", payload_b, quota_bytes=512, root=root)
+            self.assertEqual(get_bytes("studio", "models", "a.bin", root=root), payload_a)
+            status = cache_status(root=root, quota_bytes=512)
+            self.assertEqual(status["folder_count"], 2)
+            self.assertTrue(all(folder["used_bytes"] <= 512 for folder in status["folders"]))
 
     def test_quota_rejects_overflow_without_partial_file(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -24,6 +27,11 @@ class OfflineCacheTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 put_bytes("taller", "firmware", "large.bin", b"12345", quota_bytes=4, root=root)
             self.assertFalse((root / "taller" / "firmware" / "large.bin").exists())
+
+    def test_quota_includes_metadata_sidecar(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(OSError):
+                put_bytes("studio", "tiny", "x.bin", b"x", quota_bytes=1, root=Path(directory))
 
     def test_default_quota_is_200_mib(self):
         self.assertEqual(DEFAULT_QUOTA_BYTES, 200 * 1024 * 1024)
