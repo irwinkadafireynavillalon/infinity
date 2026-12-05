@@ -338,3 +338,14 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - El inventario de Sistema también añade filtro de aplicaciones ocultas a partir del estado de usuario que Android expone en `dumpsys package`; si el fabricante no publica ese estado, se conserva como desconocido/no detectado en vez de inventarlo.
 - El listado se optimizó para consultar el volcado de paquetes una sola vez, en lugar de lanzar un proceso ADB por cada aplicación.
 - El inventario de aplicaciones incorpora paginación (200 por bloque, botón «Cargar más») para no ocultar paquetes cuando el dispositivo supera el primer lote; se amplió el buffer de ADB para no truncar listados extensos.
+
+
+## Integración transversal del runtime y MCP · 2026-12-05
+
+- AgentToolRuntime amplía el allowlist con adaptadores directos para Seguridad (snapshot, red e inventario), Sistema (tareas, previsualización con token, recursos, aplicaciones y desinstalación limitada a apps de usuario) y Archivos (explorar, leer, crear carpetas, renombrar, copiar, mover, eliminar y escribir dentro de su raíz autorizada).
+- Memoria/RAG expone estadísticas, documentos, guardado confirmado y metadatos de la base vectorial. Terminal expone inventario del entorno y exploración de archivos en solo lectura; no se publica ejecución de comandos arbitrarios mediante MCP.
+- Portal añade consultas de catálogo, servicios, aplicaciones publicadas y soporte. Inferencia expone estado y catálogo de modelos sin cargar un modelo ni iniciar un servidor lateral.
+- El catálogo MCP ahora presenta herramientas internas de Infinity como invocables, además de las herramientas externas de termux-mcp cuando el puerto 8080 está disponible. Las operaciones que escriben, eliminan, desinstalan, generan artefactos o ejecutan automatizaciones requieren confirmación; el planificador autónomo excluye esas herramientas y los reintentos de escrituras aprobadas se limitan a una sola ejecución.
+- El monitor del Portal incorpora Estudios (4446) y Terminal compartida (4454), y muestra el servicio como Inferencia Infinity.
+- Se añadieron pruebas al registro del runtime para comprobar los adaptadores de Seguridad, Sistema, Archivos, Memoria, Terminal, Portal e Inferencia y sus políticas de confirmación.
+- Validación pendiente: las ejecuciones recientes de GitHub Actions siguen terminando antes de asignar un runner (sin pasos ni logs). Los tests añadidos no se declaran aprobados por CI. También falta verificar los servicios y permisos en Termux/Android; el estado del backend de Inferencia dependerá de una configuración compatible disponible y no se carga ningún modelo automáticamente.
