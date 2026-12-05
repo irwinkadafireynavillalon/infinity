@@ -35,8 +35,10 @@ from modulos.Infinity.runtime.platform import detect_runtime
 from modulos.Infinity.service_manager import start as start_registered_service, stop as stop_registered_service, status as service_status
 from modulos.Servidor.ui.web_tools import search_web, fetch_webpage, read_document, download_public_file
 from modulos.Infinity.constructor_engine import build_constructor_context, apply_constructor_changes, rollback_last_constructor_commit
+from modulos.Infinity.cognitive_engine import router as cognitive_router
 
 app = FastAPI(title="Infinity UI")
+app.include_router(cognitive_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|0\.0\.0\.0|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$",
