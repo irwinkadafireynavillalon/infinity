@@ -170,13 +170,27 @@ def load_model(requested: str | None = None) -> str:
 
 @app.get("/health")
 def health():
+    external_running = _EXTERNAL_PROCESS is not None and _EXTERNAL_PROCESS.poll() is None
+    if external_running:
+        active_backend = "llama-server"
+    elif _MODEL is not None:
+        active_backend = "llama-cpp-python"
+    elif importlib.util.find_spec("llama_cpp") is not None:
+        active_backend = "llama-cpp-python"
+    elif _external_executable():
+        active_backend = "llama-server"
+    else:
+        active_backend = None
     return {
         "status": "ok",
         "service": "infinity_inference",
-        "backend": "llama-cpp-python" if importlib.util.find_spec("llama_cpp") is not None else "llama-server" if _external_executable() else None,
-        "backend_available": importlib.util.find_spec("llama_cpp") is not None or _external_executable() is not None,
-        "model_loaded": _MODEL is not None or (_EXTERNAL_PROCESS is not None and _EXTERNAL_PROCESS.poll() is None),
-        "model": _MODEL_PATH.name if _MODEL_PATH else _EXTERNAL_MODEL.name if _EXTERNAL_MODEL else None,
+        "backend": active_backend,
+        "backend_available": active_backend is not None,
+        "model_loaded": _MODEL is not None or external_running,
+        "model": _MODEL_PATH.name if _MODEL_PATH else _EXTERNAL_MODEL.name if external_running and _EXTERNAL_MODEL else None,
+        "backend_port": _EXTERNAL_PORT if external_running else None,
+        "uptime_seconds": round(time.time() - _STARTED_AT, 1),
+        "process_running": external_running if active_backend == "llama-server" else _MODEL is not None,
     }
 
 
@@ -278,24 +292,24 @@ async def chat_completions(request: Request):
         raise HTTPException(status_code=500, detail=f"Error de inferencia: {exc}") from exc
 
 
-@app.get("/")
-def root():
-    return {"service": "Infinity Inference", "api": "/v1/chat/completions", "health": "/health"}
+@app.get("/api")
+def api_info():
+    return {"service": "Infinity Inference", "api": "/v1/chat/completions", "models": "/v1/models", "health": "/health"}
 
 
-INFERENCE_HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Infinity Inferencia</title>
+INFERENCE_HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b12"><title>Infinity · Neural Engine</title>
 <style>
-:root{color-scheme:dark;font:15px system-ui;background:#0b0b12;color:#f4f1f7}*{box-sizing:border-box}body{margin:0;padding:18px;max-width:1000px;margin:auto}h1,h2{color:#ffdf73}.card{background:#171520;border:1px solid #493b58;border-radius:14px;padding:16px;margin:14px 0}.muted{color:#aaa1b4}select,button{padding:10px;border-radius:9px;border:1px solid #59476d;background:#100b1c;color:#fff;margin:5px}button{background:#e5c158;color:#17131f;font-weight:800}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0b12;padding:12px;border-radius:9px}nav a{color:#ffdf73;margin-right:12px}
-</style></head><body><header><h1>∞ Infinity · Inferencia</h1><p class="muted">Motor local de modelos GGUF. Selecciona y carga un modelo de conversación.</p><nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4453/">Memoria</a><a href="http://127.0.0.1:4448/">Seguridad</a></nav></header>
-<section class="card"><h2>Estado del motor</h2><pre id="health">Consultando…</pre><button id="refresh">Actualizar</button></section>
-<section class="card"><h2>Modelos disponibles</h2><select id="model"></select><button id="load">Cargar modelo seleccionado</button><pre id="result">Selecciona un modelo.</pre></section>
+:root{color-scheme:dark;--bg:#090b12;--panel:#121a26;--line:#29374b;--gold:#f3ca73;--cyan:#70ddd2;--text:#edf3fa;--muted:#91a0b4;--green:#79dfaa;--red:#ff7777}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 85% -10%,#26334b 0%,transparent 60%),radial-gradient(700px 450px at -10% 30%,#202039 0%,transparent 65%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif}.shell{max-width:1160px;margin:auto;padding:28px 22px 55px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}.brand{display:flex;align-items:center;gap:14px}.mark{width:48px;height:48px;border:1px solid #75613c;border-radius:16px;display:grid;place-items:center;color:var(--gold);font-size:27px;background:linear-gradient(145deg,#2a2630,#151b27)}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.19em;text-transform:uppercase;font-weight:800}.brand h1{font-size:22px;line-height:1.2;margin:2px 0}.brand p,.muted,.sub{color:var(--muted);font-size:13px;margin:4px 0 0}.nav{display:flex;gap:8px;flex-wrap:wrap}.nav a,.secondary{color:#d9e5f4;text-decoration:none;border:1px solid var(--line);padding:9px 12px;border-radius:11px;background:#111824;font-size:13px}.hero{display:grid;grid-template-columns:1.4fr .8fr;gap:16px;margin-bottom:16px}.panel{background:linear-gradient(145deg,#151e2bee,#101620f2);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 18px 55px #0003}.hero-main{min-height:210px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}.hero-main:after{content:"∞";position:absolute;right:20px;bottom:-75px;font-size:250px;color:#ffffff08;pointer-events:none}.hero h2{font-size:27px;letter-spacing:-.04em;margin:8px 0}.hero p{color:var(--muted);max-width:590px;margin:0}.status{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px;margin-top:24px}.dot{width:9px;height:9px;border-radius:50%;background:var(--red)}.dot.ok{background:var(--green);box-shadow:0 0 14px var(--green)}.dot.warn{background:var(--gold)}.metric{display:flex;flex-direction:column;justify-content:center;gap:8px}.big{font-size:30px;font-weight:750;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel h3{margin:0 0 6px;font-size:17px}.sub{margin:0 0 18px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #263244}.label{color:var(--muted);font-size:13px}.value{font-weight:650;text-align:right;overflow-wrap:anywhere}select{flex:1;min-width:190px;background:#0b111b;color:var(--text);border:1px solid #34465d;border-radius:12px;padding:12px;font:inherit}button{border:0;border-radius:12px;padding:12px 16px;background:linear-gradient(135deg,#f5d58a,#d6a94e);color:#17140d;font:inherit;font-weight:800;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.select-wrap,.actions{display:flex;gap:10px;flex-wrap:wrap}.result{margin-top:14px;min-height:48px;padding:12px 14px;border:1px solid #263548;border-radius:12px;background:#0a1019;color:#b9c9dc;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,monospace}.actions{margin-top:14px}.foot{color:#728197;font-size:12px;text-align:center;margin-top:24px}@media(max-width:760px){.shell{padding:18px 14px 40px}.top{align-items:flex-start;flex-direction:column}.hero,.grid{grid-template-columns:1fr}.hero h2{font-size:23px}.panel{padding:18px}}
+</style></head><body><main class="shell">
+<header class="top"><div class="brand"><div class="mark">∞</div><div><div class="eyebrow">KDF · Local AI Platform</div><h1>Infinity Neural Engine</h1><p>Centro de control de inferencia · GGUF · llama.cpp</p></div></div><nav class="nav"><a id="chatLink" href="#">Chat Infinity ↗</a><a id="studioLink" href="#">Studio ↗</a><a id="memoryLink" href="#">Memoria ↗</a></nav></header>
+<section class="hero"><article class="panel hero-main"><div><div class="eyebrow">Inference control plane · 4444</div><h2>Tu inteligencia. Tu motor. Tu control.</h2><p>Administra modelos locales, revisa la salud del backend y conecta tus aplicaciones mediante una API compatible con OpenAI.</p></div><div class="status"><span id="healthDot" class="dot"></span><span id="healthText">Consultando estado del motor…</span></div></article><article class="panel metric"><div class="eyebrow">Modelo en ejecución</div><div id="activeModel" class="big">—</div><small id="backendName" class="muted">Backend pendiente de detección</small><div class="row"><span class="label">Puerto del motor</span><span class="value" id="enginePort">4452</span></div><div class="row"><span class="label">Tiempo activo</span><span class="value" id="uptime">—</span></div></article></section>
+<section class="grid"><article class="panel"><h3>Biblioteca de modelos</h3><p class="sub">Selecciona un GGUF detectado en el directorio autorizado.</p><div class="select-wrap"><select id="model"><option value="">Buscando modelos…</option></select><button id="load">Cargar modelo</button></div><div id="result" class="result" role="status">Elige un modelo para iniciar el motor.</div><div class="actions"><button class="secondary" id="refresh">Actualizar estado</button><button class="secondary" id="apiLink">Ver información API</button></div></article>
+<article class="panel"><h3>Conexión de servicios</h3><p class="sub">Puntos de acceso locales de Infinity.</p><div class="row"><span class="label">API de chat</span><span class="value">/v1/chat/completions</span></div><div class="row"><span class="label">Catálogo de modelos</span><span class="value">/v1/models</span></div><div class="row"><span class="label">Estado / salud</span><span class="value">/health</span></div><div class="row"><span class="label">Motor nativo interno</span><span class="value">127.0.0.1:4452</span></div><div class="row"><span class="label">Chat principal</span><span class="value">127.0.0.1:4445</span></div></article></section><p class="foot">Infinity · Ejecución local primero · Los modelos permanecen en tu dispositivo.</p></main>
 <script>
-async function refresh(){const [h,m]=await Promise.all([fetch('/health').then(r=>r.json()),fetch('/v1/models').then(r=>r.json())]);document.getElementById('health').textContent=JSON.stringify(h,null,2);const s=document.getElementById('model');s.replaceChildren();for(const x of m.data||[]){const o=document.createElement('option');o.value=x.id;o.textContent=x.id+(m.active===x.id?' · activo':'');s.append(o)}document.getElementById('result').textContent='Modelo activo: '+(m.active||'ninguno')}
-document.getElementById('refresh').onclick=()=>refresh().catch(e=>document.getElementById('health').textContent=e.message);
-document.getElementById('load').onclick=async()=>{const b=document.getElementById('load');b.disabled=true;document.getElementById('result').textContent='Cargando modelo…';try{const r=await fetch('/admin/load',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:document.getElementById('model').value})});const d=await r.json();document.getElementById('result').textContent=JSON.stringify(d,null,2);if(!r.ok)throw new Error(d.detail||'Error al cargar');await refresh()}catch(e){document.getElementById('result').textContent='No se pudo cargar: '+e.message}finally{b.disabled=false}};
-refresh().catch(e=>document.getElementById('health').textContent=e.message);
-</script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="inference";s.dataset.label="Inferencia";document.head.appendChild(s)})();</script></body></html>"""
-
-@app.get("/", response_class=HTMLResponse)
+const $=id=>document.getElementById(id);$("chatLink").href=location.protocol+"//"+location.hostname+":4445/";$("studioLink").href=location.protocol+"//"+location.hostname+":4443/";$("memoryLink").href=location.protocol+"//"+location.hostname+":4453/";$("apiLink").onclick=()=>location.href="/api";
+function uptime(s){if(!Number.isFinite(s))return"—";const h=Math.floor(s/3600),m=Math.floor(s%3600/60),v=Math.floor(s%60);return h?h+" h "+m+" min":m?m+" min "+v+" s":v+" s"}
+async function refresh(){const [hr,mr]=await Promise.all([fetch("/health"),fetch("/v1/models")]);if(!hr.ok||!mr.ok)throw new Error("No se pudo consultar la API del motor");const h=await hr.json(),m=await mr.json();$("healthDot").className="dot "+(h.model_loaded?"ok":h.backend_available?"warn":"");$("healthText").textContent=h.model_loaded?"Motor activo · modelo cargado":h.backend_available?"Backend disponible · sin modelo cargado":"Backend no disponible";$("activeModel").textContent=h.model||"Sin modelo";$("backendName").textContent=h.backend||"Sin backend detectado";$("enginePort").textContent=h.backend_port||"4452 · interno";$("uptime").textContent=uptime(h.uptime_seconds);const s=$("model"),prev=s.value;s.replaceChildren();for(const x of m.data||[]){const o=document.createElement("option");o.value=x.id;o.textContent=x.id+(m.active===x.id?" · activo":"");s.append(o)}if(prev&&[...s.options].some(o=>o.value===prev))s.value=prev;if(!s.options.length){const o=document.createElement("option");o.value="";o.textContent="No hay modelos GGUF disponibles";s.append(o)}$("result").textContent="Modelos detectados: "+(m.data||[]).length+" · Activo: "+(m.active||"ninguno")}
+$("refresh").onclick=()=>refresh().catch(e=>$("result").textContent="Error: "+e.message);$("load").onclick=async()=>{const b=$("load"),model=$("model").value;if(!model){$("result").textContent="No hay un modelo seleccionado.";return}b.disabled=true;$("result").textContent="Iniciando carga de "+model+"…";try{const r=await fetch("/admin/load",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model})}),d=await r.json();if(!r.ok)throw new Error(d.detail||"Error al cargar");$("result").textContent="Modelo cargado: "+d.model;await refresh()}catch(e){$("result").textContent="No se pudo cargar el modelo: "+e.message}finally{b.disabled=false}};refresh().catch(e=>{$("healthText").textContent="No se pudo conectar con el motor";$("result").textContent="Error de conexión: "+e.message});
+</script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="inference";s.dataset.label="Inferencia";document.head.appendChild(s)})();</script></body></html>"""@app.get("/", response_class=HTMLResponse)
 def inference_home():
     return INFERENCE_HTML
