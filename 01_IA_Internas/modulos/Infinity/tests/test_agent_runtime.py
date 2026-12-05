@@ -18,6 +18,7 @@ class AgentToolRuntimeTests(unittest.TestCase):
             self.assertIn("memory.search", names)
             self.assertIn("models.catalog", names)
             self.assertIn("models.recommend", names)
+            self.assertIn("learning.stats", names)
 
     def test_natural_language_intent_only_routes_clear_read_only_queries(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -26,6 +27,7 @@ class AgentToolRuntimeTests(unittest.TestCase):
             self.assertEqual(runtime.suggest_tool("qué herramientas tienes")["name"], "system.capabilities")
             self.assertEqual(runtime.suggest_tool("qué modelos tienes instalados")["name"], "models.catalog")
             self.assertEqual(runtime.suggest_tool("qué modelo usar para programar Kotlin")["name"], "models.recommend")
+            self.assertEqual(runtime.suggest_tool("cómo va el aprendizaje")["name"], "learning.stats")
             self.assertEqual(runtime.suggest_tool("busca en el repositorio el módulo de voz")["name"], "workspace.search")
             self.assertEqual(runtime.suggest_tool("crea un proyecto Android llamado Calculadora")["name"], "studio.create_android_app")
             self.assertEqual(runtime.suggest_tool("compila el proyecto Calculadora")["name"], "studio.build_android_app")

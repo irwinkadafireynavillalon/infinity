@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
@@ -109,7 +110,7 @@ def _constructor_context(prompt: str) -> dict:
     return build_constructor_context(str(prompt))
 
 
-def _tool_specs() -> dict[str, dict[str, Any]]:
+def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
     return {
         "system.capabilities": {
             "module": "Infinity", "description": "Inventario real de módulos y herramientas locales.",
@@ -199,9 +200,10 @@ def _automation_list() -> dict:
 class AgentToolRuntime:
     """Ejecutor allowlisted con supervisión, refutación y bitácora por invocación."""
 
-    def __init__(self, evidence_store: EvidenceStore | None = None):
+    def __init__(self, evidence_store: EvidenceStore | None = None, learning_store: LearningStore | None = None):
         self.evidence_store = evidence_store or EvidenceStore()
-        self.specs = _tool_specs()
+        self.learning_store = learning_store or LearningStore()
+        self.specs = _tool_specs(self.learning_store)
 
     def list_tools(self) -> list[dict]:
         return [
@@ -264,6 +266,7 @@ class AgentToolRuntime:
             raise ValueError("arguments debe ser un objeto.")
         spec = self.specs[name]
         current_task_id = task_id or os.urandom(12).hex()
+        started_at = time.monotonic()
         output_holder: dict[str, Any] = {}
 
         def run(_description: str, _repairs: list[str]) -> dict:
@@ -340,6 +343,21 @@ class AgentToolRuntime:
             task_id=current_task_id,
             evidence_store=self.evidence_store,
         )
+        duration_ms = (time.monotonic() - started_at) * 1000
+        learning_status = "recorded"
+        try:
+            self.learning_store.record(
+                name,
+                supervised.status,
+                duration_ms,
+                "verification_or_execution" if supervised.status != "completed" else None,
+            )
+        except Exception as exc:
+            learning_status = f"unavailable: {type(exc).__name__}"
+        try:
+            learning_stats = self.learning_store.stats(name)
+        except Exception as exc:
+            learning_stats = {"mode": "unavailable", "detail": type(exc).__name__}
         return {
             "task_id": supervised.task_id,
             "tool": name,
@@ -350,5 +368,6 @@ class AgentToolRuntime:
             "findings": supervised.findings,
             "evidence": supervised.evidence,
             "evidence_integrity": self.evidence_store.verify(current_task_id),
+            "learning": {**learning_stats, "write_status": learning_status},
             "history": supervised.history,
         }

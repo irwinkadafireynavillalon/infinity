@@ -152,3 +152,10 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - WebSocket `/ws/tasks` transmite cambios de estado.
 - Chat Infinity encola creación de proyectos Android y compilaciones APK solicitadas explícitamente; las consultas rápidas siguen usando ejecución supervisada directa.
 - Límite: el worker funciona mientras el proceso del servidor está vivo. La cola conserva el estado si Android termina Termux, pero no garantiza que la tarea siga ejecutándose; falta conectar el servicio foreground Android y el mecanismo de arranque/continuidad.
+
+
+## Aprendizaje operativo · 2026-12-04
+
+- Se añadió `learning_store.py` con métricas SQLite privadas de éxito/fallo y latencia por herramienta.
+- El runtime registra el resultado de cada ejecución supervisada y ofrece `learning.stats` para consultar fiabilidad.
+- No guarda prompts ni contenido de usuario, y no modifica pesos de modelos ni código automáticamente. Es aprendizaje operativo auditable, no entrenamiento de modelos.
