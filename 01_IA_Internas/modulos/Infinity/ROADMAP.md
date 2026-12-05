@@ -281,3 +281,7 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Sistema (4449) permite desinstalar una aplicación de usuario mediante ADB autorizado, con confirmación explícita y verificación previa contra la lista `pm list packages -3` del dispositivo seleccionado.
 - La operación se limita a `pm uninstall --user 0`; no ofrece desinstalación de paquetes del sistema, desactivación de componentes críticos ni ejecución sobre un dispositivo no autorizado.
 - La interfaz muestra la acción junto a cada aplicación de usuario y presenta el resultado de ADB; el inventario sigue siendo de solo lectura cuando no existe conexión autorizada.
+
+## Endurecimiento de la interfaz de Memoria · 2026-12-05
+
+- El panel de búsqueda de memoria ahora escapa los fragmentos FTS5 antes de insertarlos en la interfaz. El contenido guardado por usuarios ya no se interpreta como HTML al mostrar resultados.
