@@ -680,7 +680,11 @@ def build_project(req: ProjectBuildRequest):
             except (OSError, subprocess.TimeoutExpired) as exc:
                 signature = {"checked": True, "valid": None, "detail": str(exc)[:500]}
 
-    digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    digest_builder = hashlib.sha256()
+    with artifact.open("rb") as artifact_stream:
+        for chunk in iter(lambda: artifact_stream.read(1024 * 1024), b""):
+            digest_builder.update(chunk)
+    digest = digest_builder.hexdigest()
     return {
         "status": "built",
         "target": req.target,
