@@ -173,7 +173,10 @@ def app_action(req: AppAction):
             "com.google.android.packageinstaller", "com.android.permissioncontroller",
             "com.google.android.permissioncontroller", "com.android.phone",
             "com.android.server.telecom", "com.android.providers.media",
-            "com.android.providers.downloads"
+            "com.android.providers.downloads", "com.android.launcher3",
+            "com.google.android.apps.nexuslauncher", "com.miui.home",
+            "com.sec.android.app.launcher", "com.motorola.launcher3",
+            "com.oppo.launcher", "com.vivo.launcher", "com.huawei.android.launcher"
         }
         if package in protected:
             raise HTTPException(status_code=403, detail="Infinity protege este componente esencial de Android para evitar dejar el dispositivo sin interfaz, telefonía o instalador.")
@@ -197,7 +200,9 @@ def app_action(req: AppAction):
         })
     return {
         "status": "success", "action": req.action, "package": package,
-        "device_id": serial, "scope": "user_0", "adb": result["output"],
+        "device_id": serial, "scope": "user_0",
+        "is_system_app": package in installed_system if req.action in {"disable", "uninstall"} else None,
+        "adb": result["output"],
         "system_app_note": (
             "En apps preinstaladas, uninstall --user 0 las retira solo del usuario; "
             "no borra el APK de la partición del sistema."
