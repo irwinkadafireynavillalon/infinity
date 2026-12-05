@@ -17,11 +17,18 @@ fi
 echo -e "\033[1;36m[+] Preparando binario: $(basename "$APK_INPUT")...\033[0m"
 
 # 1. Verificar apksigner o zipalign
-if command -v apksigner >/dev/null 2>&1; then
-    echo "[*] Firmando APK con firma de producción de KDF Studio..."
-    apksigner sign --ks "$KEYSTORE" --ks-pass pass:android "$APK_INPUT" 2>/dev/null || true
-    echo -e "\033[1;32m[✓] APK firmada con éxito.\033[0m"
+if ! command -v apksigner >/dev/null 2>&1; then
+    echo "ERROR: apksigner no está instalado; no se publicará un APK sin firma verificada." >&2
+    exit 127
 fi
+if [ ! -f "$KEYSTORE" ]; then
+    echo "ERROR: no existe el keystore de firma: $KEYSTORE" >&2
+    exit 1
+fi
+echo "[*] Firmando APK con firma de producción de KDF Studio..."
+apksigner sign --ks "$KEYSTORE" --ks-pass pass:android "$APK_INPUT"
+apksigner verify "$APK_INPUT"
+echo -e "\033[1;32m[✓] Firma APK verificada.\033[0m"
 
 # 2. Despliegue en Google Cloud Storage / Console
 BUCKET="gs://kdf-studio-releases"
@@ -35,5 +42,7 @@ else
 fi
 
 if command -v termux-notification >/dev/null 2>&1; then
-    (termux-notification --title "APK Lista para Console" --content "$(basename "$APK_INPUT") lista para despliegue." &) 2>/dev/null || true
+    termux-notification --title "APK Lista para Console" --content "$(basename "$APK_INPUT") lista para despliegue."
+else
+    echo "AVISO: termux-notification no está instalado; no se envió notificación."
 fi
