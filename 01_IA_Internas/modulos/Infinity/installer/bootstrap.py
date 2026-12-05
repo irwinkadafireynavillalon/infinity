@@ -104,13 +104,18 @@ def install_core() -> dict:
     # reemplazar sus wheels optimizadas por builds pip incompatibles.
     packages = ["fastapi", "uvicorn", "httpx", "pydantic", "pypdf",
                 "websockets", "wsproto", "python-multipart"]
+    is_termux = bool(os.getenv("TERMUX_VERSION")) or bool(shutil.which("pkg"))
+    if not is_termux:
+        # Media necesita NumPy/Pillow y el administrador de procesos usa psutil
+        # fuera de Termux; en Android se conservan las bibliotecas nativas de pkg.
+        packages.extend(["numpy", "Pillow", "psutil"])
     command = [sys.executable, "-m", "pip", "install", "--upgrade", *packages]
     code, output = run(command)
     # Verifica los imports después de instalar; pip puede terminar sin que
     # todos los módulos queden disponibles en el intérprete activo.
     missing = [
         name for name in ("fastapi", "uvicorn", "httpx", "pydantic",
-                          "pypdf", "websockets", "wsproto", "multipart")
+                          "pypdf", "websockets", "wsproto", "multipart", "numpy", "PIL")
         if importlib.util.find_spec(name) is None
     ]
     return {
