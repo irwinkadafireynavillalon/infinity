@@ -67,6 +67,12 @@ def _get_infinity_tools() -> list[dict]:
         {"name": "media_edit_video", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Editar video local (4447)"},
         {"name": "memory_search", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Buscar en memoria interna de Infinity (4445)"},
         {"name": "memory_add", "origin": "Infinity", "active": True, "requires_confirmation": True, "description": "Guardar nota en memoria interna de Infinity (4445)"},
+        {"name": "files_browse", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Explorar carpetas permitidas (4450)"},
+        {"name": "files_read", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Leer vista previa de archivos de texto (4450)"},
+        {"name": "security_audit", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Consultar auditoría y estado de servicios (4448)"},
+        {"name": "system_list_tasks", "origin": "Infinity", "active": True, "requires_confirmation": False, "description": "Consultar automatizaciones disponibles (4449)"},
+        {"name": "system_run_task", "origin": "Infinity", "active": True, "requires_confirmation": True, "description": "Ejecutar una automatización de Infinity (4449)"},
+        {"name": "inference_load_model", "origin": "Infinity", "active": True, "requires_confirmation": True, "description": "Cargar un modelo local en el motor de inferencia (4444)"},
     ]
     skills_dir = MODULOS_DIR / "Infinity" / "skills"
     if skills_dir.exists():
