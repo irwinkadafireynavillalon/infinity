@@ -25,7 +25,7 @@ HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name=
 <style>
 :root{color-scheme:dark;font:15px system-ui;background:#0b0b12;color:#f4f1f7}*{box-sizing:border-box}body{margin:0;padding:20px;max-width:1100px;margin:auto}h1,h2{color:#ffdf73}.card{background:#171520;border:1px solid #493b58;border-radius:14px;padding:16px;margin:14px 0}.muted{color:#aaa1b4}.task{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid #393040;padding:12px 0}.task:last-child{border:0}button{background:#e5c158;color:#17131f;border:0;padding:9px 12px;border-radius:9px;font-weight:800}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0b12;padding:12px;border-radius:9px}nav a{color:#ffdf73;margin-right:12px}@media(max-width:600px){.task{align-items:flex-start;flex-direction:column}}
 </style></head><body><header><h1>∞ Infinity · Sistema</h1><p class="muted">Automatización y tareas programadas con confirmación para operaciones que modifican o eliminan datos.</p><nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4448/">Seguridad</a><a href="http://127.0.0.1:4450/">Archivos</a></nav></header>
-<section class="card"><h2>Estado del dispositivo y recursos</h2><button id="refreshDevice">Actualizar estado</button><pre id="resources">Consultando métricas disponibles…</pre></section><section class="card"><h2>Aplicaciones instaladas</h2><p class="muted">Lectura mediante Termux:API o ADB autorizado. No desinstala ni altera paquetes.</p><div id="apps">Consultando inventario…</div></section><section class="card"><h2>Automatizaciones disponibles</h2><div id="tasks">Cargando…</div></section><section class="card"><h2>Resultado</h2><pre id="result">Selecciona una tarea.</pre></section>
+<section class="card"><h2>Estado del dispositivo y recursos</h2><button id="refreshDevice">Actualizar estado</button><pre id="resources">Consultando métricas disponibles…</pre></section><section class="card"><h2>Aplicaciones instaladas</h2><p class="muted">Lectura mediante ADB autorizado. No desinstala ni altera paquetes.</p><div id="apps">Consultando inventario…</div></section><section class="card"><h2>Automatizaciones disponibles</h2><div id="tasks">Cargando…</div></section><section class="card"><h2>Resultado</h2><pre id="result">Selecciona una tarea.</pre></section>
 <script>
 async function load(){const r=await fetch('/tasks');const d=await r.json();const root=document.getElementById('tasks');root.replaceChildren();for(const t of d.tasks){const row=document.createElement('div');row.className='task';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=t.name;const desc=document.createElement('p');desc.className='muted';desc.textContent=t.description+' · Estado: '+t.last_status;info.append(title,desc);const btn=document.createElement('button');btn.textContent='Ejecutar';btn.onclick=()=>run(t);row.append(info,btn);root.append(row)}}
 async function refreshDevice(){const r=await fetch('/resources').then(x=>x.json());const a=await fetch('/apps').then(x=>x.json());document.getElementById('resources').textContent=JSON.stringify(r,null,2);const box=document.getElementById('apps');box.replaceChildren();const meta=document.createElement('p');meta.className='muted';meta.textContent=a.available?(a.count+' aplicaciones · origen: '+a.source):('Inventario no disponible: '+(a.detail||'No hay Termux:API ni dispositivo ADB autorizado.'));box.append(meta);for(const item of (a.apps||[])){const row=document.createElement('div');row.className='task';const label=document.createElement('span');label.textContent=(item.label||item.package||item.name||'Aplicación')+' · '+(item.package||'');row.append(label);box.append(row)}}
@@ -124,20 +124,10 @@ def applications(
     include_system: bool = Query(default=False),
     device_id: str = Query(default="auto", max_length=128),
 ):
-    app_list = _run_readonly(["termux-app-list"], timeout=10)
-    if app_list.get("available"):
-        try:
-            data = json.loads(app_list.get("output", "[]"))
-            rows = data if isinstance(data, list) else data.get("apps", [])
-            return {"available": True, "source": "termux-api", "count": len(rows),
-                    "apps": rows[:500], "include_system": include_system}
-        except (ValueError, TypeError, AttributeError):
-            pass
-
     serial = _adb_serial(device_id)
     if not serial:
         return {"available": False, "source": None, "count": 0, "apps": [],
-                "detail": "No se detectó termux-app-list ni un dispositivo ADB autorizado.",
+                "detail": "No se detectó un dispositivo ADB autorizado. Conecta y autoriza ADB para consultar paquetes.",
                 "include_system": include_system}
     command = ["adb", "-s", serial, "shell", "pm", "list", "packages"]
     if not include_system:
