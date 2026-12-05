@@ -20,7 +20,15 @@ DB_PATH = Path(os.getenv("INFINITY_VECTOR_DB", STATE_DIR / "vectors.sqlite3")).e
 MAX_VECTOR_DIMENSIONS = 16_384
 MAX_TEXT_CHARS = 500_000
 MAX_METADATA_BYTES = 64_000
+MAX_VECTOR_STORE_BYTES = max(1, int(os.getenv('INFINITY_VECTOR_MAX_BYTES', str(200 * 1024 * 1024))))
 _LOCK = threading.RLock()
+
+
+def _db_size_bytes() -> int:
+    return sum(path.stat().st_size for path in (
+        DB_PATH, DB_PATH.with_name(DB_PATH.name + "-wal"),
+        DB_PATH.with_name(DB_PATH.name + "-shm")
+    ) if path.exists())
 
 
 def _connect() -> sqlite3.Connection:
@@ -90,6 +98,13 @@ def add_vector(doc_id: str, text: str, embedding: list[float], metadata: dict | 
     meta_json = json.dumps(meta, ensure_ascii=False, default=str)
     if len(meta_json.encode("utf-8")) > MAX_METADATA_BYTES:
         raise ValueError(f"Los metadatos superan {MAX_METADATA_BYTES} bytes.")
+    estimated_bytes = len(content.encode("utf-8")) + len(encoded.encode("utf-8")) + len(meta_json.encode("utf-8")) + 4096
+    with _LOCK:
+        if _db_size_bytes() + estimated_bytes > MAX_VECTOR_STORE_BYTES:
+            raise ValueError(
+                f"Base vectorial llena: cuota de {MAX_VECTOR_STORE_BYTES} bytes. "
+                "No se borró ningún vector; aumenta INFINITY_VECTOR_MAX_BYTES o libera espacio manualmente."
+            )
     now = time.time()
     with _LOCK, _connection() as conn:
         conn.execute("""
@@ -176,6 +191,7 @@ def stats() -> dict:
         "dimensions": dimensions,
         "database": str(DB_PATH),
         "size_bytes": size,
+        "max_size_bytes": MAX_VECTOR_STORE_BYTES,
         "backend": "sqlite_local_cosine",
         "available": True,
     }
