@@ -312,6 +312,20 @@
       "kind": "agent",
       "path": "Infinity/agent_runtime.py",
       "owner": "infinity"
+    },
+    "portal_admin": {
+      "label": "Portal administrativo y catálogo",
+      "kind": "service",
+      "owner": "portal",
+      "service": "portal",
+      "path": "Servidor/portal"
+    },
+    "terminal_shared": {
+      "label": "Terminal local compartida",
+      "kind": "service",
+      "owner": "terminal",
+      "service": "terminal",
+      "path": "Terminal"
     }
   },
   "routes": [
