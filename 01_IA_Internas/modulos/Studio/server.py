@@ -586,14 +586,30 @@ def build_project(req: ProjectBuildRequest):
     if not inspect_environment()["android_sdk"]["exists"]:
         raise HTTPException(status_code=503, detail="Configura ANDROID_SDK_ROOT o ANDROID_HOME con un Android SDK válido.")
     timeout = max(60, min(int(req.timeout_seconds), 600))
+    build_env = os.environ.copy()
+    prefix = build_env.get("PREFIX", "")
+    if prefix:
+        sdk_default = Path(prefix) / "opt" / "android-sdk"
+        java_default = Path(prefix) / "lib" / "jvm" / "java-21-openjdk"
+        if not build_env.get("ANDROID_HOME") and sdk_default.is_dir():
+            build_env["ANDROID_HOME"] = str(sdk_default)
+        build_env.setdefault("ANDROID_SDK_ROOT", build_env.get("ANDROID_HOME", ""))
+        if not build_env.get("JAVA_HOME") and java_default.is_dir():
+            build_env["JAVA_HOME"] = str(java_default)
+    build_env["GRADLE_OPTS"] = (build_env.get("GRADLE_OPTS", "") + " -Dorg.gradle.daemon=false").strip()
+    gradle_args = [gradle, "--no-daemon", "--stacktrace", "assembleDebug"]
+    native_aapt2 = shutil.which("aapt2")
+    if native_aapt2 and "TERMUX_VERSION" in build_env:
+        gradle_args.insert(1, f"-Pandroid.aapt2FromMavenOverride={native_aapt2}")
     try:
         proc = subprocess.run(
-            [gradle, "--no-daemon", "--offline", "assembleDebug"],
+            gradle_args,
             cwd=project_dir,
             capture_output=True,
             text=True,
             timeout=timeout,
             check=False,
+            env=build_env,
         )
     except subprocess.TimeoutExpired as exc:
         raise HTTPException(status_code=504, detail=f"Gradle superó el límite de {timeout} segundos.") from exc
@@ -608,7 +624,7 @@ def build_project(req: ProjectBuildRequest):
             "exit_code": proc.returncode,
             "apk_created": False,
             "log": log,
-            "hint": "El modo offline requiere plugins y dependencias Gradle ya almacenados en caché.",
+            "hint": "Studio intenta resolver automáticamente plugins y dependencias. Revisa el primer error Gradle del log; en Termux se prioriza aapt2 nativo para evitar binarios glibc incompatibles.",
         }
     return {
         "status": "built",
