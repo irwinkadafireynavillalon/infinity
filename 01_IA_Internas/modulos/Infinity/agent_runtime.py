@@ -234,6 +234,21 @@ class AgentToolRuntime:
         for name, phrases in rules:
             if any(phrase in text for phrase in phrases):
                 return {"name": name, "arguments": {}}
+        create_match = re.search(r"\b(?:crea|créame|creame|construye|genera)\s+(?:una?\s+)?(?:app|aplicaci[oó]n|proyecto)\s+android\s+(?:llamad[oa]|con nombre)\s+([a-z0-9_-]{2,48})\b", text)
+        if create_match:
+            slug = re.sub(r"[^a-z0-9]+", "", create_match.group(1).casefold())[:32] or "nueva"
+            return {"name": "studio.create_android_app", "arguments": {
+                "name": create_match.group(1),
+                "package": "com.infinity." + slug,
+            }}
+        build_match = re.search(r"\b(?:compila|construye)\s+(?:el\s+)?proyecto\s+([a-z0-9_-]{2,64})\b", text)
+        if build_match:
+            return {"name": "studio.build_android_app", "arguments": {"project": build_match.group(1)}}
+        read_match = re.search(r"\b(?:lee|abre|muestra)\s+(?:el\s+)?archivo\s+([a-z0-9_./-]{2,180})", text)
+        if read_match:
+            return {"name": "workspace.read_file", "arguments": {"path": read_match.group(1)}}
+        if any(phrase in text for phrase in ("prepara contexto del constructor", "analiza el repositorio para modificar", "prepara el contexto del repositorio")):
+            return {"name": "constructor.context", "arguments": {"prompt": prompt}}
         if any(phrase in text for phrase in ("busca en el repositorio", "busca en el código", "busca en el codigo",
                                               "encuentra en el proyecto", "busca dentro del workspace")):
             return {"name": "workspace.search", "arguments": {"query": prompt, "limit": 8}}

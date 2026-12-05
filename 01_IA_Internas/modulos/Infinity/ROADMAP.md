@@ -117,3 +117,6 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - API nueva: `GET /agent/tools`, `POST /agent/execute` y `GET /tasks/{task_id}/evidence`.
 - No se ejecuta shell arbitrario ni scripts descubiertos. La creación/compilación Android está disponible como herramienta explícita, no se activa por coincidencias ambiguas.
 - Pendiente: expandir adaptadores a todas las funciones útiles de los repositorios fuente, integrar el planificador multi-paso del modelo, conectar el runtime a WebSockets/tareas persistentes y verificar cada flujo en los entornos reales.
+
+
+- Se añadieron patrones explícitos para crear un proyecto Android nuevo, compilar un proyecto nombrado, leer un archivo solicitado y preparar contexto del Constructor. No se infiere un nombre ni se dispara una escritura ante peticiones ambiguas.

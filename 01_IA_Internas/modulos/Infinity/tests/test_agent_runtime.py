@@ -23,6 +23,8 @@ class AgentToolRuntimeTests(unittest.TestCase):
             self.assertEqual(runtime.suggest_tool("diagnostica dispositivos conectados")["name"], "taller.diagnostics")
             self.assertEqual(runtime.suggest_tool("qué herramientas tienes")["name"], "system.capabilities")
             self.assertEqual(runtime.suggest_tool("busca en el repositorio el módulo de voz")["name"], "workspace.search")
+            self.assertEqual(runtime.suggest_tool("crea un proyecto Android llamado Calculadora")["name"], "studio.create_android_app")
+            self.assertEqual(runtime.suggest_tool("compila el proyecto Calculadora")["name"], "studio.build_android_app")
             self.assertIsNone(runtime.suggest_tool("borra todos los archivos del teléfono"))
 
     def test_registered_tool_runs_through_supervisor_and_writes_evidence(self):
