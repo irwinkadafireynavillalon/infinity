@@ -86,8 +86,23 @@ def _termux_package_inventory() -> dict:
         return {"available": False, "detail": (result.stderr or result.stdout)[-2000:]}
     installed = {line.strip().split(":", 1)[0] for line in result.stdout.splitlines() if line.strip()}
     missing = [name for name in TERMUX_PACKAGES if name not in installed]
+    apt = shutil.which("apt-get")
+    upgradable = []
+    simulation = {"available": False, "detail": "apt-get no está disponible."}
+    if apt:
+        try:
+            sim = subprocess.run([apt, "-s", "upgrade"], capture_output=True, text=True,
+                                 timeout=45, check=False)
+            simulation = {"available": sim.returncode == 0,
+                          "detail": (sim.stderr or "")[-1000:]}
+            if sim.returncode == 0:
+                upgradable = [line.split()[1] for line in sim.stdout.splitlines()
+                              if line.startswith("Inst ") and len(line.split()) > 1]
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            simulation = {"available": False, "detail": str(exc)[:1000]}
     return {"available": True, "installed_count": len(installed), "required_count": len(TERMUX_PACKAGES),
-            "missing": missing, "installed_required": len(TERMUX_PACKAGES) - len(missing)}
+            "missing": missing, "installed_required": len(TERMUX_PACKAGES) - len(missing),
+            "upgradable": upgradable, "upgrade_simulation": simulation}
 
 
 def _cleanup_preview() -> dict:
@@ -133,6 +148,8 @@ def task_plan(task_id: str) -> dict:
         return {"status": "plan_ready" if inventory.get("available") else "unavailable",
                 "task": task, "requires_confirmation": True, "action": "update_and_install",
                 "preview": {"required_packages": TERMUX_PACKAGES, "missing_before": inventory.get("missing", []),
+                            "upgradable_before": inventory.get("upgradable", []),
+                            "upgrade_simulation": inventory.get("upgrade_simulation"),
                             "package_count": len(TERMUX_PACKAGES)},
                 "summary": "Ejecutará pkg update, pkg upgrade y después instalará las dependencias faltantes. Puede descargar paquetes y cambiar versiones."}
     if task_id == "index_docs_rag":
