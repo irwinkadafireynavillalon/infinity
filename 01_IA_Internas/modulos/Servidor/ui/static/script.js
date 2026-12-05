@@ -1596,7 +1596,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 hubContent.querySelectorAll('.auto-run').forEach(btn => {
                     btn.onclick = async () => {
                         btn.disabled = true; btn.textContent = '⏳...';
-                        const res = await readApiJson(await fetch('/automation/run', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ task_id: btn.dataset.id }) }));
+                        const approved = btn.dataset.id !== 'cleanup_outputs' || window.confirm('Esta tarea elimina archivos multimedia con más de 24 horas. ¿Confirmas la limpieza?');
+                        if (!approved) { btn.disabled = false; btn.textContent = '▶ Ejecutar'; return; }
+                        const res = await readApiJson(await fetch('/automation/run', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ task_id: btn.dataset.id, confirm: approved }) }));
                         addMessage(`⚡ Automatización **${btn.dataset.id}** ejecutada:\n\`\`\`json\n${JSON.stringify(res.result, null, 2)}\n\`\`\``, 'bot');
                         renderHubTab('auto');
                     };
