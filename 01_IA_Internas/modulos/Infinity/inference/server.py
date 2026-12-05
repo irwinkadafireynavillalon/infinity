@@ -20,10 +20,13 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from modulos.Infinity.registry import REGISTRY, module_path
+from .native_engine import (find_cli, has_python_binding, legacy_server_allowed,
+                            run_cli, stream_cli, openai_response)
 
 app = FastAPI(title="Infinity Inference", version="1.0.0")
 _MODEL: Any = None
 _MODEL_PATH: Path | None = None
+_CLI_MODEL: Path | None = None
 _MODEL_LOCK = threading.RLock()
 _STARTED_AT = time.time()
 _EXTERNAL_PROCESS = None
@@ -67,6 +70,7 @@ def _select_model(requested: str | None = None) -> Path:
         'qwen2.5-1.5b-instruct-q4_k_m.gguf',
         'qwen2.5-coder-1.5b-instruct-q4_k_m.gguf',
         'gemma-2-2b-it-Q4_K_M.gguf',
+        'gemma-3-270m.Q8_0.gguf',
     )
     by_name = {item.name: item for item in candidates}
     for name in chat_priority:
@@ -76,6 +80,8 @@ def _select_model(requested: str | None = None) -> Path:
 
 
 def _external_executable():
+    if not legacy_server_allowed():
+        return None
     configured = os.getenv('INFINITY_LLAMA_SERVER')
     if configured and Path(configured).is_file():
         return configured
@@ -139,9 +145,15 @@ def _start_external_backend(target: Path) -> str:
         raise HTTPException(status_code=503, detail=f'Tiempo agotado al iniciar llama-server: {last_error}. Revisa {log_path}')
 
 def load_model(requested: str | None = None) -> str:
-    global _MODEL, _MODEL_PATH
+    global _MODEL, _MODEL_PATH, _CLI_MODEL
     target = _select_model(requested)
-    if importlib.util.find_spec('llama_cpp') is None and _external_executable():
+    if not has_python_binding():
+        executable = find_cli()
+        if executable:
+            _CLI_MODEL = target
+            _MODEL_PATH = target
+            return target.name
+    if not has_python_binding() and _external_executable():
         _start_external_backend(target)
         return target.name
     with _MODEL_LOCK:
@@ -175,7 +187,9 @@ def health():
         active_backend = "llama-server"
     elif _MODEL is not None:
         active_backend = "llama-cpp-python"
-    elif importlib.util.find_spec("llama_cpp") is not None:
+    elif _CLI_MODEL is not None or find_cli():
+        active_backend = "llama-cli"
+    elif has_python_binding():
         active_backend = "llama-cpp-python"
     elif _external_executable():
         active_backend = "llama-server"
@@ -187,6 +201,8 @@ def health():
         "backend": active_backend,
         "backend_available": active_backend is not None,
         "model_loaded": _MODEL is not None or external_running,
+        "model_selected": _MODEL_PATH.name if _MODEL_PATH else None,
+        "resident_in_process": _MODEL is not None,
         "model": _MODEL_PATH.name if _MODEL_PATH else _EXTERNAL_MODEL.name if external_running and _EXTERNAL_MODEL else None,
         "backend_port": _EXTERNAL_PORT if external_running else None,
         "uptime_seconds": round(time.time() - _STARTED_AT, 1),
@@ -235,7 +251,29 @@ async def chat_completions(request: Request):
         raise HTTPException(status_code=400, detail="messages debe ser una lista no vacía")
     streaming = bool(body.get("stream", False))
     try:
-        if importlib.util.find_spec('llama_cpp') is None and _external_executable():
+        if not has_python_binding() and find_cli():
+            target = _select_model(body.get("model"))
+            global _CLI_MODEL, _MODEL_PATH
+            _CLI_MODEL = target
+            _MODEL_PATH = target
+            options = {key: body[key] for key in ("temperature", "top_p", "max_tokens", "n_ctx", "threads", "timeout") if key in body}
+            response_id = "chatcmpl-" + uuid.uuid4().hex
+            if streaming:
+                def cli_events():
+                    try:
+                        for piece in stream_cli(find_cli(), target, messages, options):
+                            chunk = {"id": response_id, "object": "chat.completion.chunk", "model": target.name, "choices": [{"index": 0, "delta": {"content": piece}, "finish_reason": None}]}
+                            yield "data: " + json.dumps(chunk, ensure_ascii=False) + "\n\n"
+                        final_chunk = {"id": response_id, "object": "chat.completion.chunk", "model": target.name, "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+                        yield "data: " + json.dumps(final_chunk) + "\n\n"
+                        yield "data: [DONE]\n\n"
+                    except Exception as exc:
+                        yield "data: " + json.dumps({"error": str(exc)}, ensure_ascii=False) + "\n\n"
+                return StreamingResponse(cli_events(), media_type="text/event-stream")
+            import asyncio
+            generated = await asyncio.to_thread(run_cli, find_cli(), target, messages, options)
+            return JSONResponse(openai_response(generated, target.name))
+        if not has_python_binding() and _external_executable():
             target = _select_model(body.get('model'))
             base_url = _start_external_backend(target)
             import httpx
