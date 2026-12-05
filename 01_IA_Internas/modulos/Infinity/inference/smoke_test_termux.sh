@@ -8,6 +8,8 @@ export PYTHONPATH="$MODULES${PYTHONPATH:+:$PYTHONPATH}"
 export INFINITY_N_CTX="${INFINITY_N_CTX:-1024}"
 export INFINITY_THREADS="${INFINITY_THREADS:-2}"
 export INFINITY_INFERENCE_TIMEOUT="${INFINITY_INFERENCE_TIMEOUT:-600}"
+# El smoke test nunca debe heredar ni permitir el servidor antiguo.
+export INFINITY_ALLOW_LEGACY_LLAMA_SERVER=0
 
 CLI=""
 for candidate in llama-cli llama llama-completion; do
@@ -19,10 +21,14 @@ if [[ -z "$CLI" ]]; then
 fi
 
 echo "== Infinity Engine / Android Termux =="
+export INFINITY_LLAMA_CLI="$CLI"
 echo "CLI: $CLI"
 echo "Arquitectura: $(uname -m)"
 echo "Python: $(python --version 2>&1)"
+echo "Backend heredado: desactivado"
 
+# Reciclar el proceso para garantizar que lee el código y entorno actuales.
+python -m modulos.Infinity.service_manager stop inference || true
 python -m modulos.Infinity.service_manager start inference
 python - <<'PY'
 import json
