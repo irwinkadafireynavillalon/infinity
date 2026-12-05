@@ -1,0 +1,173 @@
+{
+  "schema_version": "1.0.0",
+  "project": "Infinity",
+  "shared_services": {
+    "terminal": {
+      "kind": "local_private_runtime",
+      "shared_by": [
+        "INFINITY",
+        "STUDIO",
+        "TALLER",
+        "SEGURIDAD",
+        "SISTEMA",
+        "ARCHIVOS",
+        "MCP"
+      ],
+      "independent_server": false
+    },
+    "mcp": {
+      "kind": "client",
+      "endpoint": "http://127.0.0.1:8080",
+      "create_second_server": false
+    },
+    "cache": {
+      "quota_mib_per_module": 200,
+      "algorithm": "sha256+ttl+lru",
+      "shared_manager": true
+    }
+  },
+  "modules": [
+    {
+      "id": "INFINITY",
+      "port": 4445,
+      "role": "chat-agent",
+      "cache_mib": 200,
+      "capabilities": [
+        "chat.history",
+        "chat.timestamps",
+        "chat.copy_share",
+        "chat.tts",
+        "chat.audio_input",
+        "chat.attachments.queue.max10",
+        "media.read",
+        "media.edit",
+        "jobs.foreground",
+        "jobs.background",
+        "tools.request_approval",
+        "local_sources.refresh"
+      ]
+    },
+    {
+      "id": "TALLER",
+      "port": 4442,
+      "role": "device-diagnostics-repair",
+      "cache_mib": 200,
+      "capabilities": [
+        "device.identify",
+        "device.screen_touch_tests",
+        "device.camera_audio_sensor_tests",
+        "device.gps_bluetooth_radio_diagnostics",
+        "device.battery_diagnostics",
+        "device.adb_fastboot_logs",
+        "apk.export",
+        "apps.bloatware_risk_review",
+        "repair.worklog",
+        "firmware.compatibility_verify",
+        "recovery.compatibility_verify",
+        "usb.external_meter_adapter"
+      ]
+    },
+    {
+      "id": "STUDIO",
+      "port": 4443,
+      "role": "application-factory",
+      "cache_mib": 200,
+      "capabilities": [
+        "project.apk_aab",
+        "project.pwa",
+        "project.web.vite_react19_ts_tailwind",
+        "project.hybrid.capacitor_webview",
+        "project.zip_export",
+        "blueprint.v3_4",
+        "editor.kotlin_ts_html_css_json",
+        "sdk.android_compose_room_retrofit_ktor_firebase_supabase_gemini_camerax",
+        "build.gradle_agp_d8_r8_aapt2_ndk_cmake",
+        "signing.v2_v3_if_supported",
+        "qa.diff_preview"
+      ]
+    },
+    {
+      "id": "SEGURIDAD",
+      "port": 4448,
+      "role": "device-security",
+      "cache_mib": 200,
+      "capabilities": [
+        "network.apn_audit",
+        "network.vpn_profiles",
+        "network.private_dns",
+        "network.change_alerts",
+        "network.monitor",
+        "usb.adb_alerts",
+        "privacy.package_risk",
+        "security.asset_vault"
+      ]
+    },
+    {
+      "id": "SISTEMA",
+      "port": 4449,
+      "role": "android-system-management",
+      "cache_mib": 200,
+      "capabilities": [
+        "apps.inventory_search",
+        "apps.permissions_review",
+        "apps.export_if_allowed",
+        "resources.ram_heap_storage",
+        "battery.status",
+        "performance.profiles_advisory",
+        "system.logs"
+      ]
+    },
+    {
+      "id": "ARCHIVOS",
+      "port": 4450,
+      "role": "file-workspace",
+      "cache_mib": 200,
+      "capabilities": [
+        "files.saf_browse",
+        "files.create_copy_move_rename_share_delete_confirm",
+        "workspace.open",
+        "vault.manage",
+        "assets.import",
+        "cleanup.non_destructive"
+      ]
+    },
+    {
+      "id": "MCP_SKILLS_TOOLS",
+      "port": 4451,
+      "role": "capability-catalog",
+      "cache_mib": 200,
+      "capabilities": [
+        "mcp.client.existing_8080",
+        "skills.catalog_deduplicated",
+        "playbooks",
+        "context.local_index",
+        "actions.approval"
+      ]
+    }
+  ],
+  "safety": {
+    "confirm_before": [
+      "install",
+      "write",
+      "flash",
+      "unlock_bootloader",
+      "change_network",
+      "disable_or_uninstall_app",
+      "delete",
+      "execute_mutating_command"
+    ],
+    "prohibited": [
+      "account_lock_bypass",
+      "frp_bypass",
+      "mdm_bypass",
+      "imei_or_device_identifier_tampering"
+    ],
+    "hardware_truthfulness": "Never report physical measurements unless supplied by a connected compatible instrument."
+  },
+  "status_semantics": {
+    "planned": "not yet wired",
+    "available": "detected and permission-checked",
+    "implemented": "UI+backend+permission checks+verification evidence",
+    "blocked": "unsupported by OS/OEM/device or missing permission"
+  }
+}
