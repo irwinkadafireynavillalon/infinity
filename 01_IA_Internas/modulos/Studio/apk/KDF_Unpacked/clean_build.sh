@@ -4,7 +4,7 @@
 #  Garantiza Cero Regresiones y Purgado Obligatorio de Archivos Intermedios
 # ==============================================================================
 
-set -euo pipefail
+set -Eeuo pipefail
 
 PROJECT_DIR="/data/data/com.termux/files/home/KDF_Unpacked"
 cd "$PROJECT_DIR"
@@ -19,9 +19,9 @@ rm -rf app/.cxx/
 rm -rf bin/
 
 # 2. Purgar archivos DEX, clases y logs residuales
-find . -type f -name "*.dex" -delete 2>/dev/null || true
-find . -type f -name "*.class" -delete 2>/dev/null || true
-find . -type f -name "*_build.log" -delete 2>/dev/null || true
+find . -type f -name "*.dex" -delete
+find . -type f -name "*.class" -delete
+find . -type f -name "*_build.log" -delete
 
 echo -e "\033[1;32m[✔] Limpieza de caché, DEX intermedios y binarios finalizada.\033[0m"
 
