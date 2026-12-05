@@ -1,6 +1,7 @@
-"""Servidor de inferencia propio de Infinity con API compatible con OpenAI.
+"""Servidor de inferencia de Infinity con API compatible con OpenAI.
 
-Backends: llama-cpp-python o llama-server nativo. En Termux se prefiere el ejecutable nativo cuando falta la biblioteca Python.
+Backends: llama-cpp-python residente, llama-cli sin servidor HTTP lateral, o
+llama-server heredado únicamente si INFINITY_ALLOW_LEGACY_LLAMA_SERVER=1.
 """
 from __future__ import annotations
 
@@ -105,7 +106,7 @@ def _start_external_backend(target: Path) -> str:
     global _EXTERNAL_PROCESS, _EXTERNAL_MODEL, _EXTERNAL_URL
     executable = _external_executable()
     if not executable:
-        raise HTTPException(status_code=503, detail='No se encontró llama-server ni llama-cpp-python.')
+        raise HTTPException(status_code=503, detail='No se encontró llama-cli ni llama-cpp-python; el backend llama-server heredado está desactivado por defecto.')
     with _EXTERNAL_LOCK:
         if (_EXTERNAL_PROCESS is not None and _EXTERNAL_PROCESS.poll() is None and _EXTERNAL_MODEL == target and _EXTERNAL_URL):
             return _EXTERNAL_URL
