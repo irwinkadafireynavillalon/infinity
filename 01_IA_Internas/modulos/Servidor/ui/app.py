@@ -908,7 +908,10 @@ async def rag_query(request: Request):
     t0 = time.time()
     body = await request.json()
     query = (body.get("query") or "").strip()
-    top_k = int(body.get("top_k", 5))
+    try:
+        top_k = max(1, min(int(body.get("top_k", 5)), 100))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="top_k debe ser un número entero entre 1 y 100.")
     if not query:
         raise HTTPException(status_code=400, detail="Consulta vacía")
     emb_res = embed_texts([query])
@@ -1036,11 +1039,36 @@ async def mcp_action(request: Request):
 
 @app.get("/observability")
 async def observability_snapshot():
-    snap = get_observability_snapshot()
-    snap["loaded_model"] = await _current_loaded_model()
-    snap["embedding_model"] = select_embedding_model()
-    snap["vector_store"] = vector_stats()
-    snap["memory_count"] = count_documents()
+    """Observabilidad parcial: un subsistema degradado no debe romper el panel."""
+    errors: dict[str, str] = {}
+    try:
+        snap = get_observability_snapshot()
+    except Exception as exc:
+        snap = {"metrics": {}, "recent_events": []}
+        errors["observability"] = f"{type(exc).__name__}: {exc}"[:300]
+    try:
+        snap["loaded_model"] = await _current_loaded_model()
+    except Exception as exc:
+        snap["loaded_model"] = None
+        errors["loaded_model"] = f"{type(exc).__name__}: {exc}"[:300]
+    try:
+        snap["embedding_model"] = select_embedding_model()
+    except Exception as exc:
+        snap["embedding_model"] = None
+        errors["embedding_model"] = f"{type(exc).__name__}: {exc}"[:300]
+    try:
+        snap["vector_store"] = vector_stats()
+    except Exception as exc:
+        snap["vector_store"] = {"count": 0, "dimensions": [], "available": False,
+                                "error": f"{type(exc).__name__}: {exc}"[:300]}
+        errors["vector_store"] = snap["vector_store"]["error"]
+    try:
+        snap["memory_count"] = count_documents()
+    except Exception as exc:
+        snap["memory_count"] = 0
+        errors["memory"] = f"{type(exc).__name__}: {exc}"[:300]
+    snap["status"] = "degraded" if errors else "available"
+    snap["diagnostics"] = errors
     return snap
 
 
