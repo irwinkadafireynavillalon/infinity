@@ -1,26 +1,9 @@
 #!/usr/bin/env bash
-# ==============================================================================
-# KDF-LuX / KDF-Tools: scripts/unlock_bootloader.sh
-# Ejecuta fastboot flashing unlock / fastboot oem unlock
-# ==============================================================================
-set -euo pipefail
-
-METHOD="${1:-flashing}"
-echo "[KDF-LuX] Verificando dispositivo en modo Fastboot..."
-fastboot devices
-
-echo "[KDF-LuX] Consultando estado actual de bloqueo OEM..."
-fastboot getvar unlocked || true
-
-if [ "$METHOD" = "oem" ]; then
-    echo "[KDF-LuX] Ejecutando: fastboot oem unlock"
-    fastboot oem unlock
-elif [ "$METHOD" = "critical" ]; then
-    echo "[KDF-LuX] Ejecutando: fastboot flashing unlock_critical"
-    fastboot flashing unlock_critical
-else
-    echo "[KDF-LuX] Ejecutando: fastboot flashing unlock"
-    fastboot flashing unlock
-fi
-
-echo "[OK] Confirma el desbloqueo en la pantalla del dispositivo usando las teclas de volumen."
+# KDF-Tools · diagnóstico del bootloader. No desbloquea ni borra datos.
+set -Eeuo pipefail
+command -v fastboot >/dev/null 2>&1 || { echo "ERROR: Fastboot no está instalado." >&2; exit 127; }
+devices=$(fastboot devices)
+device=$(printf '%s\n' "$devices" | awk 'NF {print $1; exit}')
+[ -n "$device" ] || { echo "ERROR: no hay dispositivo Fastboot." >&2; exit 1; }
+fastboot getvar unlocked
+echo "No se ejecutó ningún comando de desbloqueo."
