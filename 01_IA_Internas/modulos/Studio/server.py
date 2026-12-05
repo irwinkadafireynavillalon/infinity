@@ -280,25 +280,25 @@ async function autoSyncGithub(){
   const state=await cognitiveRequest("/cognitive/github/status");
   if(!state.connected)return;
   const result=await cognitiveRequest("/cognitive/github/sync","POST");
-  if(result.status==="updated")$("githubChanges").textContent="Cambios nuevos detectados en GitHub/main:\\n"+JSON.stringify(result.changes,null,2);
+  if(result.status==="updated")$("githubChanges").textContent="Cambios nuevos detectados en GitHub/main:\n"+JSON.stringify(result.changes,null,2);
   await loadCognitive();
  }catch(e){
   $("githubChanges").textContent="No se pudo actualizar el seguimiento GitHub: "+e.message;
  }
 }
-async function loadProjectFiles(){
+async function loadProjectFilesAction(){
  const project=$("editorProject").value;if(!project)throw new Error("Selecciona un proyecto.");
  const r=await fetch("/project-files/"+encodeURIComponent(project));const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
  const select=$("editorFile");select.replaceChildren(new Option("Selecciona un archivo",""));
  for(const item of d.files||[])select.appendChild(new Option(item.path+" ("+item.size+" bytes)",item.path));
  $("editorStatus").textContent="Archivos disponibles: "+(d.files||[]).length;
 }
-async function readProjectFile(){
+async function readProjectFileAction(){
  const project=$("editorProject").value,path=$("editorFile").value;if(!project||!path)throw new Error("Selecciona proyecto y archivo.");
  const r=await fetch("/project-file/"+encodeURIComponent(project)+"?path="+encodeURIComponent(path));const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
  $("editorContent").value=d.content;$("editorStatus").textContent="Abierto: "+d.path+" · "+d.size+" bytes";
 }
-async function saveProjectFile(){
+async function saveProjectFileAction(){
  const project=$("editorProject").value,path=$("editorFile").value;if(!project||!path)throw new Error("Selecciona proyecto y archivo.");
  if(!confirm("Se guardará el archivo y se creará una copia de respaldo. ¿Continuar?"))return;
  const r=await fetch("/project-file",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({project,path,content:$("editorContent").value,confirm:true})});
@@ -332,9 +332,9 @@ async function loadProjects(){
 }
 $("refresh").onclick=()=>loadTools().catch(e=>$("summary").textContent=e.message);
 $("reloadProjects").onclick=()=>loadProjects().catch(e=>$("projects").textContent=e.message);
-$("loadProjectFiles").onclick=()=>loadProjectFiles().catch(e=>$("editorStatus").textContent=e.message);
-$("readProjectFile").onclick=()=>readProjectFile().catch(e=>$("editorStatus").textContent=e.message);
-$("saveProjectFile").onclick=()=>saveProjectFile().catch(e=>$("editorStatus").textContent=e.message);
+$("loadProjectFiles").onclick=()=>loadProjectFilesAction().catch(e=>$("editorStatus").textContent=e.message);
+$("readProjectFile").onclick=()=>readProjectFileAction().catch(e=>$("editorStatus").textContent=e.message);
+$("saveProjectFile").onclick=()=>saveProjectFileAction().catch(e=>$("editorStatus").textContent=e.message);
 $("buildProjectBtn").onclick=async()=>{
  const project=$("buildProject").value;
  if(!project){$("result").textContent="Selecciona primero un proyecto.";return;}
