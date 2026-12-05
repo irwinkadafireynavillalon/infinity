@@ -1,0 +1,149 @@
+INFINITY — LISTA MAESTRA VIVA
+Versión legible: 1
+Fecha de consolidación: 2026-12-05
+Fuente persistente principal: Supabase / public.infinity_memoria / ID 8 / tipo lista_maestra_viva
+Bitácora de creación: public.infinity_bitacora / ID 40
+Repositorio: irwinkadafireynavillalon/infinity
+Rama de este archivo: main
+
+PROPÓSITO
+Este archivo es una copia legible y versionable para consultar la hoja de ruta de Infinity. La fuente estructurada viva sigue siendo el registro ID 8 de Supabase. Cuando cambien tareas o estados, actualizar ambos registros y conservar el historial.
+
+CRITERIOS DE ESTADO
+- Pendiente: no hay evidencia suficiente de implementación completa.
+- Parcial: existe código o interfaz, pero falta conexión, ejecución o pruebas.
+- Código integrado / validación pendiente: está documentado en el repositorio, pero falta comprobarlo en dispositivo o CI.
+- Resuelto: únicamente con evidencia funcional. Si la misma función opera correctamente en otro puerto o implementación equivalente, se actualiza el mapa y no se exige el puerto histórico.
+
+TAREAS PENDIENTES
+
+1. PUENTE, CONTINUIDAD Y PERSISTENCIA
+P01 | CRÍTICA | Pendiente | Recuperar y verificar el puente Termux existente: agente, scripts, transporte, autenticación, puertos, logs y repositorios. No asumir que no existe por tablas bridge vacías.
+P02 | CRÍTICA | Parcial | Resolver sincronización Terminal↔Supabase; existen registros guardar ok=false e inicios offline. Probar lectura, escritura y recuperación sin perder datos.
+P03 | ALTA | Pendiente | Actualizar automáticamente fichas de módulos, inventario y bitácora global desde Termux/Infinity.
+P04 | ALTA | Pendiente | Mantener inventario real y acumulativo de archivos, módulos, scripts, versiones, dependencias, modelos, servicios, puertos, procesos, errores, pruebas, respaldos y repositorios.
+
+2. CEREBRO PRINCIPAL
+P05 | CRÍTICA | Código integrado / validación pendiente | Probar arranque Infinity, administrador de servicios, inferencia 4444, chat 4445 y catálogo MCP 4451 en Termux.
+P06 | CRÍTICA | Parcial | Completar contrato de capacidades: detección, disponibilidad, permisos, ejecución, delegación, resultados, trazabilidad, errores, cancelación y estado.
+P07 | ALTA | Parcial | Conectar botones y navegación de la interfaz 4445 para abrir/activar módulos bajo demanda y mostrar estado real.
+P08 | ALTA | Parcial | Conectar herramientas, agentes y MCP a ejecución real con permisos y confirmaciones.
+P09 | ALTA | Parcial | Completar agentes especializados, coordinación, delegación, supervisión, cola persistente, segundo plano, aprendizaje controlado y recuperación.
+P10 | ALTA | Parcial | Completar memoria conversacional/persistente, RAG, ingesta, referencias, embeddings, búsqueda semántica y base vectorial; evitar duplicar memoria local/Supabase.
+P11 | ALTA | Parcial | Completar observabilidad, salud, latencia, eventos, errores, modelos, procesos, trazas y paneles.
+P12 | ALTA | Parcial | Completar automatización y workflows con permisos, confirmaciones, colas y ejecución verificable.
+P13 | ALTA | Parcial | Completar programación asistida: análisis, escritura, revisión, reparación, pruebas, compilación y rollback supervisado.
+P14 | MEDIA | Parcial | Completar investigación web/local, fuentes, lectura de documentos, síntesis y caché de conocimiento (historial especifica 200 MB).
+P15 | MEDIA | Parcial | Completar productividad: documentos, redacción, resúmenes y organización.
+
+3. MODELOS E INTELIGENCIA ARTIFICIAL
+P16 | CRÍTICA | Código integrado / validación pendiente | Instalar/probar backend local compatible Android/Termux (llama-cpp-python si viable; alternativa nativa llama.cpp/CLI manteniendo API Infinity y sin servidor lateral duplicado).
+P17 | ALTA | Pendiente | Comprobar GGUF físicamente instalados y probar carga/generación.
+P18 | ALTA | Parcial | Integrar selección/enrutamiento por tarea para Llama 3.2 1B, Qwen 2.5 1.5B, Qwen Coder 1.5B, Gemma 2 2B, SmolVLM+mmproj, Flux Prompt Enhance y embeddings multilingües.
+P19 | MEDIA | Pendiente | Investigar IA-LuX.gguf; mantener gemma-3-270m.Q8_0.gguf en cuarentena sin borrar hasta resolver incompatibilidad.
+P20 | ALTA | Pendiente | Integrar adaptadores funcionales OpenAI API, Claude, Gemini y APIs compatibles; credenciales no equivalen a adaptadores funcionales.
+P21 | MEDIA | Pendiente | Incorporar aceleración CPU/GPU/NPU según dispositivo, carga selectiva y gestión bajo demanda.
+Inventario de modelos a contemplar: Llama 3.2 1B; Qwen 2.5 1.5B; Qwen Coder 1.5B; Gemma 2 2B; SmolVLM y proyector multimodal; Flux Prompt Enhance; embeddings E5 multilingües y MiniLM multilingüe; IA-LuX; Gemma 3 270M en cuarentena. Descargar no equivale a integrar: probar carga, generación y conexión a funciones.
+
+4. CHAT, VOZ Y COMUNICACIÓN
+P22 | ALTA | Código integrado / validación pendiente | Probar voz de entrada/salida de extremo a extremo en Android, tablet y escritorio.
+P23 | MEDIA | Pendiente | Validar grabación, transcripción y síntesis local con audio real (Whisper, Piper y motores disponibles).
+P24 | MEDIA | Parcial | Completar adjuntos de texto/fotos/vídeos/documentos (máximo histórico 10), lectura de archivos, copiar, compartir y envío con confirmación.
+Requisitos asociados: texto y voz; reproducir/pausar/continuar respuestas habladas; transcribir audio; leer documentos; adjuntar hasta 10 archivos; copiar/compartir/recuperar conversaciones; mostrar avance de trabajos largos.
+
+5. MULTIMEDIA
+P25 | ALTA | Parcial | Completar generación y edición de imágenes local/remota; probar proveedor, modelos, salida, edición real y preferencias aprobadas.
+P26 | ALTA | Parcial | Completar generación/edición de vídeo: Veo real con credenciales/proyecto/bucket, edición IA de clips y FFmpeg local; distinguir IA real de fallback procedural.
+P27 | MEDIA | Pendiente | Validar Media en Android/Termux con FFmpeg, códecs y reproducción real.
+
+6. MÓDULOS PROPIOS DE INFINITY
+P28 | ALTA | Parcial | Studio 4443: constructor APK/AAB/PWA/web React/TypeScript/Tailwind/híbridas/ZIP; Blueprint, SDKs, lint, preview/sandbox, QA/diff, logs, firma/publicación y autocorrección supervisada. Scaffold y POST /build documentados; compilación real no acreditada.
+P29 | ALTA | Parcial | Taller 4442: diagnósticos de pantalla/multitouch/cámara/audio/sensores/GPS/Bluetooth/señal/batería/conectividad/ADB/Fastboot/USB/logs/APK/bloatware/reparación; separar permisos/root. Diagnóstico básico solo lectura documentado.
+P30 | CRÍTICA | Pendiente | Seguridad 4448: interfaz/servicio, perfiles APN, VPN, DNS seguro, alertas, privacidad/antirrastreo, monitor de red, Wi-Fi/Bluetooth/NFC/USB/ADB, excepciones, bóveda y auditoría. No prometer controles no aplicables en Android.
+P31 | ALTA | Pendiente | Sistema 4449: interfaz/servicio, inventario apps/permisos, RAM/heap/cache/swap/ZRAM, limpieza con vista previa, rendimiento, alertas, accesibilidad, sonido/vibración y volcados.
+P32 | ALTA | Pendiente | Archivos 4450: interfaz/servicio, explorador autorizado, workspace, crear/copiar/mover/renombrar/pegar/compartir/eliminar con confirmación, bóveda, importación/sync y limpieza no destructiva.
+P33 | ALTA | Parcial | MCP/Skills/Tools 4451: catálogo único, origen, estado, alcance, permisos, playbooks y ejecución. HTTP 200 documentado; falta validar puente y operaciones autenticadas.
+P34 | MEDIA | Parcial | Portal administrativo 3333: validar en dispositivo, catálogo real de proyectos/repositorios/APK, estados de servicios y navegación; separar publicados de prototipos.
+P35 | MEDIA | Parcial | Catálogo/tienda/atención a clientes: publicar artefactos reales aprobados; soporte, ventas, cuenta, facturación, reportes y sugerencias. Soporte actual local, no mesa remota.
+
+7. APLICACIONES QUE SE DEBEN INTEGRAR O FUSIONAR
+P36 | ALTA | Pendiente | Launcher-KDF + Laucher-LuX: fusionar launcher, gestos, HUD/píldora flotante, preferencias, persistencia, arranque/watchdog; probar permisos y fabricantes.
+P37 | ALTA | Pendiente | studio-ao-imagen + LinguaFlow: estudio creativo, proveedores local/Gemini/Flux/Stable Diffusion, fallback, text/image-to-image, quitar fondo, upscale, inpainting, capas, proyectos, historial, tutor y voz de idiomas.
+P38 | ALTA | Pendiente | Camara + infinity-cam: una Cámara Infinity con CameraX/Camera2, foto/vídeo, controles manuales, OpenGL/GLSL, LUT/AGSL, visión local, galería y feedback.
+P39 | ALTA | Pendiente | Guardia + Optimización: integrar Guardia, Optimizacion, Kdf-Cloud/Hyper-LuX A&O, Qo, -ai y Hyper-remixntrenam83nto; bóveda, amenazas, restauración, DNS privado, anti-tracking, URL cleaner, OSINT, auditoría y Gemma; separar simulaciones de controles reales.
+P40 | ALTA | Parcial | Playbook-LuX: validar compilación/instalación, TXT/EPUB, TTS local, Loquendo HTTP, reproducción, persistencia y reanudación. Correcciones de extracción de texto y audiolibros silenciosos; prueba dispositivo pendiente.
+P41 | ALTA | Pendiente | Tel-fono-LuX: llamadas TelecomManager/Intent reales, SIM, permisos, registros, audio y telemetría; no mostrar datos aleatorios.
+P42 | ALTA | Pendiente | Mensajes-LuX: SMS/MMS reales y RCS si proveedor lo admite; rol/permisos, voz/archivos, entrega verídica; no marcar SENT si solo se guarda en Room.
+P43 | MEDIA | Pendiente | Navegación: navegador, pestañas, historial, marcadores, búsqueda web, lector, voz, descargas seguras y DNS/privacidad con mediciones.
+
+8. MULTIPLATAFORMA E INTEGRACIONES
+P44 | MEDIA | Parcial | Perfiles de instalación/dependencias Android/Termux/Linux/Windows/macOS; móvil/tablet/escritorio; cliente remoto seguro para iPhone/iPad mediante HTTPS.
+P45 | MEDIA | Parcial | Integraciones reales Google, GitHub, OpenAI, Claude, Gemini, Supabase, Drive/Calendar/Gmail con OAuth/API y permisos mínimos.
+
+9. REPOSITORIOS Y RECUPERACIÓN DE FUNCIONES
+P46 | ALTA | Pendiente | Auditar el código (no solo árboles) de repositorios fuente: capacidades, duplicados, dependencias, seguridad, licencias y destino en Infinity.
+P47 | ALTA | Parcial | Mantener mapa de integración y rescatar funciones antes de retirar repos redundantes.
+P55 | BAJA | Pendiente | Evaluar retiro de Lux-135mg, aO2, infinity-puente, Qo, -ai, Hyper-remixntrenam83nto e infinity-cam redundante solo tras rescatar/validar; demo-repository no integrar. No hay conector confirmado para borrar repositorios completos.
+Repositorios a auditar: KDF-Tools; KDF-STUDIO-TOOLS; studio-ao-imagen; Camara; Playbook-LuX; Launcher-KDF; Tel-fono-LuX; Laucher-LuX; Navegacion; Mensajes-LuX; Optimizacion; Hyper-remixntrenam83nto; Qo; LinguaFlow; Lux; -ai; Guardia; Kdf-Cloud; infinity-puente; infinity-cam; KDF-Studio; KDF-Nexus-Fusion-AIStudio; Super-LuX-AO-Fusion; studio-lux; KDF_Unpacked; kdf-lux-project; KDF-Browser-App; KDF-Camera-App; KDF-MediaStudio; Shizuku_Source.
+
+10. CALIDAD, GITHUB Y DISEÑO
+P48 | CRÍTICA | Pendiente | Resolver GitHub Actions CI, obtener causa real de fallos y dejar CI aprobada. PR #5 run #741 tuvo failure.
+P49 | ALTA | Pendiente | Pruebas unitarias, integración, seguridad, dependencias, impacto Graphify, refutación y regresión por cambio.
+P50 | ALTA | Pendiente | Pruebas reales Android/Termux: arranque, chat, inferencia, MCP, voz, Media, módulos, permisos, rendimiento, memoria, temperatura y recuperación.
+P51 | CRÍTICA | Pendiente | Una sola rama activa: revisar main, feature/infinity-seven-modules-terminal, fix/termux-external-mcp y work/infinity-startup-chat-voice-media; preservar commits antes de consolidar.
+P52 | ALTA | Pendiente | Revisar PR #3 (35 commits, mergeable=false) y PR #5 (install-termux.sh, mergeable=true, CI failure); revisar diff, CI y conflictos antes de integrar.
+P53 | MEDIA | Parcial | Sincronización GitHub↔Termux preservando historial/estructura/commits; verificar push/pull y README. Repo infinity público por ahora.
+P54 | MEDIA | Parcial | Identidad visual Infinity oro/plata/obsidiana/violeta y dos recursos de icono/referencia compartidos; aplicar coherentemente.
+
+REGLAS PERMANENTES DE GESTIÓN (8)
+R1. Esta lista es la fuente viva de pendientes; consultarla al iniciar y actualizarla tras cada avance.
+R2. Cada petición nueva se agrega inmediatamente como tarea nueva con estado y prioridad.
+R3. Una petición nueva no cancela la tarea en curso: guardar punto exacto, archivos, decisiones, pruebas y siguiente paso; atender la nueva y retomar la anterior.
+R4. Solo cambiar prioridad o abandonar una tarea si el usuario lo ordena expresamente.
+R5. Resolver únicamente con evidencia; si funciona en otro puerto o implementación equivalente, actualizar el mapa y no exigir el puerto antiguo.
+R6. No duplicar funciones operativas; comparar capacidades, contratos y resultados antes de reconstruir.
+R7. Separar pendientes del historial de completadas; no borrar historia ni reabrir tareas resueltas sin evidencia nueva.
+R8. Actualizar ficha técnica de cada módulo y bitácora global ante cambios significativos.
+
+INSTRUCCIONES PERMANENTES DE INFINITY
+- No convertir Infinity en aplicación ligera ni limitar funciones para ahorrar almacenamiento.
+- Priorizar completitud funcional; el usuario acepta 40–80 GB o más si aportan capacidades reales.
+- Administrar RAM mediante carga selectiva, ejecución bajo demanda, cuantización, intercambio de modelos y control de procesos; no eliminar capacidades.
+- Instalar e integrar herramientas, bibliotecas, dependencias, motores y modelos locales cuando aporten capacidades reales; verificar integración.
+- Auditar repositorios y reutilizar/adaptar funciones e interfaces; evitar duplicar motores, módulos y servicios.
+- Usar MCP, backends, validadores, refutadores, Graphify, CI y herramientas conectadas proactivamente.
+- No pedir al usuario acciones que los conectores puedan realizar; no repetir diagnósticos ni solicitar datos ya entregados.
+- No declarar instalado, integrado, activo o terminado sin pruebas.
+- Toda la experiencia de Infinity en español.
+- Infinity y Definity son un solo producto Infinity, no cerebros paralelos.
+- Cada módulo tiene interfaz y ficha técnica propia; Infinity central orquesta y delega.
+- Servicios locales enlazados a 127.0.0.1 salvo diseño remoto seguro autorizado.
+- Acciones destructivas, cambios del sistema, instalaciones, descargas y cambios externos requieren permisos/confirmación adecuados.
+- No simular capacidades: mostrar disponible, parcial/degradado, pendiente o no disponible con errores claros.
+
+AVANCES DOCUMENTADOS QUE NO SE DEBEN RECONSTRUIR SIN EVIDENCIA NUEVA
+- Catálogo MCP 4451: Uvicorn/PYTHONPATH documentados; histórico HTTP 200.
+- termux-mcp externo 8080: responde 401 sin token cuando autenticación activa. No iniciarlo, detenerlo ni modificarlo desde Infinity.
+- Administrador central/registro: service_manager y registry documentados; detectan PID/logs y no matan procesos ajenos.
+- Chat 4445: chat/streaming documentados; endpoint tuvo HTTP 200 histórico.
+- Media 4447: Pillow/FFmpeg y edición básica de clips; generación IA Veo y edición IA pendientes.
+- Studio 4443: scaffold Android y POST /build; sin evidencia de APK compilado.
+- Taller 4442: diagnóstico ADB/Fastboot/USB/red de solo lectura; escritura/flasheo no implementados.
+- Voz: UI Web Speech/MediaRecorder/SpeechSynthesis y endpoints Piper/Whisper; falta audio real.
+- Supabase: tablas de memoria, bitácora, módulos, herramientas y config; lista maestra ID 8.
+
+RESTRICCIONES GIT Y DISPOSITIVO
+- No modificar Camara-GitHub/Camara, infinity-cam, Launcher-KDF ni Playbook-LuX; no crear .gitmodules ni cambiar gitlinks hasta autorización expresa.
+- Preservar Cam/ic y cambios locales. Nunca usar git reset --hard, git clean ni sobrescritura destructiva.
+- No administrar termux-mcp 8080.
+- Infinity/off solo detiene servicios iniciados por Infinity en esa sesión; no apagar procesos ajenos.
+- Puertos de referencia: 4442 Taller, 4443 Studio, 4444 Inferencia, 4445 Infinity, 4447 Media, 4448 Seguridad, 4449 Sistema, 4450 Archivos, 4451 MCP; 8080 externo. Si función equivalente opera en otro puerto, actualizar inventario.
+- Portal 3333 histórico; verificar necesidad/estado sin imponerlo.
+- No subir GGUF, cachés, APK compiladas, credenciales ni .env a GitHub.
+- Repo principal: irwinkadafireynavillalon/infinity, público por ahora.
+- No borrar ramas ni commits antes de integrar y preservar cambios.
+
+ESTADO DE CONTINUIDAD AL CREAR ESTE ARCHIVO
+La lista estructurada se confirmó en Supabase ID 8 con 55 tareas y 8 reglas. Las prioridades de ejecución registradas son P01, P02, P05, P48, P51 y P52. No se afirma que estén completadas. Las tareas nuevas se agregan con identificador siguiente disponible; al momento de esta versión se incorpora P56.
+
+P56 | MEDIA | Pendiente | Mantener este archivo de texto LISTA_MAESTRA_INFINITY.txt dentro del repositorio Infinity sincronizado con la lista estructurada de Supabase; actualizar ambos de forma coordinada, conservar historial y comprobar que el archivo se puede consultar desde el proyecto.
