@@ -11,6 +11,7 @@ import os
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,19 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
+@contextmanager
+def _connection():
+    conn = _connect()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 def _vector(values: Any) -> list[float]:
     if not isinstance(values, (list, tuple)) or not values:
         raise ValueError("El embedding debe ser una lista no vacía de números.")
@@ -66,7 +80,7 @@ def add_vector(doc_id: str, text: str, embedding: list[float], metadata: dict | 
     encoded = json.dumps(vector, separators=(",", ":"), allow_nan=False)
     meta_json = json.dumps(meta, ensure_ascii=False, default=str)
     now = time.time()
-    with _LOCK, _connect() as conn:
+    with _LOCK, _connection() as conn:
         conn.execute("""
             INSERT INTO vectors(id,text,embedding,dimensions,metadata,created_at,updated_at)
             VALUES(?,?,?,?,?,?,?)
