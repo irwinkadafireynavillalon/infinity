@@ -109,7 +109,7 @@ def _decode(row: sqlite3.Row) -> dict:
 
 def list_vectors(limit: int = 20) -> list[dict]:
     count = max(1, min(int(limit), 500))
-    with _LOCK, _connect() as conn:
+    with _LOCK, _connection() as conn:
         rows = conn.execute(
             "SELECT id,text,embedding,dimensions,metadata,created_at,updated_at "
             "FROM vectors ORDER BY updated_at DESC LIMIT ?", (count,)
@@ -131,7 +131,7 @@ def _cosine(left: list[float], right: list[float]) -> float:
 def search_vector(query_embedding: list[float], k: int = 5) -> list[dict]:
     query = _vector(query_embedding)
     top_k = max(1, min(int(k), 100))
-    with _LOCK, _connect() as conn:
+    with _LOCK, _connection() as conn:
         rows = conn.execute(
             "SELECT id,text,embedding,dimensions,metadata,created_at,updated_at FROM vectors"
         ).fetchall()
@@ -152,7 +152,7 @@ def search_vector(query_embedding: list[float], k: int = 5) -> list[dict]:
 
 
 def stats() -> dict:
-    with _LOCK, _connect() as conn:
+    with _LOCK, _connection() as conn:
         count = int(conn.execute("SELECT COUNT(*) FROM vectors").fetchone()[0])
         dimensions = [
             int(row[0]) for row in conn.execute(
