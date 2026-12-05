@@ -34,6 +34,12 @@ def run_diagnostics() -> dict:
     commands["adb_devices"] = _run(["adb", "devices", "-l"])
     commands["fastboot_devices"] = _run(["fastboot", "devices"])
     commands["termux_usb"] = _run(["termux-usb", "-l"])
+    # Consultas reales de Termux:API; nunca se inicia grabación ni se solicita ubicación.
+    commands["battery"] = _run(["termux-battery-status"], timeout=8)
+    commands["camera_info"] = _run(["termux-camera-info"], timeout=8)
+    commands["sensor_inventory"] = _run(["termux-sensor", "-l"], timeout=8)
+    commands["wifi_connection"] = _run(["termux-wifi-connectioninfo"], timeout=8)
+    commands["cell_info"] = _run(["termux-telephony-cellinfo"], timeout=8)
     if platform.system().lower() == "windows":
         commands["network_interfaces"] = _run(["ipconfig"], timeout=5)
     else:
@@ -41,7 +47,7 @@ def run_diagnostics() -> dict:
 
     tools = {
         name: {"available": bool(shutil.which(name)), "path": shutil.which(name)}
-        for name in ("adb", "fastboot", "termux-usb", "ip", "ipconfig", "curl", "git", "ffmpeg")
+        for name in ("adb", "fastboot", "termux-usb", "termux-battery-status", "termux-camera-info", "termux-sensor", "termux-wifi-connectioninfo", "termux-telephony-cellinfo", "ip", "ipconfig", "curl", "git", "ffmpeg")
     }
     return {
         "platform": platform.system(),
