@@ -8,13 +8,9 @@ import javax.inject.Singleton
 
 @Singleton
 class LocalAiEngine @Inject constructor() {
-    val modelAlias = "IA-LuX" // Gemma 3
+    val modelAlias = "Infinity Auto · registro de modelos local"
 
     suspend fun generateResponse(prompt: String): String = withContext(Dispatchers.IO) {
-        try {
-            GeminiClient.predict(prompt, useCloud = false)
-        } catch (e: Exception) {
-            "Error LocalAiEngine: ${e.message}"
-        }
+        GeminiClient.predict(prompt, useCloud = false)
     }
 }

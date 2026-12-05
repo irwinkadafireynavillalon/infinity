@@ -1,14 +1,24 @@
-// KDFStudio - Configuración Gradle (app)
+// KDF Studio es la interfaz Android nativa del cerebro único Infinity.
 
 plugins {
-
-    id("com.google.gms.google-services")
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.compose") version "1.6.0"
+    id("org.jetbrains.kotlin.plugin.compose")
     kotlin("kapt")
     id("dagger.hilt.android.plugin")
 }
+
+val releaseStoreFile = providers.gradleProperty("INFINITY_RELEASE_STORE_FILE").orNull
+    ?: System.getenv("INFINITY_RELEASE_STORE_FILE")
+val releaseStorePassword = providers.gradleProperty("INFINITY_RELEASE_STORE_PASSWORD").orNull
+    ?: System.getenv("INFINITY_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = providers.gradleProperty("INFINITY_RELEASE_KEY_ALIAS").orNull
+    ?: System.getenv("INFINITY_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = providers.gradleProperty("INFINITY_RELEASE_KEY_PASSWORD").orNull
+    ?: System.getenv("INFINITY_RELEASE_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword
+).all { !it.isNullOrBlank() }
 
 android {
     namespace = "com.kdf.studio"
@@ -18,24 +28,23 @@ android {
         applicationId = "com.kdf.studio"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
-
+        versionCode = 2
+        versionName = "2.0.0-infinity"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
-
         ndk {
             abiFilters.addAll(setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
         }
     }
 
-    signingConfigs {
-        create("release") {
-            // Ruta al keystore generado previamente
-            storeFile = file("../keystore.jks")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword!!
+                keyAlias = releaseKeyAlias!!
+                keyPassword = releaseKeyPassword!!
+            }
         }
     }
 
@@ -46,10 +55,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         debug {
-            // Opciones de depuración adicionales pueden ir aquí
+            // Firma debug administrada por Android Gradle Plugin.
         }
     }
 
@@ -65,11 +76,6 @@ android {
         viewBinding = true
     }
 
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.6.0"
-        kotlinCompilerVersion = "2.0.0"
-    }
-
     packagingOptions {
         resources {
             excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
@@ -78,10 +84,8 @@ android {
 }
 
 dependencies {
-    // Pruebas unitarias
     testImplementation("junit:junit:4.13.2")
 
-    // Core y Compose
     implementation("androidx.core:core-ktx:1.13.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
     implementation("androidx.activity:activity-compose:1.9.0")
@@ -90,25 +94,21 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview:1.6.0")
     implementation("androidx.compose.material3:material3:1.2.0")
 
-    // Inyección de Dependencias (Dagger Hilt)
     implementation("com.google.dagger:hilt-android:2.51")
     kapt("com.google.dagger:hilt-compiler:2.51")
 
-    // Base de Datos Cifrada (Room + SQLCipher)
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     kapt("androidx.room:room-compiler:2.6.1")
     implementation("net.zetetic:android-database-sqlcipher:4.5.4")
 
-    // Redes y WebSockets (Ktor)
     implementation("io.ktor:ktor-client-core:2.3.9")
     implementation("io.ktor:ktor-client-cio:2.3.9")
     implementation("io.ktor:ktor-client-websockets:2.3.9")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
-    // IA Local (MediaPipe GenAI)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.code.gson:gson:2.10.1")
-    // Firebase / Google Play Services
     implementation(platform("com.google.firebase:firebase-bom:33.2.0"))
     implementation("com.google.android.gms:play-services-maps:18.2.0")
     implementation("com.google.android.gms:play-services-location:21.0.1")

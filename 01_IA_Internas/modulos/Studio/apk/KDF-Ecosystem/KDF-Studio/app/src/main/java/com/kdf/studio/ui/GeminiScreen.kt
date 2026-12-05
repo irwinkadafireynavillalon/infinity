@@ -25,7 +25,7 @@ fun GeminiScreen(viewModel: GeminiViewModel = viewModel()) {
             .padding(16.dp)
     ) {
         Text(
-            text = "KDF-STUDIO • IA-LuX (Gemma 3)",
+            text = "INFINITY STUDIO · CEREBRO COMPARTIDO",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary
         )
@@ -34,7 +34,7 @@ fun GeminiScreen(viewModel: GeminiViewModel = viewModel()) {
         OutlinedTextField(
             value = prompt,
             onValueChange = { viewModel.updatePrompt(it) },
-            label = { Text("Escribe tu consulta...") },
+            label = { Text("Escribe tu consulta…") },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = {
@@ -53,13 +53,13 @@ fun GeminiScreen(viewModel: GeminiViewModel = viewModel()) {
                 onClick = { viewModel.sendPrompt() },
                 enabled = !isLoading
             ) {
-                Text(if (isLoading) "Procesando..." else "Enviar a IA-LuX")
+                Text(if (isLoading) "Procesando…" else "Enviar a Infinity")
             }
 
             FilterChip(
                 selected = useCloud,
                 onClick = { viewModel.toggleCloud(!useCloud) },
-                label = { Text(if (useCloud) "Nube Activa" else "Local IA-LuX") }
+                label = { Text(if (useCloud) "Cuenta ChatGPT" else "Infinity local") }
             )
         }
 
@@ -75,7 +75,7 @@ fun GeminiScreen(viewModel: GeminiViewModel = viewModel()) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Text(
-                text = answer.ifEmpty { "Esperando consulta..." },
+                text = answer.ifEmpty { "Infinity está listo para recibir una consulta." },
                 modifier = Modifier.padding(12.dp)
             )
         }

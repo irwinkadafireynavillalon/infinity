@@ -1,106 +1,73 @@
 package com.kdf.studio.ai
 
+import com.google.gson.Gson
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import com.google.gson.Gson
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+/**
+ * Cliente Android del cerebro único de Infinity.
+ *
+ * La APK no mantiene un segundo orquestador ni guarda tokens maestros:
+ * conversa con el servidor principal de Infinity en el puerto 4445.
+ */
 object GeminiClient {
-    // KDF-Studio se conecta ÚNICAMENTE al Servidor y Orquestador en el puerto 8888 (IP numérica directa)
-    var kdfServerEndpoint: String = "http://127.0.0.1:8888"
-    const val FALLBACK_MODEM_ENDPOINT = "http://192.168.100.17:8888"
-    const val FALLBACK_HOTSPOT_ENDPOINT = "http://192.168.43.1:8888"
-
-    const val APP_ID = "kdf-studio"
-    const val MASTER_TOKEN = "KDF-MASTER-KADAFI-2026"
+    @Volatile
+    var infinityBaseUrl: String = "http://127.0.0.1:4445"
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(180, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
     private val gson = Gson()
     private val mediaType = "application/json; charset=utf-8".toMediaType()
 
-    private fun buildMasterRequest(path: String, jsonBody: String? = null): Request {
-        val builder = Request.Builder()
-            .url("$kdfServerEndpoint$path")
-            .addHeader("Content-Type", "application/json")
-            .addHeader("X-KDF-App", APP_ID)
-            .addHeader("X-KDF-Token", MASTER_TOKEN)
+    fun chatWithOrchestrator(prompt: String, useCloud: Boolean = false): String {
+        val cleanPrompt = prompt.trim()
+        if (cleanPrompt.isEmpty()) return ""
 
-        if (jsonBody != null) {
-            builder.post(jsonBody.toRequestBody(mediaType))
-        } else {
-            builder.get()
-        }
-        return builder.build()
-    }
-
-    /**
-     * Chatbot Directo con el Orquestador Maestro (Exclusivo de KDF-Studio y KDF-Tools Completa).
-     * El Orquestador se encarga de hablar con las IAs locales en el puerto interno :4250.
-     */
-    fun chatWithOrchestrator(prompt: String): String {
+        val provider = if (useCloud) "chatgpt_account" else "local"
         val payload = mapOf(
-            "prompt" to prompt,
-            "app_id" to APP_ID
+            "model" to "auto",
+            "provider" to provider,
+            "stream" to false,
+            "messages" to listOf(mapOf("role" to "user", "content" to cleanPrompt))
         )
-        val request = buildMasterRequest("/api/orchestrator/chat", gson.toJson(payload))
+        val request = Request.Builder()
+            .url("${infinityBaseUrl.trimEnd('/')}/chat")
+            .header("Accept", "application/json")
+            .post(gson.toJson(payload).toRequestBody(mediaType))
+            .build()
+
         client.newCall(request).execute().use { response ->
-            val bodyStr = response.body?.string() ?: ""
-            if (!response.isSuccessful) return "Error (${response.code}): $bodyStr"
-            val jsonObject = gson.fromJson(bodyStr, Map::class.java)
-            return jsonObject["response"]?.toString() ?: bodyStr
+            val responseText = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = try {
+                    val json = gson.fromJson(responseText, Map::class.java)
+                    json["detail"]?.toString() ?: responseText
+                } catch (_: Exception) {
+                    responseText
+                }
+                throw IOException("Infinity HTTP ${response.code}: ${detail.take(1200)}")
+            }
+
+            val root = gson.fromJson(responseText, Map::class.java)
+            val choices = root["choices"] as? List<*>
+            val firstChoice = choices?.firstOrNull() as? Map<*, *>
+            val message = firstChoice?.get("message") as? Map<*, *>
+            val content = message?.get("content")?.toString()?.trim()
+            if (content.isNullOrEmpty()) {
+                throw IOException("Infinity respondió, pero no devolvió contenido de asistente.")
+            }
+            return content
         }
     }
 
-    /**
-     * Función 3 (Exclusiva KDF-Studio): Ejecutar herramientas CLI (Android CLI, Google Studio, Claude CLI, Antigravity).
-     */
-    fun runStudioCli(tool: String, command: String): String {
-        val payload = mapOf(
-            "app_id" to APP_ID,
-            "tool" to tool,
-            "command" to command
-        )
-        val request = buildMasterRequest("/api/v1/func3/studio-cli", gson.toJson(payload))
-        client.newCall(request).execute().use { response ->
-            return response.body?.string() ?: ""
-        }
-    }
-
-    /**
-     * Función 4 (Exclusiva KDF-Studio / Kadafi): Administrar cuentas de GitHub, Google Cloud y AI Studio.
-     */
-    fun manageAccounts(action: String = "status", command: String = ""): String {
-        val payload = mapOf(
-            "action" to action,
-            "command" to command
-        )
-        val request = buildMasterRequest("/api/v1/func4/accounts", gson.toJson(payload))
-        client.newCall(request).execute().use { response ->
-            return response.body?.string() ?: ""
-        }
-    }
-
-    /**
-     * Control de Modelos Internos (:4250) desde el Orquestador.
-     */
-    fun switchInternalModel(modelId: String): String {
-        val payload = mapOf(
-            "action" to "set_active",
-            "model_id" to modelId
-        )
-        val request = buildMasterRequest("/api/orchestrator/models", gson.toJson(payload))
-        client.newCall(request).execute().use { response ->
-            return response.body?.string() ?: ""
-        }
-    }
-
-    fun predict(prompt: String, useCloud: Boolean = false): String {
-        return chatWithOrchestrator(prompt)
-    }
+    fun predict(prompt: String, useCloud: Boolean = false): String =
+        chatWithOrchestrator(prompt, useCloud)
 }

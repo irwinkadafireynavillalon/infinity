@@ -36,14 +36,14 @@ class GeminiViewModel : ViewModel() {
 
         viewModelScope.launch {
             _isLoading.value = true
-            _answer.value = "Consultando a ${if (_useCloud.value) "Gemini Cloud" else "IA-LuX (Gemma 3)"}..."
+            _answer.value = "Consultando ${if (_useCloud.value) "tu cuenta ChatGPT" else "el cerebro local de Infinity"}…"
             try {
                 val result = withContext(Dispatchers.IO) {
                     GeminiClient.predict(text, _useCloud.value)
                 }
                 _answer.value = result
             } catch (e: Exception) {
-                _answer.value = "Error de conexión: ${e.message}"
+                _answer.value = "No se pudo completar la consulta: ${e.message}"
             } finally {
                 _isLoading.value = false
             }
