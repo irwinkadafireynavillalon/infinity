@@ -92,10 +92,12 @@ deploy_apk() {
     local src="$HOME/KDF-LX-AO/01_IA_Internas/KDF_AI_Studio_Suite/kdf_nexus/build/$apk"
     local dst="$HOME/KDF-LX-AO/02_Aplicaciones_APK/"
     if [[ -f "$src" ]]; then
-        cp -v "$src" "$dst"
+        mkdir -p "$dst"
+    cp -v "$src" "$dst"
         echo "[ork] APK copiado a $dst"
     else
-        echo "[ork] APK $src no encontrado."
+        echo "[ork] ERROR: APK $src no encontrado." >&2
+        return 1
     fi
 }
 
@@ -105,7 +107,8 @@ sync_gdrive() {
     if [[ -x "$script" ]]; then
         "$script"
     else
-        echo "[ork] sync_gdrive.sh no ejecutable o no encontrado."
+        echo "[ork] ERROR: sync_gdrive.sh no ejecutable o no encontrado." >&2
+        return 127
     fi
 }
 
