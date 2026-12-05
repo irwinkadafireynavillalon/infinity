@@ -113,11 +113,11 @@ def install_core() -> dict:
     code, output = run(command)
     # Verifica los imports después de instalar; pip puede terminar sin que
     # todos los módulos queden disponibles en el intérprete activo.
-    missing = [
-        name for name in ("fastapi", "uvicorn", "httpx", "pydantic",
-                          "pypdf", "websockets", "wsproto", "multipart", "numpy", "PIL")
-        if importlib.util.find_spec(name) is None
-    ]
+    required_imports = ["fastapi", "uvicorn", "httpx", "pydantic",
+                        "pypdf", "websockets", "wsproto", "multipart", "numpy", "PIL"]
+    if not is_termux:
+        required_imports.append("psutil")
+    missing = [name for name in required_imports if importlib.util.find_spec(name) is None]
     return {
         "ok": code == 0 and not missing,
         "state": "installed" if code == 0 and not missing else "install-failed",
