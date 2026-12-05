@@ -68,7 +68,7 @@ class WriteRequest(BaseModel):
 HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Infinity Archivos</title>
 <style>
 :root{color-scheme:dark;font:15px system-ui;background:#0b0b12;color:#f4f1f7}*{box-sizing:border-box}body{margin:0;padding:18px;max-width:1100px;margin:auto}h1,h2{color:#ffdf73}.card{background:#171520;border:1px solid #493b58;border-radius:14px;padding:15px;margin:14px 0}.muted{color:#aaa1b4}.entry{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid #393040}.entry button{background:#30263c;color:#ffdf73;border:1px solid #59476d;border-radius:8px;padding:7px 10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;background:#0b0b12;padding:12px;border-radius:9px}nav a{color:#ffdf73;margin-right:12px}
-</style></head><body><header><h1>∞ Infinity · Archivos</h1><p class="muted">Explorador seguro de lectura. Solo muestra contenido dentro de la carpeta autorizada del dispositivo.</p><nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4449/">Sistema</a><a href="http://127.0.0.1:4448/">Seguridad</a></nav></header>
+</style></head><body><header><h1>∞ Infinity · Archivos</h1><p class="muted">Explorador de archivos dentro de la raíz autorizada: vista previa, descarga, crear, copiar, mover, renombrar, escribir y eliminar con confirmación.</p><nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4449/">Sistema</a><a href="http://127.0.0.1:4448/">Seguridad</a></nav></header>
 <section class="card"><strong id="root">Directorio permitido</strong><div id="path" class="muted"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><input id="folderName" placeholder="Nombre de nueva carpeta" maxlength="120"><button onclick="createFolder()">Crear carpeta</button></div><div id="entries">Cargando…</div></section><section class="card"><h2>Vista previa de texto</h2><pre id="preview">Selecciona un archivo de texto.</pre></section>
 <script>
 let current='';
@@ -261,7 +261,7 @@ def write_text_file(req: WriteRequest):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "files", "root": str(_root()), "mode": "read_only"}
+    return {"status": "ok", "service": "files", "root": str(_root()), "mode": "read_write_confirmed", "mutations_require_confirmation": True}
 
 
 @app.get("/capabilities")
