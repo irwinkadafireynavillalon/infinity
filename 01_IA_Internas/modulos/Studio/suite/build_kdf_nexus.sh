@@ -2,7 +2,7 @@
 # ============================================================
 # BUILD KDF NEXUS APK — Script de compilación completo
 # ============================================================
-set -e
+set -Eeuo pipefail
 
 BUILD=/data/data/com.termux/files/home/KDF-LX-AO/01_IA_Internas/KDF_AI_Studio_Suite/kdf_nexus
 ANDROID_JAR=/data/data/com.termux/files/usr/share/java/android.jar
@@ -78,12 +78,6 @@ cd ..
 
 # 6. Zipalign y firma v1 + v2 + v3
 echo "[6/6] Zipalign y firma criptográfica dual (v1 JAR + v2/v3 APK Scheme)..."
-jarsigner -keystore "$KEYSTORE" \
-    -storepass kdfnexus2026 \
-    -keypass kdfnexus2026 \
-    build/app.apk.unaligned \
-    kdf_nexus 2>/dev/null || true
-
 zipalign -f -p 4 build/app.apk.unaligned build/app.apk.aligned
 
 apksigner sign \
@@ -94,10 +88,15 @@ apksigner sign \
     --out "$OUTPUT_APK" \
     build/app.apk.aligned
 
-# Copias adicionales
-cp -f "$OUTPUT_APK" "$HOME/builds_ai_studio/KDF-Nexus.apk" 2>/dev/null || true
-cp -f "$OUTPUT_APK" "$HOME/usb_módem/KDF-Nexus.apk" 2>/dev/null || true
-cp -f "$OUTPUT_APK" "$HOME/.kdf-studio/vault/kdf_immortal_vault/KDF-Nexus.apk" 2>/dev/null || true
+# Copias adicionales: destinos locales obligatorios y USB solo si está montado.
+mkdir -p "$HOME/builds_ai_studio" "$HOME/.kdf-studio/vault/kdf_immortal_vault"
+cp -f "$OUTPUT_APK" "$HOME/builds_ai_studio/KDF-Nexus.apk"
+cp -f "$OUTPUT_APK" "$HOME/.kdf-studio/vault/kdf_immortal_vault/KDF-Nexus.apk"
+if [ -d "$HOME/usb_módem" ]; then
+    cp -f "$OUTPUT_APK" "$HOME/usb_módem/KDF-Nexus.apk"
+else
+    echo "AVISO: no hay destino USB montado en $HOME/usb_módem; se omitió esa copia."
+fi
 
 echo ""
 echo "╔══════════════════════════════════════════════╗"
