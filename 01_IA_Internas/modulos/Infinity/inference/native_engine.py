@@ -65,7 +65,7 @@ def format_prompt(messages: list[dict[str, Any]], model_name: str) -> str:
     if "gemma" in family:
         parts = []
         if system:
-            parts.append(f"<start_of_turn>user\nInstrucciones del sistema: {system}\n")
+            parts.append(f"<start_of_turn>user\nInstrucciones del sistema: {system}<end_of_turn>")
         for item in turns:
             role = "model" if item["role"] == "assistant" else "user"
             parts.append(f"<start_of_turn>{role}\n{item.get('content', '')}<end_of_turn>")
