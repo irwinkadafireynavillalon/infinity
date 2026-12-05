@@ -8,8 +8,8 @@ import sys
 from pathlib import Path
 
 TOOL_GROUPS = {
-    "codigo": ["git", "python", "python3", "pip", "pip3"],
-    "java_android": ["java", "javac", "kotlinc", "gradle", "adb", "sdkmanager"],
+    "codigo": ["git", "python", "python3", "pip", "pip3", "node", "npm", "pnpm", "tsc", "vite", "clang", "cmake", "ninja", "make"],
+    "java_android": ["java", "javac", "kotlinc", "gradle", "adb", "fastboot", "sdkmanager", "aapt", "aapt2", "d8", "apksigner", "zipalign", "bundletool"],
     "multimedia": ["ffmpeg", "ffprobe", "magick", "convert"],
     "asistentes": ["gemini", "claude", "copilot", "antigravity-cli"],
 }
