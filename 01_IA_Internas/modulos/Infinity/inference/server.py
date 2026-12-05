@@ -164,7 +164,7 @@ def load_model(requested: str | None = None) -> str:
         except ImportError as exc:
             raise HTTPException(
                 status_code=503,
-                detail="No se encontró un backend local compatible. Instala llama-cpp-python o configura el ejecutable llama-server.",
+                detail="No se encontró un backend local compatible. Instala llama-cpp-python o llama-cli; llama-server solo se admite con INFINITY_ALLOW_LEGACY_LLAMA_SERVER=1.",
             ) from exc
         context = int(os.getenv("INFINITY_N_CTX", REGISTRY["runtime"].get("default_context", 2048)))
         threads = int(os.getenv("INFINITY_THREADS", REGISTRY["runtime"].get("default_threads", 4)))
@@ -221,7 +221,11 @@ def models():
 async def admin_load(request: Request):
     body = await request.json()
     name = body.get("model")
-    return {"status": "loaded", "model": await _load_async(name)}
+    selected = await _load_async(name)
+    if _CLI_MODEL is not None:
+        return {"status": "selected", "backend": "llama-cli", "model": selected,
+                "detail": "Modelo seleccionado; llama-cli lo carga al iniciar cada inferencia."}
+    return {"status": "loaded", "backend": "llama-cpp-python", "model": selected}
 
 
 async def _load_async(name: str | None) -> str:
