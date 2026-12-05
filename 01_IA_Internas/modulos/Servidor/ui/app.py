@@ -24,7 +24,7 @@ from modulos.Infinity.libs.orchestrator_router import (
     select_embedding_model,
     select_model_for_prompt,
 )
-from modulos.Memoria.memory import add_document, count_documents, list_documents, search as memory_search
+from modulos.Memoria.memory import add_document, count_documents, list_documents, search as memory_search, stats as memory_stats
 from modulos.Seguridad.observability.log import get_observability_snapshot, record_event
 from modulos.Infinity.audio_voz.transcribir_a_texto import transcribir as transcribir_audio
 from modulos.Infinity.audio_voz.texto_a_voz import sintetizar as sintetizar_voz
@@ -940,14 +940,17 @@ def rag_stats():
     try:
         memory_total = count_documents()
         recent_memory = list_documents(15)
+        memory_storage = memory_stats()
     except Exception as exc:
         memory_total, recent_memory = 0, []
+        memory_storage = {"available": False, "error": f"{type(exc).__name__}: {exc}"[:400]}
         errors["memory"] = f"{type(exc).__name__}: {exc}"[:400]
     return {
         "status": "degraded" if errors else "available",
         "vector_store": vectors,
         "recent_vectors": recent_vectors,
         "memory_documents": memory_total,
+        "memory_storage": memory_storage,
         "recent_memory": recent_memory,
         "diagnostics": errors,
     }
