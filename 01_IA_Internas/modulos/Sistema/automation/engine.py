@@ -138,9 +138,9 @@ def task_plan(task_id: str) -> dict:
                       BASE_DIR / "design_overview.md", BASE_DIR / "config.yaml"]
         found = [{"path": str(path), "size_bytes": path.stat().st_size}
                  for path in candidates if path.is_file()]
-        return {"status": "plan_ready", "task": task, "requires_confirmation": False,
+        return {"status": "plan_ready", "task": task, "requires_confirmation": True,
                 "action": "index_documents", "preview": found,
-                "summary": f"Indexará hasta 2,500 caracteres por archivo de {len(found)} documentos encontrados."}
+                "summary": f"Actualizará la memoria textual y vectorial con hasta 2,500 caracteres por archivo de {len(found)} documentos encontrados."}
     if task_id == "check_mcp_health":
         return {"status": "plan_ready", "task": task, "requires_confirmation": False,
                 "action": "health_check", "preview": {"services": "registry", "external_mcp_port": 8080},
