@@ -31,7 +31,6 @@ PUERTOS = {**SERVICE_PORTS, "termux-mcp": 8080}
 
 ENPRESA = KDF_ROOT
 MAX_MB = 25
-PUERTOS = {"taller": 4442, "studio": 4443, "server": 4444, "ui": 4445, "api": 4446, "media": 4447, "memory": 4448, "mcp": 8080}
 ORO, PLATA, MORADO, NEG, FIN = "\033[38;5;178m", "\033[38;5;252m", "\033[38;5;97m", "\033[1m", "\033[0m"
 PATRON = re.compile(r"ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|sb_secret_[A-Za-z0-9_-]{10,}|AQ\.[A-Za-z0-9_-]{30,}|xai-[A-Za-z0-9]{20,}|grok_[A-Za-z0-9]{10,}")
 LOGO = r"""   .-~~~-.   .-~~~-.
