@@ -2,7 +2,7 @@
 # Prueba real de Inferencia Infinity desde Android/Termux.
 set -Eeuo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 MODULES="$ROOT/01_IA_Internas"
 export PYTHONPATH="$MODULES${PYTHONPATH:+:$PYTHONPATH}"
 export INFINITY_N_CTX="${INFINITY_N_CTX:-1024}"
