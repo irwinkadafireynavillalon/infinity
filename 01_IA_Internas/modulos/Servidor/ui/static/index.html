@@ -6,6 +6,16 @@
     <title>Infinity — Orquestador IA</title>
     <link rel="stylesheet" href="/static/style.css">
     <link rel="stylesheet" href="/static/kdf-theme.css">
+    <style>
+      .settings-tools-list{margin:10px 0 18px;padding:12px 14px;border:1px solid var(--border,#40354d);border-radius:12px}
+      .settings-tools-list h4{margin:0 0 8px}
+      .settings-tools-list ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+      .settings-tools-list li{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 0;border-bottom:1px solid rgba(160,160,180,.16)}
+      .settings-tools-list li:last-child{border-bottom:0}
+      .settings-tools-list a,.settings-tools-list button{font:inherit;text-align:left;color:inherit;background:transparent;border:0;padding:3px 0;text-decoration:none;cursor:pointer}
+      .settings-tools-list a{color:var(--accent,#e5c158)}
+      .settings-tools-list span{font-size:.82rem;opacity:.72}
+    </style>
     <!-- Marked.js para renderizar Markdown -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <!-- highlight.js para código -->
@@ -37,26 +47,12 @@
                     <summary><span class="accordion-summary-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span> Módulos de Infinity <span class="accordion-count" id="module-count">…</span></summary>
                     <div id="module-shortcuts" class="module-shortcuts"><p class="muted">Consultando módulos disponibles…</p></div>
                 </details>
-                <details class="sidebar-accordion">
-                    <summary><span class="accordion-summary-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0V8Zm7 10v3m-4 0h8"/></svg></span> Herramientas y conexiones <span class="accordion-count">5</span></summary>
-                    <div class="accordion-content">
-                        <button class="nav-link-btn" title="Conectar proveedores IA y administrar extensiones" onclick="window.open('/static/extensions.html','_blank','noopener')">
-                            <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 13 4-4M7 17l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M17 7l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0"/></svg></span> Extensiones y cuentas IA
-                        </button>
-                        <button class="nav-link-btn" title="Aplicaciones creadas y listas para instalar" onclick="window.open('http://127.0.0.1:3333/','_blank','noopener')">
-                            <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-2 13H5L3 8Z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg></span> Catálogo del servidor
-                        </button>
-                        <button class="nav-link-btn" title="Herramientas MCP, Skills y conexiones externas" onclick="window.open('http://127.0.0.1:4451/','_blank','noopener')">
-                            <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3m6 4V3M7 7h10v5a5 5 0 0 1-10 0V7Zm5 10v4m-4 0h8"/></svg></span> MCP · Skills · Tools
-                        </button>
-                        <button id="hub-toggle" class="nav-link-btn" title="RAG, documentos indexados, memoria y estado del cerebro">
-                            <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a3 3 0 0 0-5 2 3 3 0 0 0 0 5 3 3 0 0 0 2 5 3 3 0 0 0 5 3V5a3 3 0 0 0-2-1Zm6 0a3 3 0 0 1 5 2 3 3 0 0 1 0 5 3 3 0 0 1-2 5 3 3 0 0 1-5 3V5a3 3 0 0 1 2-1Z"/></svg></span> Centro IA · RAG · Memoria
-                        </button>
-                        <button id="settings-toggle" class="nav-link-btn" type="button" title="Ajustes de IA y conversación">
-                            <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8 1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z"/></svg></span> Ajustes de Infinity
-                        </button>
-                    </div>
-                </details>
+                <button id="hub-toggle" class="nav-link-btn" title="RAG, documentos indexados, memoria y estado del cerebro">
+                    <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a3 3 0 0 0-5 2 3 3 0 0 0 0 5 3 3 0 0 0 2 5 3 3 0 0 0 5 3V5a3 3 0 0 0-2-1Zm6 0a3 3 0 0 1 5 2 3 3 0 0 1 0 5 3 3 0 0 1-2 5 3 3 0 0 1-5 3V5a3 3 0 0 1 2-1Z"/></svg></span> Centro IA · RAG · Memoria
+                </button>
+                <button id="settings-toggle" class="nav-link-btn" type="button" title="Ajustes de IA, herramientas y conexiones">
+                    <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8 1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z"/></svg></span> Ajustes de Infinity
+                </button>
             </div>
 
             <div class="sidebar-footer" style="display:none;">
@@ -93,6 +89,14 @@
             <section id="settings-panel" class="drawer-panel hidden">
                 <div class="drawer-inner">
                     <h3>⚙ Ajustes de Infinity</h3>
+                    <section class="settings-tools-list" aria-label="Herramientas y conexiones">
+                        <h4>Herramientas y conexiones</h4>
+                        <ul>
+                            <li><a href="/static/extensions.html">Caja de herramientas · extensiones y módulos</a><span>Administrar herramientas instaladas y proponer nuevas capacidades.</span></li>
+                            <li><a href="http://127.0.0.1:4451/" target="_blank" rel="noopener">Conexiones MCP · Skills · Tools</a><span>Consultar las herramientas disponibles y sus conexiones.</span></li>
+                            <li><button id="self-review-btn" type="button">¿Qué le falta a Infinity?</button><span id="self-review-status" aria-live="polite">Analiza capacidades reales y muestra recomendaciones.</span></li>
+                        </ul>
+                    </section>
                     <div class="settings-grid">
                         <label>Proveedor de IA:
                             <select id="chat-provider" class="chat-provider-select" aria-label="Proveedor de IA">
