@@ -151,6 +151,8 @@ def applications(
     include_system: bool = Query(default=True),
     category: str = Query(default="all", pattern="^(all|system|user|disabled|hidden)$"),
     device_id: str = Query(default="auto", max_length=128),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=200, ge=1, le=500),
 ):
     serial = _adb_serial(device_id)
     if not serial:
@@ -184,8 +186,9 @@ def applications(
         for index, match in enumerate(matches):
             block_end = matches[index + 1].start() if index + 1 < len(matches) else len(dump_all["output"])
             package_blocks[match.group(1)] = dump_all["output"][match.end():block_end]
+    candidate_packages = packages if category == "hidden" else packages[offset:offset + limit]
     apps = []
-    for package in packages[:200]:
+    for package in candidate_packages:
         details = package_blocks.get(package, "")
         version_name = re.search(r"versionName=([^\s]+)", details)
         version_code = re.search(r"versionCode=(\d+)", details)
@@ -200,9 +203,15 @@ def applications(
                      "details_available": bool(details)})
     if category == "hidden":
         apps = [item for item in apps if item["hidden"]]
+        total = len(apps)
+        apps = apps[offset:offset + limit]
+    else:
+        total = len(packages)
+    next_offset = offset + len(apps) if offset + len(apps) < total else None
     return {"available": True, "source": "adb", "device_id": serial,
-            "category": category, "count": len(apps), "returned": len(apps), "apps": apps,
-            "include_system": include_system}
+            "category": category, "count": total, "offset": offset,
+            "limit": limit, "returned": len(apps), "next_offset": next_offset,
+            "apps": apps, "include_system": include_system}
 
 
 @app.post("/apps/uninstall")
