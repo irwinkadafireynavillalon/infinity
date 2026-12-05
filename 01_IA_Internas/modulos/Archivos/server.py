@@ -34,7 +34,7 @@ HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name=
 let current='';async function browse(path=''){const r=await fetch('/browse?path='+encodeURIComponent(path));const d=await r.json();if(!r.ok)throw new Error(d.detail||'Error');current=d.path;document.getElementById('root').textContent='Raíz: '+d.root;document.getElementById('path').textContent='/'+current;const box=document.getElementById('entries');box.replaceChildren();if(current){const up=document.createElement('button');up.textContent='↑ Subir';up.onclick=()=>browse(current.split('/').slice(0,-1).join('/'));box.append(up)}for(const item of d.entries){const row=document.createElement('div');row.className='entry';const label=document.createElement('span');label.textContent=(item.is_dir?'📁 ':'📄 ')+item.name;const btn=document.createElement('button');btn.textContent=item.is_dir?'Abrir':'Vista previa';btn.onclick=()=>item.is_dir?browse(item.path):read(item.path);row.append(label,btn);box.append(row)}}
 async function read(path){const r=await fetch('/read?path='+encodeURIComponent(path));const d=await r.json();document.getElementById('preview').textContent=r.ok?d.content:(d.detail||'No se pudo leer el archivo')}
 browse().catch(e=>document.getElementById('entries').textContent=e.message);
-</script><script src="http://127.0.0.1:4445/static/module-assistant.js" data-module="files" data-label="Archivos"></script></body></html>"""
+</script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="files";s.dataset.label="Archivos";document.head.appendChild(s)})();</script></body></html>"""
 
 @app.get("/", response_class=HTMLResponse)
 def home():
