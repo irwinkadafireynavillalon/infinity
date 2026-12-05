@@ -25,14 +25,31 @@ class NativeEngineTests(unittest.TestCase):
         self.assertIn("<start_of_turn>model", gemma)
 
     def test_cli_command_is_bounded_and_has_model(self):
-        command = engine.cli_command("llama-cli", Path("/models/test.gguf"),
-                                     [{"role": "user", "content": "Hola"}],
-                                     {"max_tokens": 99999, "threads": 0, "n_ctx": 1})
+        with patch.object(engine, "supported_cli_flags", return_value=frozenset({"--single-turn"})):
+            command = engine.cli_command("llama-cli", Path("/models/test.gguf"),
+                                         [{"role": "user", "content": "Hola"}],
+                                         {"max_tokens": 99999, "threads": 0, "n_ctx": 1})
         self.assertEqual(command[0], "llama-cli")
         self.assertIn("/models/test.gguf", command)
         self.assertIn("8192", command)
         self.assertIn("512", command)
         self.assertIn("1", command)
+        self.assertIn("--single-turn", command)
+        self.assertNotIn("-no-cnv", command)
+
+    def test_legacy_cli_flag_is_selected_when_supported(self):
+        with patch.object(engine, "supported_cli_flags", return_value=frozenset({"-no-cnv"})):
+            command = engine.cli_command("llama-cli", Path("/models/test.gguf"),
+                                         [{"role": "user", "content": "Hola"}], {})
+        self.assertIn("-no-cnv", command)
+        self.assertNotIn("--single-turn", command)
+
+    def test_unknown_cli_version_uses_no_unsupported_flag(self):
+        with patch.object(engine, "supported_cli_flags", return_value=frozenset()):
+            command = engine.cli_command("llama-cli", Path("/models/test.gguf"),
+                                         [{"role": "user", "content": "Hola"}], {})
+        self.assertNotIn("-no-cnv", command)
+        self.assertNotIn("--single-turn", command)
 
     @patch.object(engine.subprocess, "run")
     def test_run_cli_returns_generated_text(self, run):

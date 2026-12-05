@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -38,6 +40,27 @@ def has_python_binding() -> bool:
 
 def legacy_server_allowed() -> bool:
     return os.getenv("INFINITY_ALLOW_LEGACY_LLAMA_SERVER", "0").strip().lower() in {"1", "true", "yes", "on"}
+
+
+@lru_cache(maxsize=16)
+def supported_cli_flags(executable: str) -> frozenset[str]:
+    """Detecta opciones reales del binario instalado; evita flags incompatibles entre versiones."""
+    try:
+        result = subprocess.run(
+            [executable, "--help"], stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace",
+            timeout=8, check=False,
+        )
+        help_text = result.stdout or ""
+    except (OSError, subprocess.SubprocessError):
+        return frozenset()
+    flags = set()
+    if re.search(r"(?<![\w-])--single-turn(?![\w-])", help_text):
+        flags.add("--single-turn")
+    if re.search(r"(?<![\w-])-no-cnv(?![\w-])", help_text):
+        flags.add("-no-cnv")
+    return frozenset(flags)
 
 
 def format_prompt(messages: list[dict[str, Any]], model_name: str) -> str:
@@ -85,12 +108,19 @@ def cli_command(executable: str, model: Path, messages: list[dict[str, Any]], op
     temperature = max(0.0, min(float(options.get("temperature", 0.7)), 2.0))
     top_p = max(0.01, min(float(options.get("top_p", 0.95)), 1.0))
     prompt = format_prompt(messages, model.name)
-    return [
+    command = [
         executable, "-m", str(model), "-p", prompt,
         "-n", str(max_tokens), "-c", str(context), "-t", str(threads),
         "--temp", str(temperature), "--top-p", str(top_p),
-        "--no-display-prompt", "--simple-io", "-no-cnv",
+        "--no-display-prompt", "--simple-io",
     ]
+    flags = supported_cli_flags(executable)
+    # Las versiones de llama.cpp de Termux no comparten el mismo nombre.
+    if "--single-turn" in flags:
+        command.append("--single-turn")
+    elif "-no-cnv" in flags:
+        command.append("-no-cnv")
+    return command
 
 
 def run_cli(executable: str, model: Path, messages: list[dict[str, Any]], options: dict[str, Any]) -> str:
