@@ -197,7 +197,7 @@ async def chat(request: Request):
     rag_snippets: list[str] = []
     rag_warning: str | None = None
     self_review_requested = bool(re.search(
-        r"\\b(que te falta|qué te falta|que te hace falta|qué te hace falta|qué necesitas|que necesitas|que herramientas te faltan|qué herramientas te faltan|como puedes mejorar|cómo puedes mejorar|automejora|auto.?evaluaci[oó]n)\\b",
+        r"\b(que te falta|qué te falta|que te hace falta|qué te hace falta|qué necesitas|que necesitas|que herramientas te faltan|qué herramientas te faltan|como puedes mejorar|cómo puedes mejorar|automejora|auto.?evaluaci[oó]n)\b",
         str(last_user_text), re.I
     ))
     self_review_instruction = ""
