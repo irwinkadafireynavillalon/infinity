@@ -238,12 +238,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // ── Unified brain capability overview ─────────────────
     const capabilityPanel = document.getElementById('brain-capabilities');
+    const readApiJson = async (response) => {
+        const raw = await response.text();
+        let data;
+        try { data = raw ? JSON.parse(raw) : {}; }
+        catch { throw new Error('El servidor devolvió una respuesta no JSON (HTTP ' + response.status + '): ' + raw.slice(0, 180)); }
+        if (!response.ok) throw new Error(data.detail || data.message || ('HTTP ' + response.status));
+        return data;
+    };
     const refreshBrainCapabilities = async () => {
         if (!capabilityPanel) return;
         try {
             const response = await fetch('/orchestrator/status', { signal: AbortSignal.timeout(4000) });
             if (!response.ok) throw new Error('HTTP ' + response.status);
-            const data = await response.json();
+            const data = await readApiJson(response);
             capabilityPanel.replaceChildren();
             const heading = document.createElement('strong');
             heading.textContent = 'Estado del cerebro Infinity';
@@ -268,7 +276,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
             capabilityPanel.appendChild(list);
         } catch (error) {
-            capabilityPanel.textContent = 'No se pudo consultar el estado del cerebro. ' + String(error.message || error);
+            capabilityPanel.textContent = 'Estado del cerebro parcialmente disponible. ' + String(error.message || error);
         }
     };
     refreshBrainCapabilities();
@@ -1438,7 +1446,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         hubContent.innerHTML = '<div class="hub-card">Cargando…</div>';
         try {
             if (tab === 'rag') {
-                const st = await (await fetch('/rag/stats')).json();
+                const st = await readApiJson(await fetch('/rag/stats'));
                 hubContent.innerHTML = `
                     <div class="hub-card">
                         <strong>Vectores:</strong> ${st.vector_store.count} · <strong>Dimensiones:</strong> ${(st.vector_store.dimensions || []).join(', ') || '—'} · <strong>Documentos Memoria:</strong> ${st.memory_documents}
@@ -1458,18 +1466,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const text = document.getElementById('rag-text').value.trim();
                     const id = document.getElementById('rag-id').value.trim() || undefined;
                     if (!text) return;
-                    const r = await (await fetch('/rag/ingest', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id, text }) })).json();
+                    const r = await readApiJson(await fetch('/rag/ingest', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id, text }) }));
                     document.getElementById('rag-out').textContent = `✅ Indexado (${r.id}) con ${r.embedding_model}. Total vectores: ${r.vector_stats.count}`;
                 };
                 document.getElementById('rag-q-btn').onclick = async () => {
                     const query = document.getElementById('rag-q').value.trim();
                     if (!query) return;
-                    const r = await (await fetch('/rag/query', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ query }) })).json();
+                    const r = await readApiJson(await fetch('/rag/query', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ query }) }));
                     document.getElementById('rag-out').innerHTML = `<strong>Modelo Embeddings:</strong> ${escHtml(r.embedding_model)}<br>`
                         + (r.vector_results || []).map(v => `• [${v.score}] <b>${escHtml(v.id)}</b>: ${escHtml(v.text.slice(0, 140))}`).join('<br>') || 'Sin resultados';
                 };
             } else if (tab === 'memory') {
-                const mem = await (await fetch('/memory/list')).json();
+                const mem = await readApiJson(await fetch('/memory/list'));
                 hubContent.innerHTML = `
                     <div class="hub-row">
                         <input id="mem-text" class="hub-input" placeholder="Guardar dato en memoria persistente FTS5...">
@@ -1490,12 +1498,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 document.getElementById('mem-q-btn').onclick = async () => {
                     const query = document.getElementById('mem-q').value.trim();
                     if (!query) return;
-                    const r = await (await fetch('/memory/search', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ query }) })).json();
+                    const r = await readApiJson(await fetch('/memory/search', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ query }) }));
                     document.getElementById('mem-out').innerHTML = (r.results || []).map(x => `• <b>${escHtml(x.id)}</b>: ${x.snippet || escHtml(x.content)}`).join('<br>') || 'Sin coincidencias';
                 };
             } else if (tab === 'media') {
                 const base = 'http://127.0.0.1:4447';
-                const profile = await (await fetch(base + '/learning/profile')).json();
+                const profile = await readApiJson(await fetch(base + '/learning/profile'));
                 const learning = profile.learning || {};
                 hubContent.innerHTML = `
                     <div class="hub-card">
@@ -1533,12 +1541,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                             notes: document.getElementById('media-notes').value.trim()
                         })
                     });
-                    const result = await response.json();
+                    const result = await readApiJson(response);
                     status.textContent = response.ok ? '✅ Aprendizaje guardado. Infinity usará estas preferencias como contexto.' : '❌ ' + (result.detail || 'No se pudo guardar.');
                     if (response.ok) renderHubTab('media');
                 };
             } else if (tab === 'mcp') {
-                const mcp = await (await fetch('/mcp/status')).json();
+                const mcp = await readApiJson(await fetch('/mcp/status'));
                 const rows = Object.entries(mcp.services || {}).map(([k, v]) => `
                     <div class="hub-card hub-row" style="justify-content:space-between;">
                         <span><b>${escHtml(v.label)}</b> (:${v.port}) — <span class="${v.status === 'online' ? 'hub-badge-ok' : 'hub-badge-off'}">${v.status}</span></span>
@@ -1557,7 +1565,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     };
                 });
             } else if (tab === 'obs') {
-                const obs = await (await fetch('/observability')).json();
+                const obs = await readApiJson(await fetch('/observability'));
                 const events = (obs.recent_events || []).slice(0, 8).map(e => `• [${e.ts}] <b>${escHtml(e.kind)}</b> (${escHtml(e.model || '-')}, ${e.latency_ms ?? '-'}ms): ${escHtml(e.detail)}`).join('<br>');
                 hubContent.innerHTML = `
                     <div class="hub-card">
@@ -1569,7 +1577,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <div class="hub-card">${events || 'Sin eventos aún.'}</div>
                 `;
             } else if (tab === 'auto') {
-                const data = await (await fetch('/automation/tasks')).json();
+                const data = await readApiJson(await fetch('/automation/tasks'));
                 hubContent.innerHTML = (data.tasks || []).map(t => `
                     <div class="hub-card hub-row" style="justify-content:space-between;">
                         <div>
@@ -1582,7 +1590,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 hubContent.querySelectorAll('.auto-run').forEach(btn => {
                     btn.onclick = async () => {
                         btn.disabled = true; btn.textContent = '⏳...';
-                        const res = await (await fetch('/automation/run', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ task_id: btn.dataset.id }) })).json();
+                        const res = await readApiJson(await fetch('/automation/run', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ task_id: btn.dataset.id }) }));
                         addMessage(`⚡ Automatización **${btn.dataset.id}** ejecutada:\n\`\`\`json\n${JSON.stringify(res.result, null, 2)}\n\`\`\``, 'bot');
                         renderHubTab('auto');
                     };
