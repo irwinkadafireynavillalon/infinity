@@ -160,6 +160,21 @@ def app_action(req: AppAction):
     if not req.confirm:
         raise HTTPException(status_code=400, detail="Confirma explícitamente esta acción.")
     serial = _serial(req.device_id)
+    if req.action in {"disable", "uninstall"}:
+        system_packages = _run(["adb", "-s", serial, "shell", "pm", "list", "packages", "-s"], 12)
+        installed_system = {line.split(":", 1)[-1].strip() for line in system_packages.get("output", "").splitlines() if line.startswith("package:")}
+        protected = {
+            "android", "com.android.systemui", "com.android.settings",
+            "com.android.providers.settings", "com.android.packageinstaller",
+            "com.google.android.packageinstaller", "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller", "com.android.phone",
+            "com.android.server.telecom", "com.android.providers.media",
+            "com.android.providers.downloads"
+        }
+        if package in protected:
+            raise HTTPException(status_code=403, detail="Infinity protege este componente esencial de Android para evitar dejar el dispositivo sin interfaz, telefonía o instalador.")
+        if not system_packages["ok"]:
+            raise HTTPException(status_code=502, detail="No se pudo verificar si el paquete pertenece al sistema; operación cancelada.")
     commands = {
         "force-stop": ["adb", "-s", serial, "shell", "am", "force-stop", package],
         "disable": ["adb", "-s", serial, "shell", "pm", "disable-user", "--user", "0", package],
