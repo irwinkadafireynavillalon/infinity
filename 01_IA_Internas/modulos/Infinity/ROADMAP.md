@@ -1,6 +1,6 @@
 # Infinity · Hoja de ruta viva
 
-Última actualización: 2026-12-04  
+Última actualización: 2026-12-05  
 Rama de trabajo: `main`  
 Regla: no declarar una función como verificada hasta comprobarla en el dispositivo o entorno donde se ejecuta.
 
@@ -15,8 +15,9 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 | Media | 4447 | Generación/edición de imagen y vídeo, visión y aprendizaje por feedback |
 | Seguridad | 4448 | Nueva interfaz de observabilidad, auditoría y estado de servicios |
 | Sistema | 4449 | Nueva interfaz para automatizaciones con confirmación en tareas destructivas |
-| Archivos | 4450 | Nuevo explorador, vista previa y descarga dentro de una raíz permitida |
+| Archivos | 4450 | Explorador con vista previa, descarga y operaciones confirmadas dentro de una raíz permitida |
 | MCP · Skills · Tools | 4451 | Catálogo de herramientas MCP y skills |
+| Terminal local compartida | 4454 | Consola local con sesiones, historial, directorio persistente y detección del toolchain |
 | llama-server interno | 4452 | Backend privado del motor de inferencia cuando se usa el ejecutable nativo |
 | Memoria · RAG | 4453 | Nueva interfaz para consultar, guardar y listar memoria local |
 | Portal / catálogo | 3333 | Catálogo de aplicaciones; su acceso visual se mantiene desde Studio |
@@ -58,8 +59,8 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 
 ## Gestión de servicios
 
-- `service_manager start-core`: inicia Inferencia, Chat Infinity y el catálogo MCP.
-- `service_manager start-modules`: inicia Taller, Studio, Media, Seguridad, Sistema, Archivos, Memoria y Portal.
+- `service_manager start-core`: inicia Inferencia, Chat Infinity, el catálogo MCP y la Terminal local compartida.
+- `service_manager start-modules`: inicia Taller, Studio, Media, Seguridad, Sistema, Archivos, Memoria y Portal. Terminal se inicia como servicio del núcleo, no como servidor MCP.
 - `service_manager stop-modules`: detiene los módulos administrados.
 - El instalador de Termux prepara las dependencias nativas y Python, inicia los servicios principales y después intenta iniciar las interfaces de todos los módulos.
 - NumPy y Pillow se conservan como paquetes nativos en Termux; en plataformas de escritorio se instalan desde Python junto con psutil.
@@ -78,7 +79,7 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 ## Límites actuales que no deben ocultarse
 
 - Seguridad ofrece observabilidad y auditoría; no es todavía un sistema integral de protección, antivirus o firewall.
-- Archivos es de solo lectura en esta primera versión: no elimina ni sobrescribe archivos.
+- Archivos permite crear carpetas, copiar, mover, renombrar y eliminar con confirmación; permite escribir texto con respaldo antes de reemplazar. Sigue limitado a la raíz autorizada y no tiene acceso irrestricto a Android.
 - Taller mantiene las operaciones de flasheo, desbloqueo y borrado deshabilitadas.
 - Sistema ejecuta las automatizaciones declaradas; la limpieza de archivos requiere confirmación.
 - La presencia de una interfaz o de un endpoint no significa que el servicio haya sido probado en todos los dispositivos.
@@ -217,3 +218,17 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - El chat deriva encargos de construcción, integración, modificación y reparación a la cola SQLite persistente. Los estados se publican por `/ws/tasks`; las tareas interrumpidas no se repiten a ciegas.
 - Se amplió el runtime para exponer el catálogo y las operaciones de lectura/escritura con respaldo de Studio, además de los inventarios y diagnósticos reales de Taller.
 - KDF-Studio Android apunta a Infinity 4445 y al motor 4444, incorpora WebSockets de tareas/voz y un servicio foreground de monitorización. La APK no se declara compilada ni probada hasta ejecutar Gradle con SDK y probar en el dispositivo.
+
+
+## Avance directo en main · Terminal y módulos · 2026-12-05
+
+- Terminal local compartida registrada como servicio FastAPI en 4454. Se inicia junto al núcleo; no crea un segundo MCP y deja intacto termux-mcp externo en 8080.
+- La Terminal web mantiene identificador de sesión, carpeta de trabajo e historial local; ejecuta comandos explícitos con el usuario que inició Infinity, limita el directorio de trabajo a las raíces autorizadas y detecta Python, Node, Java/Kotlin, Gradle, Android SDK, ADB/Fastboot, compiladores y multimedia. No es todavía un PTY interactivo ni conserva variables de shell entre comandos.
+- El asistente flotante de los módulos incluye acceso directo a la misma Terminal local.
+- Se eliminó la tabla duplicada de puertos en `Terminal/terminal.py`; el estado y los comandos de servicio usan el registro central.
+- Archivos (4450) incorpora rutas de API confirmadas para crear carpetas, renombrar, copiar, mover, eliminar y escribir texto con respaldo previo. Se rechazan rutas fuera de la raíz y enlaces simbólicos en las operaciones destructivas. La UI expone crear, renombrar, copiar, mover y eliminar.
+- Sistema (4449) incorpora lectura real de memoria/swap desde `/proc`, almacenamiento del usuario, batería mediante Termux:API cuando está instalada e inventario de paquetes mediante ADB autorizado. No simula métricas ni afirma listar aplicaciones cuando no hay acceso.
+- Taller (4442) amplía su diagnóstico de solo lectura con comandos Termux:API para estado de batería, información de cámaras, sensores, Wi-Fi y red celular. Ubicación y grabación no se activan automáticamente.
+- Seguridad (4448) añade auditoría de interfaces, rutas, DNS de Android, modo DNS privado, interfaz VPN detectada y conexión Wi-Fi cuando el sistema la expone. Sigue siendo monitor/auditor de lectura, no firewall ni garantía anti-rastreo.
+- El instalador Termux incorpora JDK 21, Gradle, Android SDK, Android Tools, ADB/Fastboot, apksigner, D8, zipalign y GitHub CLI. El entorno expone ANDROID_HOME, ANDROID_SDK_ROOT, JAVA_HOME y build-tools nativos de Termux. La disponibilidad real depende del repositorio Termux, ABI, almacenamiento y permisos.
+- Validación externa: GitHub Actions creó ejecuciones para estos commits, pero el job termina antes de asignar runner (`runner_id=0`, sin pasos ejecutados). No cuenta como prueba de sintaxis ni de runtime. Sigue pendiente iniciar los servicios en el teléfono y comprobar las APIs con las herramientas instaladas.
