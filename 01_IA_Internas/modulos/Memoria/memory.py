@@ -46,7 +46,7 @@ def add_document(doc_id: str, content: str):
     with _LOCK:
         # No se purgan documentos antiguos automáticamente: se rechaza la nueva
         # escritura si no cabe y se conserva íntegra la memoria existente.
-        if _current_store_size() + incoming_bytes + 4096 > MAX_SIZE_BYTES:
+        if _current_store_size() + incoming_bytes + 16384 > MAX_SIZE_BYTES:
             raise ValueError(
                 f"Memoria textual llena: la cuota es {MAX_SIZE_BYTES} bytes. "
                 "No se borró ningún documento; libera espacio de forma manual o aumenta INFINITY_MEMORY_MAX_BYTES."
