@@ -163,9 +163,11 @@ def _github_request(url: str, token: str) -> dict:
 
 def sync_github() -> dict[str, Any]:
     try:
-        token = get_credential("github_account")
+        token = get_credential("github_account") or os.getenv("GITHUB_TOKEN", "").strip()
     except VaultUnavailable as exc:
-        raise RuntimeError(f"Bóveda GitHub no disponible: {exc}") from exc
+        token = os.getenv("GITHUB_TOKEN", "").strip()
+        if not token:
+            raise RuntimeError(f"Bóveda GitHub no disponible: {exc}") from exc
     if not token:
         raise RuntimeError("GitHub no está vinculado. Conecta GitHub desde Ajustes → Integraciones y autoriza acceso a repositorios.")
     latest = _github_request(f"https://api.github.com/repos/{GITHUB_REPO}/commits/{BRANCH}", token)
