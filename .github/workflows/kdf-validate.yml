@@ -45,7 +45,7 @@ jobs:
           from modulos.Infinity.orchestrator import CAPABILITIES, plan_request
           from modulos.Infinity.extension_manager import capability_owner, module_supports_capability, extension_catalog
           assert REGISTRY["product"] == "Infinity"
-          assert {"foundation_models", "inference", "agents", "rag", "embeddings", "mcp", "observability", "memory", "automation", "vector_database", "programming", "research", "media", "productivity", "file_management", "app_development", "device_diagnostics"} <= set(CAPABILITIES)
+          assert {"foundation_models", "inference", "agents", "rag", "embeddings", "mcp", "observability", "memory", "automation", "vector_database", "programming", "research", "media", "productivity", "file_management", "app_development", "device_diagnostics", "agent_tools", "task_supervisor", "evidence", "offline_cache", "learning", "task_queue", "model_registry"} <= set(CAPABILITIES)
           assert SERVICES["inference"]["port"] == 4444
           assert SERVICES["infinity"]["port"] == 4445
           assert SERVICES["mcp_catalog"]["external_dependency"]["port"] == 8080
