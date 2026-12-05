@@ -15,7 +15,7 @@ MODULOS_DIR = Path(__file__).resolve().parent.parent
 
 class ToolCallRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
-    arguments: dict = {}
+    arguments: dict = Field(default_factory=dict)
     confirm: bool = False
 
 
