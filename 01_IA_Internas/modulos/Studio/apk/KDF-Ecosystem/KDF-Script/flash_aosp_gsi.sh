@@ -1,19 +1,15 @@
 #!/usr/bin/env bash
-# scripts/flash_aosp_gsi.sh - Flasheador de Imágenes GSI AOSP (Treble arm64_ab)
-set -e
-echo "=========================================================="
-echo " [KDF-LuX] FLASHEADOR GSI TREBLE AOSP (Android 15/16/17)  "
-echo "=========================================================="
-TARGET_IMG="${1:-system.img}"
-
-echo "[*] Comprobando entorno FastbootD..."
-if command -v fastboot >/dev/null 2>&1; then
-    fastboot getvar is-userspace 2>&1 || true
-    echo "[*] Para instalar AOSP GSI en equipos con particiones dinámicas A/B:"
-    echo " 1. fastboot reboot fastboot"
-    echo " 2. fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img"
-    echo " 3. fastboot flash system $TARGET_IMG"
-    echo " 4. fastboot reboot"
-else
-    echo "Fastboot no encontrado en el PATH."
-fi
+# KDF · diagnóstico Fastboot de AOSP/GSI. No flashea imágenes.
+set -Eeuo pipefail
+command -v fastboot >/dev/null 2>&1 || { echo "ERROR: Fastboot no está instalado." >&2; exit 127; }
+devices=$(fastboot devices)
+device=$(printf '%s\n' "$devices" | awk 'NF {print $1; exit}')
+[ -n "$device" ] || { echo "ERROR: no hay dispositivo Fastboot." >&2; exit 1; }
+for variable in product is-userspace current-slot unlocked; do
+    if output=$(fastboot getvar "$variable" 2>&1); then printf '%s\n' "$output"; else
+        echo "ERROR: fastboot getvar $variable falló." >&2
+        printf '%s\n' "$output" >&2
+        exit 1
+    fi
+done
+echo "Diagnóstico completado; no se escribió ninguna partición."
