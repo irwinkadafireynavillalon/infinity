@@ -169,6 +169,40 @@ class AgentToolRuntimeTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     runtime._plan_autonomous("Haz algo no permitido.")
 
+    def test_security_system_and_files_adapters_use_registered_services(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = AgentToolRuntime(
+                EvidenceStore(Path(directory) / "evidence"),
+                LearningStore(Path(directory) / "learning.sqlite3"),
+            )
+            with patch("modulos.Infinity.agent_runtime._get_json", return_value={"ok": True}) as get_json:
+                runtime.specs["security.network"]["handler"]({})
+                get_json.assert_called_with("security", "/network")
+                runtime.specs["files.browse"]["handler"]({"path": "Documentos/proyecto"})
+                get_json.assert_called_with("files", "/browse?path=Documentos/proyecto")
+                runtime.specs["system.task_plan"]["handler"]({"task_id": "check_mcp_health"})
+                get_json.assert_called_with("system", "/tasks/check_mcp_health/plan")
+
+            with patch("modulos.Infinity.agent_runtime._post_json", return_value={"status": "ok"}) as post_json:
+                runtime.specs["files.write"]["handler"]({
+                    "path": "notas/prueba.txt", "content": "contenido", "overwrite": True,
+                })
+                args, kwargs = post_json.call_args
+                self.assertEqual(args[0:2], ("files", "/write"))
+                self.assertEqual(args[2], {
+                    "path": "notas/prueba.txt", "content": "contenido",
+                    "overwrite": True, "confirm": True,
+                })
+                runtime.specs["system.run_task"]["handler"]({
+                    "task_id": "check_mcp_health", "plan_token": "token-de-prueba",
+                })
+                args, kwargs = post_json.call_args
+                self.assertEqual(args[0:2], ("system", "/tasks/check_mcp_health/run"))
+                self.assertEqual(args[2], {"confirm": True, "plan_token": "token-de-prueba"})
+                self.assertEqual(kwargs.get("timeout"), 1200)
+
     def test_unknown_tool_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             runtime = AgentToolRuntime(EvidenceStore(Path(directory) / 'evidence'), LearningStore(Path(directory) / 'learning.sqlite3'))
