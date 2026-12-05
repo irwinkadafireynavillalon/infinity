@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 import os
+import shutil
+import tempfile
+import time
 from pathlib import Path
+
+from pydantic import BaseModel, Field
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse
@@ -26,6 +31,39 @@ def _safe_path(relative: str = "") -> Path:
     if candidate != root and root not in candidate.parents:
         raise HTTPException(status_code=403, detail="La ruta solicitada sale del directorio permitido.")
     return candidate
+
+
+
+class CreateFolderRequest(BaseModel):
+    parent: str = ""
+    name: str = Field(min_length=1, max_length=120)
+    confirm: bool = False
+
+
+class RenameRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=2048)
+    new_name: str = Field(min_length=1, max_length=120)
+    confirm: bool = False
+
+
+class TransferRequest(BaseModel):
+    source: str = Field(min_length=1, max_length=2048)
+    destination: str = Field(min_length=1, max_length=2048)
+    confirm: bool = False
+
+
+class DeleteRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=2048)
+    recursive: bool = False
+    confirm: bool = False
+
+
+class WriteRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=2048)
+    content: str = Field(max_length=1_000_000)
+    overwrite: bool = False
+    confirm: bool = False
+
 
 HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Infinity Archivos</title>
 <style>
@@ -81,6 +119,138 @@ def download(path: str = Query(...)):
     if not target.is_file():
         raise HTTPException(status_code=404, detail="No se encontró el archivo.")
     return FileResponse(target, filename=target.name)
+
+
+
+def _mutation_target(relative: str) -> Path:
+    root = _root()
+    raw = root / relative
+    if raw.is_symlink():
+        raise HTTPException(status_code=403, detail="No se permiten operaciones sobre enlaces simbólicos.")
+    return _safe_path(relative)
+
+
+def _require_confirm(confirm: bool) -> None:
+    if not confirm:
+        raise HTTPException(status_code=400, detail="Confirma explícitamente esta modificación de archivos.")
+
+
+@app.post("/mkdir")
+def create_folder(req: CreateFolderRequest):
+    _require_confirm(req.confirm)
+    if req.name in {".", ".."} or Path(req.name).name != req.name or "/" in req.name or "\\\\" in req.name:
+        raise HTTPException(status_code=422, detail="El nombre de carpeta no es válido.")
+    parent = _mutation_target(req.parent) if req.parent else _root()
+    if not parent.is_dir():
+        raise HTTPException(status_code=404, detail="La carpeta contenedora no existe.")
+    target = _safe_path((Path(req.parent) / req.name).as_posix())
+    if target.exists():
+        raise HTTPException(status_code=409, detail="Ya existe un elemento con ese nombre.")
+    target.mkdir()
+    return {"status": "created", "path": target.relative_to(_root()).as_posix()}
+
+
+@app.post("/rename")
+def rename_item(req: RenameRequest):
+    _require_confirm(req.confirm)
+    if req.new_name in {".", ".."} or Path(req.new_name).name != req.new_name or "/" in req.new_name or "\\\\" in req.new_name:
+        raise HTTPException(status_code=422, detail="El nuevo nombre no es válido.")
+    source = _mutation_target(req.path)
+    if not source.exists() or source == _root():
+        raise HTTPException(status_code=404, detail="No existe el elemento que intentas renombrar.")
+    destination = source.with_name(req.new_name)
+    if destination.exists():
+        raise HTTPException(status_code=409, detail="Ya existe un elemento con ese nombre.")
+    source.rename(destination)
+    return {"status": "renamed", "path": destination.relative_to(_root()).as_posix()}
+
+
+def _transfer(source_value: str, destination_value: str, move: bool):
+    source = _mutation_target(source_value)
+    destination = _safe_path(destination_value)
+    if not source.exists() or source == _root():
+        raise HTTPException(status_code=404, detail="No existe el origen o no está permitido operar sobre la raíz.")
+    if destination.exists():
+        raise HTTPException(status_code=409, detail="El destino ya existe; no se sobrescribió nada.")
+    if not destination.parent.is_dir():
+        raise HTTPException(status_code=404, detail="La carpeta de destino no existe.")
+    if source.is_dir():
+        if source == destination or source in destination.parents:
+            raise HTTPException(status_code=400, detail="No puedes copiar o mover una carpeta dentro de sí misma.")
+        if any(item.is_symlink() for item in source.rglob("*")):
+            raise HTTPException(status_code=403, detail="La carpeta contiene enlaces simbólicos; se canceló la operación.")
+    try:
+        if move:
+            shutil.move(str(source), str(destination))
+        elif source.is_dir():
+            shutil.copytree(source, destination)
+        else:
+            shutil.copy2(source, destination)
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"La operación no se completó: {exc}") from exc
+    return {"status": "moved" if move else "copied", "source": source_value,
+            "destination": destination.relative_to(_root()).as_posix()}
+
+
+@app.post("/copy")
+def copy_item(req: TransferRequest):
+    _require_confirm(req.confirm)
+    return _transfer(req.source, req.destination, False)
+
+
+@app.post("/move")
+def move_item(req: TransferRequest):
+    _require_confirm(req.confirm)
+    return _transfer(req.source, req.destination, True)
+
+
+@app.post("/delete")
+def delete_item(req: DeleteRequest):
+    _require_confirm(req.confirm)
+    target = _mutation_target(req.path)
+    if not target.exists() or target == _root():
+        raise HTTPException(status_code=404, detail="No existe el elemento o no está permitido borrar la raíz.")
+    if target.is_dir():
+        if req.recursive:
+            if any(item.is_symlink() for item in target.rglob("*")):
+                raise HTTPException(status_code=403, detail="La carpeta contiene enlaces simbólicos; se canceló la eliminación.")
+            shutil.rmtree(target)
+        else:
+            try:
+                target.rmdir()
+            except OSError as exc:
+                raise HTTPException(status_code=409, detail="La carpeta no está vacía. Solicita eliminación recursiva de forma explícita.") from exc
+    else:
+        target.unlink()
+    return {"status": "deleted", "path": req.path, "recursive": req.recursive}
+
+
+@app.post("/write")
+def write_text_file(req: WriteRequest):
+    _require_confirm(req.confirm)
+    target = _mutation_target(req.path)
+    if target == _root() or not target.parent.is_dir() or target.is_dir():
+        raise HTTPException(status_code=400, detail="La ruta de archivo no es válida.")
+    if target.exists() and not req.overwrite:
+        raise HTTPException(status_code=409, detail="El archivo ya existe; activa overwrite para reemplazarlo conscientemente.")
+    backup = None
+    if target.exists():
+        backup = target.with_name(target.name + ".bak-" + time.strftime("%Y%m%d-%H%M%S"))
+        shutil.copy2(target, backup)
+    fd, temporary = tempfile.mkstemp(prefix=target.name + ".", suffix=".tmp", dir=target.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(req.content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+    return {"status": "written", "path": target.relative_to(_root()).as_posix(),
+            "bytes": target.stat().st_size, "backup": backup.name if backup else None}
 
 @app.get("/health")
 def health():
