@@ -55,13 +55,34 @@ class AgentToolRuntimeTests(unittest.TestCase):
             self.assertIn("files.move", names)
             self.assertIn("files.delete", names)
             self.assertIn("files.write", names)
+            self.assertIn("memory.stats", names)
+            self.assertIn("memory.documents", names)
+            self.assertIn("memory.add_document", names)
+            self.assertIn("memory.vector_stats", names)
+            self.assertIn("memory.vectors", names)
+            self.assertIn("inference.status", names)
+            self.assertIn("inference.models", names)
+            self.assertIn("terminal.environment", names)
+            self.assertIn("terminal.files", names)
+            self.assertIn("portal.catalog", names)
+            self.assertIn("portal.services", names)
+            self.assertIn("portal.apps", names)
+            self.assertIn("portal.support_categories", names)
+            self.assertIn("portal.support_ticket", names)
+            self.assertIn("portal.create_support_ticket", names)
             tools_by_name = {item["name"]: item for item in runtime.list_tools()}
             for name in (
                 "system.run_task", "system.uninstall_user_app", "files.create_folder",
                 "files.rename", "files.copy", "files.move", "files.delete", "files.write",
+                "memory.add_document", "portal.create_support_ticket",
             ):
                 self.assertTrue(tools_by_name[name]["approval_required"], name)
-            for name in ("security.snapshot", "security.network", "system.task_plan", "files.browse", "files.read"):
+            for name in (
+                "security.snapshot", "security.network", "system.task_plan",
+                "files.browse", "files.read", "memory.stats", "memory.documents",
+                "terminal.environment", "terminal.files", "portal.catalog",
+                "portal.services", "portal.apps", "portal.support_categories", "portal.support_ticket",
+            ):
                 self.assertFalse(tools_by_name[name]["approval_required"], name)
 
     def test_natural_language_intent_only_routes_clear_read_only_queries(self):
@@ -202,6 +223,38 @@ class AgentToolRuntimeTests(unittest.TestCase):
                 self.assertEqual(args[0:2], ("system", "/tasks/check_mcp_health/run"))
                 self.assertEqual(args[2], {"confirm": True, "plan_token": "token-de-prueba"})
                 self.assertEqual(kwargs.get("timeout"), 1200)
+
+    def test_memory_portal_terminal_and_inference_adapters(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = AgentToolRuntime(
+                EvidenceStore(Path(directory) / "evidence"),
+                LearningStore(Path(directory) / "learning.sqlite3"),
+            )
+            with patch("modulos.Infinity.agent_runtime._get_json", return_value={"ok": True}) as get_json:
+                runtime.specs["memory.documents"]["handler"]({})
+                get_json.assert_called_with("memory", "/documents")
+                runtime.specs["terminal.files"]["handler"]({"path": "workspace/proyecto"})
+                get_json.assert_called_with("terminal", "/api/files?path=workspace/proyecto")
+                runtime.specs["portal.catalog"]["handler"]({"q": "KDF Studio"})
+                get_json.assert_called_with("portal", "/api/catalog?q=KDF%20Studio")
+                runtime.specs["inference.status"]["handler"]({})
+                get_json.assert_called_with("inference", "/health")
+
+            with patch("modulos.Infinity.agent_runtime._post_json", return_value={"status": "saved"}) as post_json:
+                runtime.specs["memory.add_document"]["handler"]({"id": "nota-1", "content": "contenido"})
+                args, _kwargs = post_json.call_args
+                self.assertEqual(args[0:2], ("memory", "/documents"))
+                self.assertEqual(args[2], {"id": "nota-1", "content": "contenido"})
+                runtime.specs["portal.create_support_ticket"]["handler"]({
+                    "category": "otro", "subject": "Prueba", "message": "Solicitud",
+                })
+                args, _kwargs = post_json.call_args
+                self.assertEqual(args[0:2], ("portal", "/api/support/tickets"))
+                self.assertEqual(args[2], {
+                    "category": "otro", "subject": "Prueba", "message": "Solicitud",
+                })
 
     def test_unknown_tool_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
