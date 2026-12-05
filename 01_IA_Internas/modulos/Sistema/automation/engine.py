@@ -103,9 +103,12 @@ def _cleanup_preview() -> dict:
                                   "modified": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(item.stat().st_mtime))})
             except OSError:
                 continue
-    return {"target": str(OUTPUTS_DIR), "older_than_hours": 24, "count": len(files),
-            "total_bytes": total_bytes, "files": files[:300],
-            "truncated": len(files) > 300, "note": "Solo archivos regulares directamente dentro de outputs; no recorre subdirectorios ni sigue enlaces."}
+    selected = files[:300]
+    selected_bytes = sum(item["size_bytes"] for item in selected)
+    return {"target": str(OUTPUTS_DIR), "older_than_hours": 24, "count": len(selected),
+            "eligible_count": len(files), "total_bytes": selected_bytes, "files": selected,
+            "truncated": len(files) > 300, "execution_limit": 300,
+            "note": "Solo se mostrarán y eliminarán hasta 300 archivos regulares directamente dentro de outputs; no recorre subdirectorios ni sigue enlaces."}
 
 
 def task_plan(task_id: str) -> dict:
