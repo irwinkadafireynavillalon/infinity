@@ -93,17 +93,24 @@ def app_permissions(package: str, device_id: str = Query(default="auto")):
     dump = _dump(serial, package)
     requested, granted = [], {}
     in_requested = False
+    in_runtime = False
     for line in dump.splitlines():
         value = line.strip()
         if value == "requested permissions:":
             in_requested = True
             continue
-        if in_requested and value.endswith(":") and not value.startswith("android.permission."):
+        if value == "runtime permissions:":
+            in_runtime = True
             in_requested = False
+            continue
+        if value.endswith(":") and not value.startswith("android.permission."):
+            in_requested = False
+            if value != "runtime permissions:":
+                in_runtime = False
         if in_requested and value.startswith("android.permission."):
             requested.append(value)
         match = re.match(r"(android\.permission\.[A-Z0-9_.]+):\s*granted=(true|false)", value)
-        if match:
+        if in_runtime and match:
             granted[match.group(1)] = match.group(2) == "true"
     ops = _run(["adb", "-s", serial, "shell", "cmd", "appops", "get", package], 8)
     return {
