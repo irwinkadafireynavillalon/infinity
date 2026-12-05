@@ -197,12 +197,12 @@ def start_core() -> list[dict]:
 
 def start_modules() -> list[dict]:
     """Inicia los módulos de usuario sin duplicar los servicios núcleo."""
-    module_ids = ("taller", "studio", "media", "security", "system", "files", "memory")
+    module_ids = ("taller", "studio", "media", "security", "system", "files", "memory", "portal")
     return [start(service_id) for service_id in module_ids if service_id in _services()]
 
 
 def stop_modules() -> list[dict]:
-    module_ids = ("taller", "studio", "media", "security", "system", "files", "memory")
+    module_ids = ("taller", "studio", "media", "security", "system", "files", "memory", "portal")
     return [stop(service_id) for service_id in module_ids if service_id in _services()]
 
 
