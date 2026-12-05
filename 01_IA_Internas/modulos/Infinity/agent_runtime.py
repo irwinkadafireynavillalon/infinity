@@ -22,12 +22,23 @@ from .evidence_store import EvidenceStore, redact
 from .offline_cache import cache_status, get_bytes, put_bytes
 from .registry import MODULES_ROOT, service_url
 from .task_supervisor import Verification, run_supervised
-from .service_manager import all_status
+from .service_manager import all_status, start as start_service, status as service_status
 from .learning_store import LearningStore
 from .model_registry import model_inventory, select_model_for_prompt
 
 
+def _ensure_service(service_id: str) -> dict:
+    current = service_status(service_id)
+    if current.get("status") in {"available", "degraded"}:
+        return current
+    started = start_service(service_id)
+    if started.get("status") not in {"started", "already_running", "starting"}:
+        raise RuntimeError(started.get("detail") or f"No se pudo iniciar el servicio {service_id}: {started.get('status')}")
+    return started
+
+
 def _get_json(service_id: str, path: str, *, timeout: float = 15.0) -> dict:
+    _ensure_service(service_id)
     response = httpx.get(service_url(service_id, path), timeout=timeout)
     response.raise_for_status()
     data = response.json()
@@ -37,6 +48,7 @@ def _get_json(service_id: str, path: str, *, timeout: float = 15.0) -> dict:
 
 
 def _post_json(service_id: str, path: str, payload: dict, *, timeout: float = 300.0) -> dict:
+    _ensure_service(service_id)
     response = httpx.post(service_url(service_id, path), json=payload, timeout=timeout)
     response.raise_for_status()
     data = response.json()
@@ -279,6 +291,61 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
             "input": {"prompt": "instrucción", "video_base64": "vídeo codificado", "video_filename": "nombre", "duration": "segundos"},
             "handler": lambda args: _post_json("media", "/edit-video", {key: args[key] for key in ("prompt", "video_base64", "video_filename", "duration", "image_base64", "width", "height") if key in args}, timeout=900),
         },
+        "estudios.sessions": {
+            "module": "Estudios", "description": "Lista sesiones de aprendizaje guardadas localmente.",
+            "input": {}, "handler": lambda args: _get_json("estudios", "/sessions"),
+        },
+        "estudios.create_session": {
+            "module": "Estudios", "description": "Crea una sesión académica con materia y objetivo.",
+            "input": {"title": "título", "subject": "materia", "goal": "objetivo"},
+            "handler": lambda args: _post_json("estudios", "/sessions", {key: args[key] for key in ("title", "subject", "goal") if key in args}),
+        },
+        "estudios.session_detail": {
+            "module": "Estudios", "description": "Recupera notas y detalle de una sesión.",
+            "input": {"session_id": "id de sesión"},
+            "handler": lambda args: _get_json("estudios", "/sessions/" + str(args.get("session_id") or "")),
+        },
+        "estudios.add_note": {
+            "module": "Estudios", "description": "Guarda un apunte en una sesión.",
+            "input": {"session_id": "id", "content": "apunte", "role": "tipo"},
+            "handler": lambda args: _post_json("estudios", "/sessions/" + str(args.get("session_id") or "") + "/notes", {key: args[key] for key in ("content", "role") if key in args}),
+        },
+        "estudios.complete_session": {
+            "module": "Estudios", "description": "Marca una sesión académica como completada.",
+            "input": {"session_id": "id"},
+            "handler": lambda args: _post_json("estudios", "/sessions/" + str(args.get("session_id") or "") + "/complete", {}),
+        },
+        "estudios.tutor_ask": {
+            "module": "Estudios", "description": "Consulta al tutor IA local con reglas de aprendizaje.",
+            "input": {"question": "pregunta", "session_id": "id opcional", "context": "contexto opcional", "model": "auto o modelo GGUF"},
+            "handler": lambda args: _post_json("estudios", "/tutor/ask", {key: args[key] for key in ("question", "session_id", "context", "model") if key in args}, timeout=180),
+        },
+        "estudios.tutor_plan": {
+            "module": "Estudios", "description": "Genera un plan de estudio con el modelo local.",
+            "input": {"question": "materia/objetivo", "session_id": "id opcional", "context": "contexto opcional"},
+            "handler": lambda args: _post_json("estudios", "/tutor/plan", {key: args[key] for key in ("question", "session_id", "context", "model") if key in args}, timeout=180),
+        },
+        "estudios.progress": {
+            "module": "Estudios", "description": "Consulta sesiones, materias y apuntes acumulados.",
+            "input": {}, "handler": lambda args: _get_json("estudios", "/progress"),
+        },
+        "estudios.rules": {
+            "module": "Estudios", "description": "Lista reglas de aprendizaje activas.",
+            "input": {}, "handler": lambda args: _get_json("estudios", "/rules"),
+        },
+        "estudios.add_rule": {
+            "module": "Estudios", "description": "Añade una regla personal de estudio.",
+            "input": {"title": "título", "body": "instrucción"},
+            "handler": lambda args: _post_json("estudios", "/rules", {key: args[key] for key in ("title", "body") if key in args}),
+        },
+        "estudios.models": {
+            "module": "Estudios", "description": "Lista modelos locales disponibles para estudiar.",
+            "input": {}, "handler": lambda args: _get_json("estudios", "/models"),
+        },
+        "estudios.offline_cache": {
+            "module": "Estudios", "description": "Consulta caché offline y cuota por módulo/categoría.",
+            "input": {}, "handler": lambda args: _get_json("estudios", "/offline-cache"),
+        },
         "automation.list": {
             "module": "Sistema", "description": "Lista automatizaciones disponibles sin ejecutarlas.",
             "input": {}, "handler": lambda args: _automation_list(),
@@ -472,6 +539,39 @@ class AgentToolRuntime:
             elif name == "media.analyze_image":
                 if not str(output.get("analysis") or "").strip():
                     findings.append("El analizador visual no devolvió una descripción.")
+            elif name == "estudios.sessions":
+                if not isinstance(output.get("sessions"), list):
+                    findings.append("Estudios no devolvió una lista de sesiones.")
+            elif name == "estudios.create_session":
+                if not output.get("id") or not output.get("subject"):
+                    findings.append("No se verificó la creación de la sesión.")
+            elif name in {"estudios.tutor_ask", "estudios.tutor_plan"}:
+                if not str(output.get("answer") or "").strip() or not output.get("model"):
+                    findings.append("El tutor local no devolvió respuesta y modelo.")
+            elif name == "estudios.progress":
+                if not all(key in output for key in ("sessions", "notes", "subjects", "active_sessions")):
+                    findings.append("El progreso académico no cumple el contrato.")
+            elif name == "estudios.rules":
+                if not isinstance(output.get("rules"), list):
+                    findings.append("El catálogo de reglas de estudio no es válido.")
+            elif name == "estudios.add_rule":
+                if not output.get("id"):
+                    findings.append("La regla no se guardó.")
+            elif name == "estudios.models":
+                if not isinstance(output.get("models"), list):
+                    findings.append("El registro local de modelos no es válido.")
+            elif name == "estudios.offline_cache":
+                if output.get("quota_bytes_per_folder") != 200 * 1024 * 1024:
+                    findings.append("La cuota offline de Estudios no coincide con 200 MiB.")
+            elif name == "estudios.session_detail":
+                if not isinstance(output.get("notes"), list):
+                    findings.append("La sesión no devolvió apuntes.")
+            elif name == "estudios.add_note":
+                if output.get("saved") is not True:
+                    findings.append("El apunte no se guardó.")
+            elif name == "estudios.complete_session":
+                if output.get("status") != "completed":
+                    findings.append("La sesión no quedó completada.")
             elif name == "automation.list":
                 if not isinstance(output.get("tasks"), list):
                     findings.append("El catálogo de automatizaciones no es una lista.")

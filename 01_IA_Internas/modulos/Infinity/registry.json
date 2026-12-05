@@ -96,6 +96,14 @@
       "app": "modulos.Memoria.server:app",
       "health": "/health",
       "autostart": false
+    },
+    "estudios": {
+      "label": "Estudios · Tutor y aprendizaje",
+      "port": 4446,
+      "kind": "asgi",
+      "app": "modulos.Estudios.server:app",
+      "health": "/health",
+      "autostart": false
     }
   },
   "runtime": {
@@ -262,9 +270,73 @@
       "kind": "code",
       "path": "Infinity/model_registry.py",
       "owner": "inference"
+    },
+    "study_tutor": {
+      "label": "Tutor IA local de Estudios",
+      "kind": "code",
+      "path": "Estudios/server.py",
+      "owner": "estudios"
+    },
+    "study_sessions": {
+      "label": "Sesiones y apuntes de estudio",
+      "kind": "code",
+      "path": "Estudios/server.py",
+      "owner": "estudios"
+    },
+    "study_rules": {
+      "label": "Reglas y métodos de aprendizaje",
+      "kind": "code",
+      "path": "Estudios/server.py",
+      "owner": "estudios"
+    },
+    "learning_progress": {
+      "label": "Progreso y seguimiento académico",
+      "kind": "code",
+      "path": "Estudios/server.py",
+      "owner": "estudios"
     }
   },
   "routes": [
+    {
+      "capability": "study_tutor",
+      "keywords": [
+        "tutor de estudios",
+        "ayúdame a estudiar",
+        "ayudame a estudiar",
+        "explícame este tema",
+        "explicame este tema",
+        "plan de estudio",
+        "quiero aprender"
+      ]
+    },
+    {
+      "capability": "study_sessions",
+      "keywords": [
+        "sesión de estudio",
+        "sesion de estudio",
+        "crear sesión de estudio",
+        "crear sesion de estudio"
+      ]
+    },
+    {
+      "capability": "study_rules",
+      "keywords": [
+        "reglas de estudio",
+        "técnica feynman",
+        "tecnica feynman",
+        "repetición espaciada",
+        "repeticion espaciada"
+      ]
+    },
+    {
+      "capability": "learning_progress",
+      "keywords": [
+        "mi progreso de estudio",
+        "progreso académico",
+        "progreso academico",
+        "mis sesiones de estudio"
+      ]
+    },
     {
       "capability": "evidence",
       "keywords": [

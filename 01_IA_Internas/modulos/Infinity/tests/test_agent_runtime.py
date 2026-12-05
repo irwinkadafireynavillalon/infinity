@@ -29,6 +29,10 @@ class AgentToolRuntimeTests(unittest.TestCase):
             self.assertIn("media.providers", names)
             self.assertIn("media.generate_image", names)
             self.assertIn("media.generate_video", names)
+            self.assertIn("estudios.tutor_ask", names)
+            self.assertIn("estudios.tutor_plan", names)
+            self.assertIn("estudios.create_session", names)
+            self.assertIn("estudios.progress", names)
 
     def test_natural_language_intent_only_routes_clear_read_only_queries(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -40,6 +44,9 @@ class AgentToolRuntimeTests(unittest.TestCase):
             self.assertEqual(runtime.suggest_tool("cómo va el aprendizaje")["name"], "learning.stats")
             self.assertEqual(runtime.suggest_tool("qué proveedores de imagen tienes")["name"], "media.providers")
             self.assertEqual(runtime.suggest_tool("crea una imagen de un castillo futurista")["name"], "media.generate_image")
+            self.assertEqual(runtime.suggest_tool("ayúdame a estudiar física")["name"], "estudios.tutor_ask")
+            self.assertEqual(runtime.suggest_tool("crea una sesión de estudio de matemáticas")["name"], "estudios.create_session")
+            self.assertEqual(runtime.suggest_tool("hazme un plan de estudio de álgebra")["name"], "estudios.tutor_plan")
             self.assertEqual(runtime.suggest_tool("busca en el repositorio el módulo de voz")["name"], "workspace.search")
             self.assertEqual(runtime.suggest_tool("crea un proyecto Android llamado Calculadora")["name"], "studio.create_android_app")
             self.assertEqual(runtime.suggest_tool("compila el proyecto Calculadora")["name"], "studio.build_android_app")

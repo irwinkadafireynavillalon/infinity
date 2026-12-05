@@ -191,3 +191,13 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - El Constructor sincroniza `origin/main` mediante fast-forward antes de aplicar parches; si hay commits locales no publicados, divergencia o cambios sin guardar, se detiene sin mezclarlos.
 - La validación de contenido rechaza secretos y asignaciones de credenciales, además de validar sintaxis.
 - La interfaz de asistencia modular ya no solicita confirmación repetitiva para cada parche rutinario validado; muestra el commit y evidencia o el motivo de detención.
+
+
+## Módulo Estudios desde LinguaFlow · 2026-12-04
+
+- Se creó `Estudios` como módulo separado de Studio y Taller, con servicio dedicado en 4446.
+- Tutor local conectado a Inferencia 4444; sesiones, notas y reglas persistidas en SQLite; progreso, planes, modelos y caché offline.
+- Se integraron reglas de recuperación activa, repetición espaciada, ejemplos y técnica Feynman.
+- Dictado y lectura de voz usan capacidades nativas del navegador; el APK/WebView aún requiere declarar y conceder permisos Android.
+- La bóveda heredada y la función de camuflaje de LinguaFlow quedan restringidas/referenciales hasta auditoría; no se copia código inseguro ni se ocultan procesos.
+- El orquestador y AgentToolRuntime pueden iniciar Estudios bajo demanda y ejecutar tutor, sesiones, reglas y progreso.

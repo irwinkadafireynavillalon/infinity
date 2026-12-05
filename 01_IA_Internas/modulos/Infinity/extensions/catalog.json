@@ -111,6 +111,16 @@
       "capabilities": [
         "mcp"
       ]
+    },
+    {
+      "id": "estudios",
+      "root": "Estudios",
+      "capabilities": [
+        "study_tutor",
+        "study_sessions",
+        "study_rules",
+        "learning_progress"
+      ]
     }
   ]
 }
