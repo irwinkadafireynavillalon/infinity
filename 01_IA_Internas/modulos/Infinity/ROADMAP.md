@@ -120,3 +120,5 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 
 
 - Se añadieron patrones explícitos para crear un proyecto Android nuevo, compilar un proyecto nombrado, leer un archivo solicitado y preparar contexto del Constructor. No se infiere un nombre ni se dispara una escritura ante peticiones ambiguas.
+
+- El refutador de herramientas añade comprobaciones deterministas por capacidad: integridad de lectura, catálogo/estado, estructura de proyecto Android y archivo APK real no vacío con SHA-256. La evidencia se adjunta a la misma tarea supervisada.

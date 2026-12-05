@@ -90,11 +90,11 @@ def _read_workspace_file(relative: str) -> dict:
         raise PermissionError("Este tipo de archivo sensible no se expone al runtime.")
     if resolved.stat().st_size > 250_000:
         raise ValueError("El archivo supera el límite de lectura de 250 KiB.")
-    content = resolved.read_text(encoding="utf-8")
+    content = redact(resolved.read_text(encoding="utf-8"))
     return {
         "path": resolved.relative_to(MODULES_ROOT).as_posix(),
-        "content": redact(content),
-        "size_bytes": resolved.stat().st_size,
+        "content": content,
+        "size_bytes": len(content.encode("utf-8")),
         "sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
     }
 
@@ -276,15 +276,60 @@ class AgentToolRuntime:
         def verify(_description: str, output: Any, _attempt: int) -> Verification:
             if not isinstance(output, dict):
                 return Verification(False, ["La salida no es un objeto verificable."])
-            if output.get("status") in {"error", "failed", "not_implemented"}:
-                return Verification(False, [str(output.get("detail") or output.get("status"))])
+            findings: list[str] = []
+            evidence: list[str] = []
+            if output.get("status") in {"error", "failed", "build_failed", "not_implemented"}:
+                findings.append(str(output.get("detail") or output.get("hint") or output.get("status")))
+            if name == "system.capabilities":
+                if not isinstance(output.get("modules"), list) or output.get("module_count", 0) < 1:
+                    findings.append("El inventario no contiene módulos comprobables.")
+            elif name == "system.services":
+                services = output.get("services")
+                if not isinstance(services, list) or not services:
+                    findings.append("No se obtuvo una lista de servicios.")
+                elif any(not item.get("id") or not item.get("status") for item in services):
+                    findings.append("Hay servicios sin identificador o estado.")
+            elif name == "system.offline_cache":
+                if output.get("quota_bytes_per_folder") != 200 * 1024 * 1024 or not isinstance(output.get("folders"), list):
+                    findings.append("La cuota o el inventario de caché no coincide con el contrato.")
+            elif name == "workspace.search":
+                if not isinstance(output.get("results"), list):
+                    findings.append("La búsqueda no devolvió una lista de resultados.")
+            elif name == "workspace.read_file":
+                content = output.get("content")
+                digest = hashlib.sha256(str(content).encode("utf-8")).hexdigest()
+                if digest != output.get("sha256") or len(str(content).encode("utf-8")) != output.get("size_bytes"):
+                    findings.append("El contenido leído no coincide con su tamaño/hash.")
+            elif name == "memory.search":
+                if not isinstance(output.get("results"), list):
+                    findings.append("La búsqueda de memoria no devolvió resultados estructurados.")
+            elif name == "studio.projects":
+                if not isinstance(output.get("projects"), list):
+                    findings.append("Studio no devolvió el catálogo de proyectos.")
+            elif name == "studio.create_android_app":
+                project = Path(str(output.get("path") or "")).expanduser()
+                required = (project / "infinity-project.json", project / "settings.gradle.kts",
+                            project / "app" / "src" / "main" / "AndroidManifest.xml")
+                if output.get("status") != "created" or not project.is_dir() or not all(path.is_file() for path in required):
+                    findings.append("El proyecto Android no contiene toda la estructura mínima requerida.")
+                else:
+                    for path in required:
+                        record = self.evidence_store.record_file(current_task_id, path, label="studio_project")
+                        evidence.append(f"{path.name} sha256={record['details']['sha256']}")
+            elif name == "studio.build_android_app":
+                apk = Path(str(output.get("apk_path") or "")).expanduser()
+                if output.get("status") != "built" or output.get("apk_created") is not True or not apk.is_file() or apk.stat().st_size <= 0:
+                    findings.append(str(output.get("hint") or "No se verificó un APK compilado y no vacío."))
+                else:
+                    record = self.evidence_store.record_file(current_task_id, apk, label="android_apk")
+                    evidence.append(f"apk_sha256={record['details']['sha256']}")
+            elif name == "automation.list":
+                if not isinstance(output.get("tasks"), list):
+                    findings.append("El catálogo de automatizaciones no es una lista.")
             canonical = json.dumps(output, ensure_ascii=False, sort_keys=True, default=str)
             digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-            return Verification(True, evidence=[
-                f"tool={name}",
-                f"module={spec['module']}",
-                f"result_sha256={digest}",
-            ])
+            evidence.extend([f"tool={name}", f"module={spec['module']}", f"result_sha256={digest}"])
+            return Verification(not findings, findings, [], evidence)
 
         supervised = run_supervised(
             f"Ejecutar herramienta local {name}",

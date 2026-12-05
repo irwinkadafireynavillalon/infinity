@@ -11,7 +11,7 @@
 - Diagnóstico, catálogo, detalles y listado de aplicaciones de Taller.
 - Listado de automatizaciones sin ejecutarlas.
 
-Cada invocación pasa por `run_supervised`, produce un estado y una bitácora de evidencia con hash de resultado. No ejecuta comandos shell arbitrarios ni ejecuta scripts descubiertos por el inventario.
+Cada invocación pasa por `run_supervised`, produce un estado y una bitácora de evidencia con hash de resultado. Las verificaciones específicas revisan estructura de módulos, contratos de respuesta, integridad de archivos leídos y existencia/hash del APK y estructura Gradle cuando corresponde. No ejecuta comandos shell arbitrarios ni ejecuta scripts descubiertos por el inventario.
 
 ## API
 
