@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#100b1c"><title>Infinity · Módulos y cuentas</title>
+<meta name="theme-color" content="#100b1c"><title>Infinity · Caja de herramientas y conexiones</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,"Segoe UI",sans-serif;background:#0d0019;color:#f0f0f5}
 *{box-sizing:border-box}body{margin:0;padding:18px;max-width:1100px;margin-inline:auto}
@@ -23,9 +23,9 @@ input[type=password]{min-width:190px;flex:1}
 <script>document.write('<link rel="stylesheet" href="'+location.protocol+'//'+location.hostname+':4445/static/kdf-theme.css">')</script>
 </head>
 <body>
-<header><div><h1>✦ Infinity · Módulos y conexiones</h1><div class="muted">El cerebro principal permanece en 4445. Las extensiones se incorporan bajo demanda.</div><div id="device" class="muted">Detectando dispositivo…</div></div><div class="nav"><a href="/">← Chat Infinity</a><a href="http://127.0.0.1:3333/">Catálogo del servidor</a></div></header>
+<header><div><h1>✦ Infinity · Caja de herramientas y conexiones</h1><div class="muted">El cerebro principal permanece en 4445. Las extensiones se incorporan bajo demanda.</div><div id="device" class="muted">Detectando dispositivo…</div></div><div class="nav"><a href="/">← Chat Infinity</a><a href="http://127.0.0.1:3333/">Catálogo del servidor</a></div></header>
 <section class="panel">
-<h2>Módulos de Infinity</h2>
+<h2>Herramientas y módulos disponibles</h2>
 <p class="muted">Sincronizar solo lee manifiestos. Asignar un puerto, activar e iniciar son pasos separados. Puertos nuevos reservados: 4460–4499, enlazados únicamente cuando se inicia un servicio.</p>
 <div class="row"><button class="primary" id="sync">↻ Sincronizar módulos</button><button id="refresh">Actualizar estado</button><span id="revision" class="muted"></span></div>
 <div class="grid" id="modules">Cargando módulos…</div>
@@ -36,7 +36,7 @@ input[type=password]{min-width:190px;flex:1}
 <div id="capabilities"></div>
 </section>
 <section class="panel">
-<h2>Cuentas y proveedores de IA</h2>
+<h2>Conexiones y proveedores de IA</h2>
 <p class="muted">Las credenciales se guardan cifradas localmente. No se envían a GitHub ni se vuelven a mostrar. Nunca introduzcas aquí la contraseña de tu cuenta. Guardar una clave o autorizar identidad no significa que el adaptador del modelo ya esté conectado al chat; los conectores de ejecución se incorporarán por etapas.</p>
 <div class="grid" id="providers">Cargando proveedores…</div>
 </section>
