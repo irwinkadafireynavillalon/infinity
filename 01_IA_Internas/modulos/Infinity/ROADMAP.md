@@ -83,3 +83,16 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Sistema ejecuta las automatizaciones declaradas; la limpieza de archivos requiere confirmación.
 - La presencia de una interfaz o de un endpoint no significa que el servicio haya sido probado en todos los dispositivos.
 - El Constructor solo puede aplicar cambios que superen sus validaciones y que el repositorio local esté en `main`, sin cambios pendientes, con el remoto esperado y SSH operativo.
+
+
+## Infinity Engine autónomo · actualización 2026-12-04
+
+- Se agregó `inference/native_engine.py`: prioridad a `llama-cpp-python` residente; segundo backend `llama-cli` nativo, sin servidor HTTP secundario ni puerto 4452; `llama-server` queda desactivado por defecto y solo puede habilitarse explícitamente con `INFINITY_ALLOW_LEGACY_LLAMA_SERVER=1`.
+- La API OpenAI-compatible de Infinity permanece en 4444. El modo `llama-cli` usa plantillas de prompt para Llama 3, Qwen y Gemma, admite respuesta normal y SSE, y mantiene los GGUF en el directorio de modelos registrado.
+- El modo `llama-cli` es un puente nativo controlado por Infinity, pero inicia un proceso y vuelve a cargar el modelo por petición. No se debe confundir con inferencia residente dentro del proceso Python. La meta de motor residente requiere `llama-cpp-python` compatible o un binding nativo C/C++/JNI integrado.
+- El instalador Termux incluye el paquete oficial `llama-cpp` y detecta `llama-cli`; no compila una toolchain pesada automáticamente. El modelo existente no se elimina ni se vuelve a descargar si ya está presente.
+- Se añadió `inference/smoke_test_termux.sh` para comprobar en el Android real el servicio 4444, la detección de GGUF y una generación efectiva por API.
+- CI incluye pruebas unitarias de plantillas/comando y validación de sintaxis del motor y del smoke test.
+- Estado de pruebas: los workflows disparados por estos commits siguen fallando antes de asignar runner (`runner_id=0`, `steps=[]`). Por tanto, CI no ha ejecutado las pruebas y todavía no se declara validación aprobada.
+- Estado Android: no hay una sesión Android/Termux remota conectada a esta conversación; el smoke test está preparado, pero todavía debe ejecutarse en el teléfono para confirmar que `llama-cli` instalado acepta los argumentos, carga el GGUF y genera texto.
+- No retirar ni borrar el binario `llama-server` del dispositivo hasta que la prueba real confirme el backend nativo alternativo.
