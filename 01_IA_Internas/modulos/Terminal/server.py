@@ -41,7 +41,7 @@ TOOL_GROUPS = {
     "Python": ["python", "python3", "pip", "pip3"],
     "Java y Android": ["java", "javac", "kotlinc", "gradle", "adb", "fastboot", "sdkmanager", "aapt", "aapt2", "aidl", "d8", "apksigner", "zipalign", "bundletool", "keytool", "jarsigner", "javap"],
     "Web": ["node", "npm", "pnpm", "npx", "tsc", "vite"],
-    "Compilación nativa": ["clang", "clang++", "cmake", "ninja", "make"],
+    "Compilación nativa": ["clang", "clang++", "cmake", "ninja", "make", "pkg-config", "ndk-build"],
     "Control de versiones": ["git", "gh"],
     "Multimedia": ["ffmpeg", "ffprobe", "sox", "magick"],
     "Termux y sistema": ["pkg", "termux-info", "termux-usb", "termux-microphone-record", "termux-tts-speak", "sqlite3", "jq", "rg"],
