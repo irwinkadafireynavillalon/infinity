@@ -26,41 +26,15 @@ jobs:
           python -m json.tool 01_IA_Internas/modulos/Servidor/portal/catalog/apps.json >/dev/null
       - name: Validate Python syntax
         run: |
-          python -m py_compile \
-            01_IA_Internas/modulos/Infinity/registry.py \
-            01_IA_Internas/modulos/Infinity/extension_manager.py \
-            01_IA_Internas/modulos/Infinity/integrations.py \
-            01_IA_Internas/modulos/Infinity/runtime/platform.py \
-            01_IA_Internas/modulos/Infinity/orchestrator.py \
-            01_IA_Internas/modulos/Infinity/constructor_engine.py \
-            01_IA_Internas/modulos/Infinity/cognitive_engine.py \
-            01_IA_Internas/modulos/Infinity/service_manager.py \
-            01_IA_Internas/modulos/Infinity/inference/server.py \
-            01_IA_Internas/modulos/Infinity/inference/native_engine.py \
-            01_IA_Internas/modulos/Infinity/libs/orchestrator_router.py \
-            01_IA_Internas/modulos/Infinity/libs/nube.py \
-            01_IA_Internas/modulos/Servidor/ui/app.py \
-            01_IA_Internas/modulos/Servidor/ui/web_tools.py \
-            01_IA_Internas/modulos/Infinity/installer/bootstrap.py \
-            01_IA_Internas/modulos/Servidor/mcp/mcp_server_fallback.py \
-            01_IA_Internas/modulos/Servidor/portal/app.py \
-            01_IA_Internas/modulos/Servidor/config/install_dependencies.py \
-            01_IA_Internas/modulos/Studio/server.py \
-            01_IA_Internas/modulos/Studio/tools/inspeccionar_entorno.py \
-            01_IA_Internas/modulos/Memoria/server.py \
-            01_IA_Internas/modulos/Taller/server.py \
-            01_IA_Internas/modulos/Taller/tools/diagnostico_dispositivos.py \
-            01_IA_Internas/modulos/MCP/server.py \
-            01_IA_Internas/modulos/Media/server.py \
-            01_IA_Internas/modulos/Infinity/audio_voz/grabar_voz.py \
-            01_IA_Internas/modulos/Infinity/audio_voz/transcribir_a_texto.py \
-            01_IA_Internas/modulos/Infinity/audio_voz/texto_a_voz.py \
-            01_IA_Internas/modulos/Terminal/terminal.py
-      - name: Test autonomous inference engine
+          python -m compileall -q 01_IA_Internas/modulos
+      - name: Test autonomous inference engine and module auditor
         env:
           PYTHONPATH: ${{ github.workspace }}/01_IA_Internas
+          INFINITY_MODULES_ROOT: ${{ github.workspace }}/01_IA_Internas/modulos
         run: |
           python -m unittest discover -s 01_IA_Internas/modulos/Infinity/inference/tests -p 'test_*.py' -v
+          python -m unittest discover -s 01_IA_Internas/modulos/Infinity/tests -p 'test_*.py' -v
+          python -m modulos.Infinity.module_auditor --modules-root 01_IA_Internas/modulos
       - name: Validate registry integration
         env:
           PYTHONPATH: ${{ github.workspace }}/01_IA_Internas
@@ -92,14 +66,6 @@ jobs:
           node --check 01_IA_Internas/modulos/Servidor/ui/static/module-assistant.js
           node --check 01_IA_Internas/modulos/Servidor/portal/static/app.js
       - name: Validate shell syntax
-        run: |
-          bash -n 01_IA_Internas/modulos/Terminal/bashrc_infinity.sh
-          bash -n 01_IA_Internas/modulos/Servidor/mcp/run_mcp.sh
-          bash -n 01_IA_Internas/modulos/Servidor/lanzadores/start_lx.sh
-          bash -n install-termux.sh
-          bash -n 01_IA_Internas/modulos/Infinity/inference/smoke_test_termux.sh
-          bash -n setup-github-ssh.sh
-      - name: Validate every shell script
         run: |
           find 01_IA_Internas -type f \( -name '*.sh' -o -name '*.bash' \) -print0 | while IFS= read -r -d '' script; do
             bash -n "$script"
