@@ -17,6 +17,9 @@ from typing import Any
 
 STATE_DIR = Path(os.getenv("INFINITY_STATE_DIR", Path.home() / ".cache" / "infinity")).expanduser()
 DB_PATH = Path(os.getenv("INFINITY_VECTOR_DB", STATE_DIR / "vectors.sqlite3")).expanduser()
+MAX_VECTOR_DIMENSIONS = 16_384
+MAX_TEXT_CHARS = 500_000
+MAX_METADATA_BYTES = 64_000
 _LOCK = threading.RLock()
 
 
@@ -58,6 +61,8 @@ def _vector(values: Any) -> list[float]:
     if not isinstance(values, (list, tuple)) or not values:
         raise ValueError("El embedding debe ser una lista no vacía de números.")
     result: list[float] = []
+    if len(values) > MAX_VECTOR_DIMENSIONS:
+        raise ValueError(f"El embedding supera el máximo de {MAX_VECTOR_DIMENSIONS} dimensiones.")
     for value in values:
         number = float(value)
         if not math.isfinite(number):
@@ -75,10 +80,16 @@ def add_vector(doc_id: str, text: str, embedding: list[float], metadata: dict | 
         raise ValueError("El ID del vector es obligatorio.")
     if not content.strip():
         raise ValueError("El texto del vector no puede estar vacío.")
+    if len(key) > 256:
+        raise ValueError("El ID del vector supera 256 caracteres.")
+    if len(content) > MAX_TEXT_CHARS:
+        raise ValueError(f"El texto del vector supera {MAX_TEXT_CHARS} caracteres.")
     vector = _vector(embedding)
     meta = metadata if isinstance(metadata, dict) else {}
     encoded = json.dumps(vector, separators=(",", ":"), allow_nan=False)
     meta_json = json.dumps(meta, ensure_ascii=False, default=str)
+    if len(meta_json.encode("utf-8")) > MAX_METADATA_BYTES:
+        raise ValueError(f"Los metadatos superan {MAX_METADATA_BYTES} bytes.")
     now = time.time()
     with _LOCK, _connection() as conn:
         conn.execute("""
