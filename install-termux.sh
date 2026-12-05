@@ -53,19 +53,8 @@ echo "== Instalar dependencias Python y detectar motores =="
 python -m modulos.Infinity.installer.bootstrap --repair --skip-system-packages
 
 echo
-echo "== Iniciar MCP local (8080) =="
-if ! curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then
-  nohup python "$MODULES/modulos/Servidor/mcp/mcp_server_fallback.py" \
-    >>"$LOGS/mcp.log" 2>&1 </dev/null &
-  for _ in $(seq 1 20); do
-    if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then break; fi
-    sleep 0.5
-  done
-fi
-curl -fsS http://127.0.0.1:8080/health || {
-  echo "ERROR: MCP no respondió. Revisa $LOGS/mcp.log"
-  exit 1
-}
+echo "== MCP externo ==" 
+echo "Infinity no inicia ni administra termux-mcp en el puerto 8080."
 
 echo
 echo "== Reiniciar chatbot para cargar las nuevas funciones =="
@@ -96,5 +85,4 @@ fi
 echo "Infinity terminó la preparación inicial."
 echo "Chat: http://127.0.0.1:4445/"
 echo "Terminal compartida: http://127.0.0.1:4454/"
-echo "MCP local: http://127.0.0.1:8080/health"
 echo "Registros: $LOGS"
