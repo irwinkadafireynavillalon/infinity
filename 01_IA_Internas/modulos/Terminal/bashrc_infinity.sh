@@ -92,21 +92,22 @@ _inf_archivos() {
 }
 inf-lock() {
   _inf_prepare || return 1
-  _inf_archivos -exec chmod a-w {} +
-  chmod a-w "$INFINITY_MODULES_ROOT" "$INFINITY_MODULES_ROOT/Infinity"
+  _inf_archivos -exec chmod a-w {} + || return $?
+  chmod a-w "$INFINITY_MODULES_ROOT" "$INFINITY_MODULES_ROOT/Infinity" || return $?
   echo "Infinity bloqueado"
 }
 inf-unlock() {
   _inf_prepare || return 1
-  chmod u+w "$INFINITY_MODULES_ROOT" "$INFINITY_MODULES_ROOT/Infinity"
-  _inf_archivos -exec chmod u+w {} +
+  chmod u+w "$INFINITY_MODULES_ROOT" "$INFINITY_MODULES_ROOT/Infinity" || return $?
+  _inf_archivos -exec chmod u+w {} + || return $?
   echo "Infinity desbloqueado: usa inf-lock al terminar"
 }
 cambiar-config() {
   [ -f "$1" ] || { echo "uso: cambiar-config <archivo>"; return 1; }
-  chmod u+w "$1"
-  ${EDITOR:-nano} "$1"
-  chmod a-w "$1"
-  _inf_prepare && python3 -m modulos.Terminal.terminal --guardar
+  chmod u+w "$1" || return $?
+  ${EDITOR:-nano} "$1" || return $?
+  chmod a-w "$1" || return $?
+  _inf_prepare || return $?
+  python3 -m modulos.Terminal.terminal --guardar
 }
 # <<< infinity
