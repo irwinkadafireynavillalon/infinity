@@ -3,7 +3,7 @@
 # KDF · NEUTRALIZADOR Y SUMIDERO DE RASTREADORES (~/scripts/bloquear_rastreadores.sh)
 # Bloqueo de dominios e IPs espía (Motorola, Lenovo, Google Analytics, Carrier)
 # ==============================================================================
-set -e
+set -Eeuo pipefail
 
 CYAN='\033[1;36m'
 GREEN='\033[1;32m'
@@ -38,10 +38,10 @@ DOMINIOS_ESPIA=(
 )
 
 # Respaldo de hosts original
-cp "$HOSTS_FILE" "${HOSTS_FILE}.kdf.bak" 2>/dev/null || true
+cp "$HOSTS_FILE" "${HOSTS_FILE}.kdf.bak"
 
 # Limpiar entradas previas de KDF Sinkhole si existen
-sed -i '/# KDF_TRACKER_BLOCK_START/,/# KDF_TRACKER_BLOCK_END/d' "$HOSTS_FILE" 2>/dev/null || true
+sed -i '/# KDF_TRACKER_BLOCK_START/,/# KDF_TRACKER_BLOCK_END/d' "$HOSTS_FILE"
 
 # Inyectar bloqueo apuntando a 0.0.0.0
 echo "# KDF_TRACKER_BLOCK_START" >> "$HOSTS_FILE"
@@ -57,14 +57,26 @@ echo -e "  Se abrirá la pantalla de Redes e Internet de Android."
 echo -e "  Toca en ${CYAN}'DNS Privado'${NC} y escribe:"
 echo -e "  👉  ${GREEN}dns.adguard-dns.com${NC}  (o  ${GREEN}family.cloudflare-dns.com${NC})"
 
-am start -a android.settings.NETWORK_PROVIDER_SETTINGS 2>/dev/null || true
+if ! am start -a android.settings.NETWORK_PROVIDER_SETTINGS; then
+    echo "ERROR: Android no pudo abrir los ajustes de red/DNS." >&2
+    exit 1
+fi
 
 echo -e "\n${YELLOW}[3/3] ACTUALIZANDO BÓVEDA DE RESPALDO KDF...${NC}"
-bash "/data/data/com.termux/files/home/KDF-LX-AO/04_Ordenador_y_Sistema/scripts/respaldar_configuraciones.sh" >/dev/null 2>&1 || true
+BACKUP_SCRIPT="/data/data/com.termux/files/home/KDF-LX-AO/04_Ordenador_y_Sistema/scripts/respaldar_configuraciones.sh"
+if [ ! -f "$BACKUP_SCRIPT" ]; then
+    echo "ERROR: no existe el script de respaldo: $BACKUP_SCRIPT" >&2
+    exit 1
+fi
+bash "$BACKUP_SCRIPT"
 
 echo -e "\n${GREEN}==============================================================${NC}"
 echo -e "${GREEN}[✓] ¡RASTREADORES NEUTRALIZADOS Y CONFIGURACIÓN RESPALDADA!${NC}"
 echo -e "${GREEN}==============================================================${NC}"
 
 # Notificación Android
-termux-notification --title "🛑 KDF Rastreadores Neutralizados" --content "Dominios espía Motorola/Google bloqueados a 0.0.0.0. Bóveda actualizada." --id "kdf-trackers-blocked" 2>/dev/null || true
+if command -v termux-notification >/dev/null 2>&1; then
+    termux-notification --title "🛑 KDF Rastreadores Neutralizados" --content "Dominios listados bloqueados a 0.0.0.0. Bóveda actualizada." --id "kdf-trackers-blocked"
+else
+    echo "AVISO: termux-notification no está instalado; no se envió notificación."
+fi
