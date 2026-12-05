@@ -48,6 +48,11 @@ jobs:
           assert {"foundation_models", "inference", "agents", "rag", "embeddings", "mcp", "observability", "memory", "automation", "vector_database", "programming", "research", "media", "productivity", "file_management", "app_development", "device_diagnostics", "agent_tools", "task_supervisor", "evidence", "offline_cache", "learning", "task_queue", "model_registry", "study_tutor", "study_sessions", "study_rules", "learning_progress"} <= set(CAPABILITIES)
           assert SERVICES["inference"]["port"] == 4444
           assert SERVICES["infinity"]["port"] == 4445
+          assert SERVICES["estudios"]["port"] == 4446
+          assert capability_owner("study_tutor") == "estudios"
+          assert module_supports_capability("estudios", "study_tutor")
+          assert plan_request("ayúdame a estudiar")["capability"] == "study_tutor"
+          assert plan_request("crea una sesión de estudio de matemáticas")["capability"] == "study_sessions"
           assert SERVICES["mcp_catalog"]["external_dependency"]["port"] == 8080
           assert all(item.get("port") != 8080 for item in SERVICES.values())
           assert plan_request("crea una imagen")["capability"] == "media"
@@ -65,6 +70,14 @@ jobs:
           node --check 01_IA_Internas/modulos/Servidor/ui/static/kdf-theme.js
           node --check 01_IA_Internas/modulos/Servidor/ui/static/module-assistant.js
           node --check 01_IA_Internas/modulos/Servidor/portal/static/app.js
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("01_IA_Internas/modulos/Estudios/interface.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          Path("/tmp/estudios-ui.js").write_text("\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/estudios-ui.js
       - name: Validate shell syntax
         run: |
           find 01_IA_Internas -type f \( -name '*.sh' -o -name '*.bash' \) -print0 | while IFS= read -r -d '' script; do

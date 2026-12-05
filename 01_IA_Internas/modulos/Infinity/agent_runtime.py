@@ -584,7 +584,11 @@ class AgentToolRuntime:
             f"Ejecutar herramienta local {name}",
             run,
             verify,
-            max_attempts=1 if name == "studio.create_android_app" else 2,
+            max_attempts=1 if name in {
+                "studio.create_android_app", "studio.build_android_app",
+                "media.generate_image", "media.edit_image", "media.generate_video", "media.edit_video",
+                "estudios.create_session", "estudios.add_note", "estudios.add_rule",
+            } else 2,
             approval_granted=True,
             task_id=current_task_id,
             evidence_store=self.evidence_store,

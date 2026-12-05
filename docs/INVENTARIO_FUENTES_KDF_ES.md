@@ -1,54 +1,107 @@
 # Inventario de fuentes KDF y capa común de Infinity
 
-Fecha: 2026-12-04. Este documento distingue entre repositorios encontrados, estructura inventariada y funciones ya integradas. No declara que todo el código de origen esté probado.
+Fecha de actualización: 2026-12-04. Este documento es la referencia viva de las fuentes, módulos, funciones integradas y límites conocidos. Distingue entre **integrado**, **parcial**, **referencia** y **pendiente**; no declara que un componente esté probado en el teléfono si no se ejecutó allí.
 
-## Repositorios fuente identificados en la cuenta
+## Repositorios fuente identificados
 
-| Repositorio | Archivos fuente inventariados | Aporte que debe aprovechar Infinity |
+| Repositorio | Archivos fuente inventariados | Aporte |
 |---|---:|---|
-| [KDF-Tools](https://github.com/irwinkadafireynavillalon/KDF-Tools) | 230 | Herramientas, web UI, catálogos, configuración de dispositivos, scripts y documentación técnica para Taller/Tools y servicios relacionados. |
-| [KDF-STUDIO-TOOLS](https://github.com/irwinkadafireynavillalon/KDF-STUDIO-TOOLS) | 65 | UI Android/Compose, componentes premium, pantallas de Studio, ViewModel y servicio de orquestación en primer plano. |
+| [KDF-Tools](https://github.com/irwinkadafireynavillalon/KDF-Tools) | 230 | Herramientas, UI web, catálogos, diagnóstico de dispositivos, scripts y documentación para Taller. |
+| [KDF-STUDIO-TOOLS](https://github.com/irwinkadafireynavillalon/KDF-STUDIO-TOOLS) | 65 | UI Android/Compose, componentes KDF, pantallas de Studio, ViewModel y orquestación foreground. |
 | [Laucher-LuX](https://github.com/irwinkadafireynavillalon/Laucher-LuX) | 94 | Gestos, asistente flotante, HUD, watchdog, persistencia, voz, aceleración y protección del dispositivo. |
-| [studio-ao-imagen](https://github.com/irwinkadafireynavillalon/studio-ao-imagen) | 68 | Proveedores multi-motor de imagen, gestor de modelos, caché, cola de trabajos, editor, proyectos, personajes y almacenamiento seguro de claves. |
-| [LinguaFlow](https://github.com/irwinkadafireynavillalon/LinguaFlow) | 54 | Tutor profundo, sesiones conversacionales, voz, reglas, bóveda y aprendizaje de idiomas. |
+| [studio-ao-imagen](https://github.com/irwinkadafireynavillalon/studio-ao-imagen) | 68 | Proveedores de imagen, gestor de modelos, caché, cola de trabajos, editor, proyectos, personajes y almacenamiento de claves. |
+| [LinguaFlow](https://github.com/irwinkadafireynavillalon/LinguaFlow) | 54 | Tutor, sesiones conversacionales, voz, reglas, bóveda y aprendizaje de idiomas. |
 | [Launcher-KDF](https://github.com/irwinkadafireynavillalon/Launcher-KDF) | 92 | Launcher Android, navegación, asistente, voz, gestos, seguridad, aceleración y sincronización con Termux. |
 
-Los nombres KDF Estudios y KDF Looks se tratan como etiquetas de áreas solicitadas, no como repositorios confirmados con esos nombres exactos. Las fuentes identificadas arriba y el mapa vivo de integración son la referencia para evitar pedir de nuevo la lista.
+Los nombres KDF Estudios y KDF Looks se conservan como etiquetas de áreas del producto; las fuentes confirmadas son los repositorios anteriores. La lista ya está guardada aquí para no pedirla repetidamente.
 
-## Funciones y componentes que se deben rescatar
+## Mapa de integración por módulo
 
-### Studio / Estudios
-- UI Compose y componentes visuales KDF de KDF-STUDIO-TOOLS.
-- Creación y edición de proyectos, terminal, explorador de archivos, visor/editor de código, resaltado de sintaxis, paneles de modelos y orquestación.
-- Motores y herramientas de compilación Android: Kotlin, Java, Gradle, SDK, ADB, construcción y verificación de APK.
-- Proveedores de imagen y proyectos creativos de studio-ao-imagen, conectados al módulo Media cuando sean funciones multimedia y no al flujo de creación de apps.
-- Tutor y voz de LinguaFlow como herramientas auxiliares de aprendizaje, no como segundo cerebro.
-- Servicio foreground y notificaciones solo en la aplicación Android, sujetos a las reglas de Android y permisos concedidos.
+### Estudios · nuevo módulo
+Fuente principal: LinguaFlow.
+- **Integrado:** tutor local con selección de modelos GGUF, sesiones por materia, notas, planes de estudio, reglas, progreso, recuperación activa, repetición espaciada y técnica Feynman.
+- **Integrado:** interfaz web propia, base SQLite local, consulta de modelos y caché offline.
+- **Parcial:** dictado y lectura mediante SpeechRecognition/speechSynthesis del navegador.
+- **Restringido:** VaultScreen hasta auditar su criptografía y manejo de secretos.
+- **Referencia:** CamouflageScreen; no se implementa ocultación de identidad ni de procesos.
+- Servicio dedicado: puerto 4446; consume inferencia 4444.
 
-### Taller / Tools
-- Diagnóstico de hardware y software, ADB/Fastboot, USB/OTG, inventario, información de dispositivo, almacenamiento, batería y aplicaciones.
-- Catálogo de protocolos y referencias por fabricante/modelo, documentación, casos, lotes, reportes y pruebas.
-- Diagnóstico de PC, medios de arranque, recuperación oficial y herramientas de mantenimiento autorizadas.
-- Scripts de origen clasificados antes de exponerlos. El inventario no convierte scripts en acciones ejecutables: cualquier escritura, borrado, flasheo o cambio de seguridad necesita controles separados y evidencia.
+### Studio · creación de aplicaciones
+Fuentes: KDF-STUDIO-TOOLS y partes de studio-ao-imagen.
+- Catálogo de herramientas, componentes visuales, proyectos, terminal, explorador, editor, modelos, plantillas y constructor Android.
+- Creación de proyectos Android y compilación APK a través de sus endpoints.
+- Inventario de scripts y referencias del repositorio; no todos los scripts se ejecutan automáticamente.
+- Servicio dedicado conservado en 4443.
 
-### Núcleo compartido
-- Un único orquestador, memoria, modelos, MCP/Tools, permisos y supervisor.
-- Servicios y tareas persistentes, estado de primer/segundo plano y canales WebSocket donde el runtime y la plataforma los soporten.
-- Interfaces propias por módulo, coordinadas desde Chat Infinity.
+### Taller · dispositivos y mantenimiento
+Fuente: KDF-Tools.
+- Inventario de scripts y herramientas, diagnóstico, ADB/Fastboot, USB/OTG, información de dispositivo, almacenamiento, batería, aplicaciones, protocolos y reportes.
+- Catálogo clasificado por disponibilidad y riesgo.
+- Flasheo, borrado, cambios de seguridad y operaciones destructivas no se exponen como ejecución automática sin controles específicos.
+- Servicio dedicado conservado en 4442.
 
-## Cambios de infraestructura incorporados en esta etapa
+### Media · imagen y vídeo
+Fuente: studio-ao-imagen.
+- **Integrado:** catálogo de proveedores, perfil de aprendizaje, generación/edición/análisis de imágenes y generación/edición de vídeo.
+- Los resultados se verifican como archivos de salida y se registran con SHA-256.
+- La generación puede usar proveedores configurados o respaldo local; Veo y otros proveedores requieren credenciales propias. No se copian claves desde los repositorios fuente.
+- Los servicios externos pueden tener coste; solo se invocan ante una solicitud explícita.
 
-- `capability_inventory.py`: recorre todas las carpetas de módulos y sus directorios `tools`, `herramientas`, `scripts` y `suite`; descubre archivos sin importarlos ni ejecutarlos. Los endpoints `/capabilities` de Studio y Taller exponen sus inventarios.
-- `offline_cache.py`: caché por módulo/categoría con cuota independiente predeterminada de 200 MiB por carpeta, almacenamiento atómico, SHA-256 y consulta de uso. Studio y Taller exponen `/offline-cache`.
-- `evidence_store.py`: bitácora JSONL privada, hash de cada evento, redacción básica de credenciales, huella SHA-256 de archivos y verificación de integridad.
-- Pruebas unitarias para inventario, cuotas, aislamiento de carpetas, traversal, evidencias y redacción.
-- CI: la validación de capacidades ya no exige un total fijo obsoleto; comprueba que el conjunto mínimo requerido permanezca presente.
+### Sistema, Seguridad y Voz
+Fuentes: Laucher-LuX y Launcher-KDF.
+- Se registran como referencias de integración: asistente flotante, gestos, HUD, watchdog, persistencia, arranque, aceleración y protección del dispositivo.
+- Las funciones que requieren APIs Android nativas se reservan para la APK; el servidor web no puede conceder permisos físicos.
+- El chat ya tiene TTS, transcripción HTTP, WebSocket de voz por fragmentos y WebSocket de tareas. La UI pide permiso de micrófono mediante el navegador.
 
-## Límites de esta entrega
+### Núcleo Infinity
+- Runtime de herramientas allowlisted, supervisor/refutador, bitácora de evidencias, caché offline, métricas de aprendizaje operativo, registro de modelos y cola persistente.
+- El orquestador y el catálogo de extensiones conocen los módulos y sus capacidades.
+- Supabase, memoria/RAG, MCP y los servicios existentes se conservan.
 
-1. El inventario descubre archivos y metadatos; no certifica que cada herramienta funcione en el dispositivo.
-2. El caché ofrece almacenamiento local y cuotas; cada gestor de modelos/proveedores debe conectarlo a descargas oficiales y verificadas.
-3. El almacén de evidencias está creado y probado por pruebas automatizadas en CI pendiente; el runtime del agente debe registrar cada ejecución y cada refutación para que exista trazabilidad completa de tareas.
-4. El refutador aún necesita conectarse al ejecutor genérico de herramientas y a la API/UI del chat. No se declara terminada la autonomía de Infinity.
-5. La compatibilidad de USB, ADB, micrófono, notificaciones y segundo plano depende del dispositivo, versión de Android, permisos y servicios del sistema.
-6. No se trasladan claves, tokens ni archivos `.env` de los repositorios fuente al repositorio Infinity.
+## Componentes comunes implementados
+
+- `capability_inventory.py`: inventaría carpetas, scripts y rutas FastAPI mediante AST sin importar ni ejecutar servidores. Incluye rutas anidadas y WebSockets.
+- `agent_runtime.py`: ejecuta herramientas registradas, valida resultados y adjunta evidencias. Inicia servicios bajo demanda.
+- `task_supervisor.py`: ciclo acotado de ejecución, refutación, corrección y verificación.
+- `task_queue.py`: cola SQLite persistente; retoma tareas en cola al iniciar el servidor. Las tareas interrumpidas se marcan `needs_attention` y no se repiten a ciegas.
+- `evidence_store.py`: bitácora JSONL, hash de eventos y archivos, redacción básica y verificación de integridad.
+- `learning_store.py`: métricas de éxito/fallo y latencia por herramienta; no guarda prompts ni entrena pesos.
+- `model_registry.py`: perfiles para chat, código, visión, embeddings y análisis; excluye de selección de chat modelos no aptos o dañados.
+- `offline_cache.py`: cuota independiente predeterminada de 200 MiB por módulo/categoría, escritura atómica y SHA-256. Runtime ofrece guardar y recuperar recursos locales no sensibles.
+- Endpoints comunes de capacidades/caché en Studio, Taller, Media, Archivos, Memoria, Seguridad y Sistema; el inventario global se expone desde Servidor.
+- WebSockets: `/ws/tasks` para estados y `/ws/voice` para audio por fragmentos; la transcripción actual devuelve resultado final, no parciales en vivo.
+
+## Puertos conservados
+
+| Servicio | Puerto |
+|---|---:|
+| Inferencia local | 4444 |
+| Chat / interfaz principal | 4445 |
+| Estudios | 4446 |
+| Taller | 4442 |
+| Studio | 4443 |
+| Media | 4447 |
+| Seguridad | 4448 |
+| Sistema | 4449 |
+| Archivos | 4450 |
+| MCP catálogo | 4451 |
+| Memoria | 4453 |
+
+El llama-server legado en 4452 no se elimina hasta completar la migración y verificar el motor interno. Supabase permanece intacto.
+
+## Límites reales y pendientes
+
+1. El inventario no certifica en el dispositivo cada script de KDF-Tools ni cada función Kotlin; las funciones de riesgo quedan etiquetadas y no se ejecutan por simple descubrimiento.
+2. El caché offline está conectado a herramientas y módulos; los modelos GGUF grandes permanecen en su carpeta local de modelos y no se duplican dentro de la cuota de 200 MiB.
+3. El aprendizaje actual es operativo (fiabilidad/latencia y memoria de sesiones), no entrenamiento automático de pesos GGUF.
+4. La cola trabaja mientras el proceso del servidor está vivo. Si Android termina Termux, conserva estado y recupera tareas pendientes, pero no puede seguir ejecutándose sin el servicio foreground nativo y las políticas de batería.
+5. La APK y la integración WebView/servicio foreground aún requieren proyecto Android final, SDK/Gradle y permisos Android concedidos por el usuario.
+6. El micrófono exige permiso del navegador o de Android; ningún WebSocket puede concederlo por sí mismo.
+7. GitHub Actions está configurado, pero los últimos commits realizados mediante la integración no generaron un run verificable. Ejecuciones anteriores terminaron sin runner y sin pasos; por tanto, no se declara CI aprobado.
+8. Las pruebas automatizadas están añadidas al workflow; hasta disponer de runner o ejecución local, no se afirma que hayan pasado.
+9. No se trasladan claves, tokens, contraseñas ni archivos `.env` de los repositorios fuente. Se detectó una credencial embebida en una fuente externa; debe rotarse en su proveedor y no se reutilizó.
+10. La conexión física USB/ADB, permisos de micrófono, notificaciones y ejecución sostenida dependen del dispositivo, Android, Termux y permisos concedidos.
+
+## Regla de trabajo permanente
+
+Inspeccionar los repositorios fuente y el módulo existente antes de crear duplicados; integrar primero, conservar capacidades, documentar el estado real, ejecutar refutación/evidencia y agrupar cambios coherentes en `main`. No pedir al usuario repetir la lista de repositorios ni convertirlo en probador de cada microcambio. Solicitar intervención únicamente cuando haga falta una credencial, permiso físico, una decisión irreversible o una limitación real del dispositivo.
