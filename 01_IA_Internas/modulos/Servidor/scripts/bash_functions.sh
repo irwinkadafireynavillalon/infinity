@@ -22,9 +22,22 @@ ork_stop() {
 # 3. ork_status  – mostrar PIDs y logs activos
 ork_status() {
     echo "[ork] Servicios activos:"
-    pgrep -fl "kdf_.*\.py"
+    if ! command -v pgrep >/dev/null 2>&1; then
+        echo "[ork] ERROR: pgrep no está instalado." >&2
+        return 127
+    fi
+    if pgrep -fl "kdf_.*\\.py"; then
+        :
+    else
+        status=$?
+        if [[ $status -eq 1 ]]; then echo "[ork] No hay servicios KDF activos."; else return "$status"; fi
+    fi
     echo "--- Log files ---"
-    ls -1 "$HOME/KDF-LX-AO/logs"/*.log 2>/dev/null || echo "No logs found."
+    if compgen -G "$HOME/KDF-LX-AO/logs/*.log" >/dev/null; then
+        ls -1 "$HOME/KDF-LX-AO/logs"/*.log
+    else
+        echo "No logs found."
+    fi
 }
 
 # 4. tail_log    – tail -f de un log específico (uso: tail_log vision)
