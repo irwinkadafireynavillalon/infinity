@@ -246,7 +246,7 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <label for="source">Código de MainActivity (opcional)</label><textarea id="source" placeholder="Deja vacío para generar una pantalla inicial básica."></textarea>
 <button id="submit" type="submit">Crear estructura del proyecto</button></form></div>
 <div class="card"><h2>Resultado</h2><div id="result" class="status">Todavía no se ha creado ningún proyecto desde esta sesión.</div></div>
-<div class="card wide"><h2>Motor Cognitivo de Infinity · GitHub</h2><p>Indexa archivos, símbolos y dependencias; conserva decisiones y detecta cambios publicados en GitHub/main. El análisis es de solo lectura: no descarga ni sobrescribe tu clon local.</p><div id="cognitiveStatus" class="status">Consultando motor…</div><button id="cognitiveScan" type="button">Analizar repositorio</button><button id="githubSync" type="button">Sincronizar cambios de GitHub</button><button id="githubPull" type="button">Aplicar cambios al clon local</button><div id="githubChanges" class="status" style="margin-top:10px">Cambios recientes pendientes de consulta.</div></div>
+<div class="card wide"><h2>Motor Cognitivo de Infinity · GitHub</h2><p>Indexa archivos, símbolos y dependencias; conserva decisiones y revisa GitHub/main cada 5 minutos mientras Studio está abierto. El análisis no sobrescribe el clon local; la actualización local requiere confirmación.</p><div id="cognitiveStatus" class="status">Consultando motor…</div><button id="cognitiveScan" type="button">Analizar repositorio</button><button id="githubSync" type="button">Sincronizar cambios de GitHub</button><button id="githubPull" type="button">Aplicar cambios al clon local</button><div id="githubChanges" class="status" style="margin-top:10px">Cambios recientes pendientes de consulta.</div></div>
 <div class="card wide"><h2>Biblioteca de herramientas y motores</h2><p>Funciones conectadas a los endpoints actuales y componentes de referencia identificados en KDF-STUDIO-TOOLS, KDF-Tools y studio-ao-imagen. Una referencia no se presenta como ejecutable hasta integrar y validar su adaptador.</p><div id="capabilities" class="status">Cargando catálogo de funciones…</div><button id="reloadCapabilities" type="button">Actualizar biblioteca</button></div>
 <div class="card wide"><h2>Proyectos de Studio</h2><div id="projects" class="status">Cargando proyectos…</div><div class="small" style="margin-top:12px">Compilación local (offline): requiere JDK, Gradle, Android SDK y dependencias Gradle ya disponibles.</div><label for="buildProject">Proyecto a compilar</label><select id="buildProject"><option value="">Selecciona un proyecto</option></select><button id="buildProjectBtn" type="button">Compilar APK Debug</button><button id="reloadProjects" type="button">Actualizar proyectos</button></div>
 <div class="card wide"><h2>Explorador y editor de código</h2><p>Abre archivos de un proyecto generado por Studio. Guardar exige confirmación y crea una copia de respaldo antes de escribir.</p><label for="editorProject">Proyecto</label><select id="editorProject"><option value="">Selecciona un proyecto</option></select><button id="loadProjectFiles" type="button">Cargar archivos</button><label for="editorFile">Archivo</label><select id="editorFile"><option value="">Selecciona un archivo</option></select><textarea id="editorContent" spellcheck="false" placeholder="El contenido del archivo aparecerá aquí."></textarea><button id="readProjectFile" type="button">Abrir archivo</button><button id="saveProjectFile" type="button">Guardar cambios</button><div id="editorStatus" class="status" style="margin-top:10px">Editor listo.</div></div></section></main>
@@ -274,6 +274,17 @@ async function loadCognitive(){
  const [s,g,ch]=await Promise.all([cognitiveRequest("/cognitive/status"),cognitiveRequest("/cognitive/github/status"),cognitiveRequest("/cognitive/github/changes?limit=15")]);
  $("cognitiveStatus").textContent=JSON.stringify({engine:s.engine,counts:s.counts,github:g},null,2);
  $("githubChanges").textContent=ch.changes.length?JSON.stringify(ch.changes,null,2):"No hay cambios registrados todavía.";
+}
+async function autoSyncGithub(){
+ try{
+  const state=await cognitiveRequest("/cognitive/github/status");
+  if(!state.connected)return;
+  const result=await cognitiveRequest("/cognitive/github/sync","POST");
+  if(result.status==="updated")$("githubChanges").textContent="Cambios nuevos detectados en GitHub/main:\\n"+JSON.stringify(result.changes,null,2);
+  await loadCognitive();
+ }catch(e){
+  $("githubChanges").textContent="No se pudo actualizar el seguimiento GitHub: "+e.message;
+ }
 }
 async function loadProjectFiles(){
  const project=$("editorProject").value;if(!project)throw new Error("Selecciona un proyecto.");
@@ -349,7 +360,7 @@ $("create").onsubmit=async e=>{
 loadTools().catch(e=>$("summary").textContent=e.message);loadProjects().catch(e=>$("projects").textContent=e.message);$("reloadCapabilities").onclick=()=>loadCapabilities().catch(e=>$("capabilities").textContent=e.message);loadCapabilities().catch(e=>$("capabilities").textContent=e.message);
 $("cognitiveScan").onclick=async()=>{ $("cognitiveScan").disabled=true;$("cognitiveStatus").textContent="Analizando archivos y dependencias…";try{const result=await cognitiveRequest("/cognitive/scan","POST");$("cognitiveStatus").textContent=JSON.stringify(result,null,2);await loadCognitive()}catch(e){$("cognitiveStatus").textContent=e.message}finally{$("cognitiveScan").disabled=false}};
 $("githubSync").onclick=async()=>{ $("githubSync").disabled=true;$("githubChanges").textContent="Consultando GitHub…";try{const result=await cognitiveRequest("/cognitive/github/sync","POST");$("githubChanges").textContent=JSON.stringify(result,null,2);await loadCognitive()}catch(e){$("githubChanges").textContent=e.message}finally{$("githubSync").disabled=false}};
-loadCognitive().catch(e=>$("cognitiveStatus").textContent=e.message);
+loadCognitive().catch(e=>$("cognitiveStatus").textContent=e.message);autoSyncGithub();setInterval(autoSyncGithub,300000);
 $("githubPull").onclick=async()=>{if(!confirm("Se ejecutará git fetch y git pull --ff-only en main. Solo continuará si el clon está limpio. ¿Actualizar el clon local?"))return;$("githubPull").disabled=true;$("githubChanges").textContent="Actualizando clon local y reconstruyendo el índice…";try{const result=await cognitiveRequest("/cognitive/github/pull","POST",{confirm:true});$("githubChanges").textContent=JSON.stringify(result,null,2);await loadCognitive()}catch(e){$("githubChanges").textContent=e.message}finally{$("githubPull").disabled=false}};
 </script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="studio";s.dataset.label="Studio";document.head.appendChild(s)})();</script>
 </body></html>"""
