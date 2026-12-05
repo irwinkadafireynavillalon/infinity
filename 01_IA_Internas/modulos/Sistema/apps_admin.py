@@ -214,6 +214,59 @@ def export_apk(package: str = Query(...), device_id: str = Query(default="auto")
         raise
 
 
+@router.get("/admin/apps/{package}/storage")
+def app_storage(package: str, device_id: str = Query(default="auto")):
+    package = _package(package)
+    serial = _serial(device_id)
+    paths = _run(["adb", "-s", serial, "shell", "pm", "path", package], 10)
+    apk_paths = [line.split(":", 1)[1].strip() for line in paths.get("output", "").splitlines()
+                 if line.startswith("package:")]
+    dump = _dump(serial, package)
+    match = re.search(r"dataDir=([^\s]+)", dump)
+    data_dir = match.group(1) if match else None
+    apk_sizes = []
+    for apk in apk_paths:
+        size = _run(["adb", "-s", serial, "shell", "du", "-k", apk], 8)
+        apk_sizes.append({"path": apk, "result": size.get("output") if size["ok"] else size.get("detail", size.get("output"))})
+    data_size = _run(["adb", "-s", serial, "shell", "du", "-sk", data_dir], 8) if data_dir else {"ok": False, "detail": "dataDir no disponible"}
+    cache_path = data_dir.rstrip("/") + "/cache" if data_dir else None
+    cache_size = _run(["adb", "-s", serial, "shell", "du", "-sk", cache_path], 8) if cache_path else {"ok": False, "detail": "cache no disponible"}
+    return {
+        "package": package, "device_id": serial, "apk": apk_sizes,
+        "data": data_size.get("output") if data_size["ok"] else data_size.get("detail", data_size.get("output")),
+        "cache": cache_size.get("output") if cache_size["ok"] else cache_size.get("detail", cache_size.get("output")),
+        "note": "Android puede impedir a ADB leer el tamaño privado de datos o caché de algunas apps; esos valores se indican como no disponibles."
+    }
+
+
+@router.post("/admin/apps/open-special-settings")
+def open_special_settings(req: AppOpAction):
+    package = _package(req.package)
+    key = req.operation.strip().lower()
+    actions = {
+        "overlay": ("android.settings.action.MANAGE_OVERLAY_PERMISSION", True),
+        "usage": ("android.settings.USAGE_ACCESS_SETTINGS", False),
+        "battery": ("android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", True),
+        "unknown_sources": ("android.settings.MANAGE_UNKNOWN_APP_SOURCES", True),
+        "all_files": ("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION", True),
+        "notifications": ("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", False),
+        "accessibility": ("android.settings.ACCESSIBILITY_SETTINGS", False),
+    }
+    if key not in actions or not req.confirm:
+        raise HTTPException(status_code=400, detail="Tipo de ajuste no válido o falta confirmación.")
+    serial = _serial(req.device_id)
+    action, needs_package = actions[key]
+    command = ["adb", "-s", serial, "shell", "am", "start", "-a", action]
+    if needs_package:
+        command.extend(["-d", "package:" + package])
+    result = _run(command, 15)
+    if not result["ok"]:
+        raise HTTPException(status_code=502, detail={"message": "No se pudo abrir el ajuste de Android.", "adb": result})
+    return {"status": "opened", "setting": key, "package": package,
+            "action": action, "adb": result["output"],
+            "note": "El usuario debe revisar y aceptar el permiso en la pantalla nativa de Android."}
+
+
 @router.get("/admin/device/special-access")
 def device_special_access(device_id: str = Query(default="auto")):
     serial = _serial(device_id)
