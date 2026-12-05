@@ -121,7 +121,7 @@ def catalog_page():
 </style>
 </head>
 <body>
-<nav style="display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;"><a href="http://127.0.0.1:4445/">✦ Chat Infinity</a><a href="http://127.0.0.1:4442/">🔧 Taller</a><a href="http://127.0.0.1:4443/">📱 Studio</a><a href="http://127.0.0.1:4447/">🎨 Media</a><a href="http://127.0.0.1:3333/">🛍️ Servidor</a></nav>
+<nav style="display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;"><a href="http://127.0.0.1:4445/">✦ Chat Infinity</a><a href="http://127.0.0.1:4442/">🔧 Taller</a><a href="http://127.0.0.1:4443/">📱 Studio</a><a href="http://127.0.0.1:4447/">🎨 Media</a></nav>
   <h1>Catálogo Único MCP · Skills &amp; Tools (4451)</h1>
   <table>
     <thead><tr><th>Nombre</th><th>Origen</th><th>Estado</th></tr></thead>
@@ -138,5 +138,6 @@ fetch('/api/catalog').then(r => r.json()).then(d => {
     </tr>`).join('') || '<tr><td colspan="3">Sin herramientas</td></tr>';
 });
 </script>
+<script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="mcp";s.dataset.label="MCP · Skills · Tools";document.head.appendChild(s)})();</script>
 </body>
 </html>"""
