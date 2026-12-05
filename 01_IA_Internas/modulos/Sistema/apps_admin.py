@@ -227,6 +227,16 @@ def export_apk(package: str = Query(...), device_id: str = Query(default="auto")
         raise HTTPException(status_code=404, detail="No se encontraron APK para exportar.")
     temp = Path(tempfile.mkdtemp(prefix="infinity-apk-"))
     try:
+        if len(paths) == 1:
+            apk_path = temp / (package.replace(".", "_") + ".apk")
+            pulled = _run(["adb", "-s", serial, "pull", paths[0], str(apk_path)], 60)
+            if not pulled["ok"] or not apk_path.is_file():
+                raise HTTPException(status_code=502, detail="No se pudo exportar APK: " + pulled.get("output", pulled.get("detail", "")))
+            return FileResponse(
+                apk_path, filename=apk_path.name,
+                media_type="application/vnd.android.package-archive",
+                background=BackgroundTask(shutil.rmtree, temp, ignore_errors=True)
+            )
         archive_path = temp / (package.replace(".", "_") + ".zip")
         with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for index, remote in enumerate(paths):
