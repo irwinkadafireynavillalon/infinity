@@ -40,6 +40,29 @@ class AgentToolRuntimeTests(unittest.TestCase):
             self.assertIn("studio.write_project_file", names)
             self.assertIn("taller.tools", names)
             self.assertIn("taller.devices", names)
+            self.assertIn("security.snapshot", names)
+            self.assertIn("security.network", names)
+            self.assertIn("system.tasks", names)
+            self.assertIn("system.task_plan", names)
+            self.assertIn("system.run_task", names)
+            self.assertIn("system.apps", names)
+            self.assertIn("system.uninstall_user_app", names)
+            self.assertIn("files.browse", names)
+            self.assertIn("files.read", names)
+            self.assertIn("files.create_folder", names)
+            self.assertIn("files.rename", names)
+            self.assertIn("files.copy", names)
+            self.assertIn("files.move", names)
+            self.assertIn("files.delete", names)
+            self.assertIn("files.write", names)
+            tools_by_name = {item["name"]: item for item in runtime.list_tools()}
+            for name in (
+                "system.run_task", "system.uninstall_user_app", "files.create_folder",
+                "files.rename", "files.copy", "files.move", "files.delete", "files.write",
+            ):
+                self.assertTrue(tools_by_name[name]["approval_required"], name)
+            for name in ("security.snapshot", "security.network", "system.task_plan", "files.browse", "files.read"):
+                self.assertFalse(tools_by_name[name]["approval_required"], name)
 
     def test_natural_language_intent_only_routes_clear_read_only_queries(self):
         with tempfile.TemporaryDirectory() as directory:
