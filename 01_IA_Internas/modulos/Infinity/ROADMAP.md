@@ -300,3 +300,30 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 ## Confirmación de automatizaciones destructivas · 2026-12-05
 
 - El Centro IA solicita confirmación antes de ejecutar la limpieza de archivos multimedia antiguos y envía la aprobación explícita al backend. Las tareas de consulta e indexación conservan su flujo de solo lectura/escritura acotada.
+
+## Sistema 4449 · Administrador Android y automatización transparente · 2026-12-05
+
+- El inventario ADB ahora muestra por defecto todas las aplicaciones, con filtros para todas, sistema, usuario y deshabilitadas. Devuelve paquete, etiqueta si Android la expone, versión y estado de sistema/deshabilitada; el detalle se limita a 200 paquetes por respuesta para no bloquear la interfaz.
+- Se añadió un administrador Android separado en `Sistema/apps_admin.py`: consulta permisos solicitados/concedidos, consulta AppOps, concede/revoca permisos runtime declarados, modifica una lista permitida de AppOps y abre las pantallas nativas de Android para accesos especiales.
+- Accesos especiales contemplados: superposición, uso de aplicaciones, optimización de batería, instalación de fuentes desconocidas, acceso a todos los archivos, listeners de notificaciones y accesibilidad. Android conserva la decisión final en Ajustes para los permisos que requieren aprobación del usuario.
+- Acciones ADB con confirmación: forzar detención, deshabilitar, habilitar y desinstalar para el usuario actual. También exporta APK base/splits en ZIP y usa Web Share cuando el navegador Android lo admite; si no, ofrece descarga para compartir desde el dispositivo.
+- Para aplicaciones preinstaladas, `pm uninstall --user 0` las retira del usuario actual, pero no elimina físicamente su APK de la partición del sistema. No se simula root ni se promete acceso que ADB no conceda.
+- Se protege un conjunto de componentes esenciales de Android (SystemUI, Ajustes, instalador, permisos, telefonía, proveedores críticos) contra deshabilitación/desinstalación desde esta interfaz.
+- Tamaño APK, datos y caché se consultan con `du` cuando Android permite leerlos; si el sandbox lo impide, la respuesta informa que el dato no está disponible. Las etiquetas/iconos pueden quedar como nombre de paquete cuando Android no expone el nombre legible.
+- El administrador necesita un dispositivo ADB autorizado. Si el ADB inalámbrico/USB no está conectado, las acciones administrativas quedan no disponibles; no se concede root ni se evade la autorización del dispositivo.
+
+### Automatización y mantenimiento Termux
+
+- Cada automatización tiene ahora endpoint de previsualización `/tasks/{id}/plan`; la interfaz muestra alcance y archivos/paquetes antes de ejecutar.
+- La confirmación destructiva está vinculada a un hash del plan exacto. Si cambian los archivos o paquetes desde la previsualización, la tarea se detiene y exige revisar/confirmar el plan actualizado.
+- Limpieza de Media enumera nombre, ruta, antigüedad y tamaño; opera solo sobre archivos regulares directamente dentro de `Media/outputs`, sin seguir enlaces ni recorrer subdirectorios. Limita cada ejecución a los primeros 300 elementos que mostró.
+- Se añadieron auditoría de toolchain Termux y mantenimiento con `pkg update`, `pkg upgrade` e instalación de dependencias requeridas. La auditoría es de solo lectura; el mantenimiento completo exige confirmación y registra cada comando, código de salida, log y comprobación posterior.
+- Se corrigió la ruta base usada por la indexación RAG para que resuelva el directorio del repositorio, en lugar de depender de una variable no definida.
+- Los fallos de automatización se devuelven con tipo y detalle; no se reporta éxito cuando un comando termina con código distinto de cero.
+
+### Memoria RAG · cuotas sin borrado automático
+
+- La memoria textual conserva su cuota predeterminada de 200 MiB, configurable con `INFINITY_MEMORY_MAX_BYTES`. Al llenarse, rechaza nuevas escrituras con un mensaje explícito y conserva todos los documentos existentes; se eliminó la poda automática de la mitad de la memoria.
+- La base vectorial tiene una cuota predeterminada independiente de 200 MiB, configurable con `INFINITY_VECTOR_MAX_BYTES`. Al llenarse rechaza nuevos registros sin borrar embeddings existentes.
+- Se añadieron pruebas unitarias para verificar que ambas cuotas no eliminan registros existentes. Los límites por registro de dimensiones, texto y metadatos siguen vigentes.
+- Validación pendiente: las modificaciones están guardadas en GitHub `main`, pero no hay confirmación de ejecución en Termux ni CI aprobado hasta que GitHub asigne un runner y ejecute pasos.
