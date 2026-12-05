@@ -33,6 +33,7 @@ SECRET_PATTERNS = [
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
     re.compile(r"\bsk-[A-Za-z0-9_-]{24,}\b"),
+    re.compile(r"""(?i)\b(?:api[_-]?key|secret(?:[_-]?key)?|access[_-]?token|refresh[_-]?token|password|passwd)\s*[:=]\s*["'][^"']{12,}["']"""),
 ]
 
 MCP_READ_TOOLS = {"system_status", "list_files", "read_file", "search_text", "git_status", "git_log", "service_status"}
