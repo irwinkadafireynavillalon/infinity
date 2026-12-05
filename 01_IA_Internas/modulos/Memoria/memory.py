@@ -104,4 +104,22 @@ def count_documents() -> int:
     return count
 
 
+def stats() -> dict:
+    _init_db()
+    with _LOCK:
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            count = int(conn.execute("SELECT COUNT(*) FROM docs").fetchone()[0])
+        finally:
+            conn.close()
+        size = _current_store_size()
+    return {
+        "documents": count,
+        "size_bytes": size,
+        "max_size_bytes": MAX_SIZE_BYTES,
+        "remaining_bytes": max(0, MAX_SIZE_BYTES - size),
+        "available": size < MAX_SIZE_BYTES,
+    }
+
+
 _init_db()
