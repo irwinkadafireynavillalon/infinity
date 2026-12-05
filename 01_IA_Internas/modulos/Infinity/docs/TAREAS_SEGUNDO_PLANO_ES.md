@@ -1,6 +1,6 @@
 # Tareas persistentes y segundo plano
 
-`task_queue.py` agrega una cola SQLite por dispositivo. Las tareas quedan registradas con ID, herramienta, argumentos, estado, fechas y resultado. El worker se inicia al recibir la primera tarea y ejecuta el runtime allowlisted fuera del ciclo de petición HTTP.
+`task_queue.py` agrega una cola SQLite por dispositivo. Las tareas quedan registradas con ID, herramienta, argumentos, estado, fechas y resultado. El worker se inicia al arrancar el servicio Infinity y retoma las tareas que siguen en cola. Ejecuta el runtime allowlisted fuera del ciclo de petición HTTP y se detiene de forma controlada al cerrar el servidor.
 
 ## Estados
 

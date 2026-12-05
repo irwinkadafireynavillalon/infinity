@@ -49,6 +49,16 @@ app = FastAPI(title="Infinity UI")
 tool_runtime = AgentToolRuntime()
 task_queue = PersistentTaskQueue(tool_runtime)
 app.include_router(cognitive_router)
+@app.on_event("startup")
+async def start_persistent_agent_tasks():
+    task_queue.start()
+
+
+@app.on_event("shutdown")
+async def stop_persistent_agent_tasks():
+    await asyncio.to_thread(task_queue.stop, 5.0)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|0\.0\.0\.0|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$",
