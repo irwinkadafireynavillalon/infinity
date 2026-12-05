@@ -195,6 +195,17 @@ def start_core() -> list[dict]:
     return [start(service_id) for service_id in ("inference", "infinity", "mcp_catalog")]
 
 
+def start_modules() -> list[dict]:
+    """Inicia los módulos de usuario sin duplicar los servicios núcleo."""
+    module_ids = ("taller", "studio", "media", "security", "system", "files", "memory")
+    return [start(service_id) for service_id in module_ids if service_id in _services()]
+
+
+def stop_modules() -> list[dict]:
+    module_ids = ("taller", "studio", "media", "security", "system", "files", "memory")
+    return [stop(service_id) for service_id in module_ids if service_id in _services()]
+
+
 def stop_managed() -> list[dict]:
     return [stop(service_id) for service_id in _services() if _read_pid(service_id)]
 
@@ -208,6 +219,10 @@ def main(argv: list[str] | None = None) -> int:
     action = args[0] if args else "status"
     if action == "start-core":
         result = start_core()
+    elif action == "start-modules":
+        result = start_modules()
+    elif action == "stop-modules":
+        result = stop_modules()
     elif action == "start" and len(args) > 1:
         result = start(args[1])
     elif action == "stop" and len(args) > 1:
@@ -217,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     elif action == "status":
         result = all_status()
     else:
-        print("Uso: service_manager.py start-core|start ID|stop ID|stop-managed|status")
+        print("Uso: service_manager.py start-core|start-modules|stop-modules|start ID|stop ID|stop-managed|status")
         return 2
     import json
     print(json.dumps(result, ensure_ascii=False, indent=2))
