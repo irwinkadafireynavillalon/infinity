@@ -43,5 +43,18 @@ class VectorStoreTests(unittest.TestCase):
                     store.add_vector("a", "texto", [1.0], {"payload": "x" * store.MAX_METADATA_BYTES})
 
 
+    def test_total_quota_rejects_without_pruning_existing_vectors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db = Path(directory) / "vectors.sqlite3"
+            with patch.object(store, "DB_PATH", db), patch.object(store, "MAX_VECTOR_STORE_BYTES", 10**9):
+                store.add_vector("keep", "memoria conservada", [1.0, 0.0])
+                current_size = store._db_size_bytes()
+                with patch.object(store, "MAX_VECTOR_STORE_BYTES", current_size + 1):
+                    with self.assertRaisesRegex(ValueError, "No se borró ningún vector"):
+                        store.add_vector("new", "nuevo contenido", [0.0, 1.0])
+                self.assertEqual(store.stats()["count"], 1)
+                self.assertEqual(store.list_vectors(1)[0]["id"], "keep")
+
+
 if __name__ == "__main__":
     unittest.main()
