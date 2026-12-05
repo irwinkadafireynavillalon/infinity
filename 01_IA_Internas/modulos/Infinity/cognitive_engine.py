@@ -34,8 +34,8 @@ TEXT_SUFFIXES = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".html", "
 MAX_FILE_BYTES = 750_000
 MAX_FILES = 20_000
 SECRET_TEXT_PATTERNS = [
-    re.compile(r"(?i)\\b(?:gh[pousr]_|github_pat_|sk-|AIza|xox[baprs]-)[A-Za-z0-9_./+-]{16,}"),
-    re.compile(r"(?i)(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\\s*[:=]\\s*[^\\s,;]{8,}"),
+    re.compile(r"(?i)\b(?:gh[pousr]_|github_pat_|sk-|AIza|xox[baprs]-)[A-Za-z0-9_./+-]{16,}"),
+    re.compile(r"(?i)(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*[^\s,;]{8,}"),
 ]
 
 
