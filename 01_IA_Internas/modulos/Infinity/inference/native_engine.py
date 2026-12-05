@@ -89,7 +89,7 @@ def cli_command(executable: str, model: Path, messages: list[dict[str, Any]], op
         executable, "-m", str(model), "-p", prompt,
         "-n", str(max_tokens), "-c", str(context), "-t", str(threads),
         "--temp", str(temperature), "--top-p", str(top_p),
-        "--no-display-prompt", "--simple-io", "--no-conversation",
+        "--no-display-prompt", "--simple-io", "-no-cnv",
     ]
 
 
