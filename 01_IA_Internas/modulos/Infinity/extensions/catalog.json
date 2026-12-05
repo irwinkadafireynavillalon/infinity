@@ -88,7 +88,9 @@
       "label": "Archivos",
       "root": "Archivos",
       "service_id": "files",
-      "capabilities": []
+      "capabilities": [
+        "file_management"
+      ]
     },
     {
       "id": "mcp_catalog",
