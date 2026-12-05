@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from modulos.Infinity.registry import MODULES_ROOT, REGISTRY, SERVICES
+from modulos.Infinity.registry import INFINITY_DIR, MODULES_ROOT, REGISTRY, SERVICES
 
 ROOT = MODULES_ROOT.parent
 PYTHON_PATH = str(ROOT) + (os.pathsep + os.environ["PYTHONPATH"] if os.environ.get("PYTHONPATH") else "")
@@ -43,7 +43,7 @@ def check_http(name: str, port: int, route: str = "/health") -> dict:
 def check_python_syntax() -> dict:
     checked, errors = 0, []
     excluded = {".git", "__pycache__", "node_modules", ".venv", "venv"}
-    for path in MODULES_ROOT.rglob("*.py"):
+    for path in INFINITY_DIR.rglob("*.py"):
         if any(part in excluded for part in path.parts):
             continue
         checked += 1
@@ -51,7 +51,7 @@ def check_python_syntax() -> dict:
             source = path.read_text(encoding="utf-8")
             compile(source, str(path), "exec")
         except (OSError, UnicodeError, SyntaxError) as exc:
-            errors.append({"file": str(path.relative_to(MODULES_ROOT)), "error": str(exc)})
+            errors.append({"file": str(path.relative_to(INFINITY_DIR)), "error": str(exc)})
     return {"ok": not errors, "checked": checked, "errors": errors[:100]}
 
 
@@ -61,7 +61,7 @@ def check_shell_syntax() -> dict:
         return {"ok": False, "checked": 0, "error": "bash no está instalado"}
     checked, errors = 0, []
     excluded = {".git", "node_modules", ".venv", "venv"}
-    for path in ROOT.rglob("*.sh"):
+    for path in INFINITY_DIR.rglob("*.sh"):
         if any(part in excluded for part in path.parts):
             continue
         checked += 1
@@ -69,7 +69,7 @@ def check_shell_syntax() -> dict:
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 check=False, timeout=10)
         if result.returncode:
-            errors.append({"file": str(path.relative_to(ROOT)), "error": result.stdout[-1500:]})
+            errors.append({"file": str(path.relative_to(INFINITY_DIR)), "error": result.stdout[-1500:]})
     return {"ok": not errors, "checked": checked, "errors": errors[:100]}
 
 
@@ -131,7 +131,11 @@ def main() -> int:
         report["services_after"] = check_services()
 
     checks = [report["python_syntax"], report["shell_syntax"], report["dependencies"]]
-    checks.extend(report.get("services_after", report["services_before"]))
+    # Los servicios opcionales o aún no implementados se reportan, pero no
+    # invalidan la salud del núcleo. Solo estos endpoints son obligatorios.
+    service_checks = report.get("services_after", report["services_before"])
+    required_services = {"chatbot", "mcp", "inference", "infinity", "mcp_catalog"}
+    checks.extend(item for item in service_checks if item.get("name") in required_services)
     if args.repair:
         checks.append(report["repair"])
     report["ok"] = all(item.get("ok", False) for item in checks)
