@@ -37,6 +37,9 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - API del motor publicada en Chat Infinity: /cognitive/status, /cognitive/scan, /cognitive/graph y /cognitive/memory/*.
 - Integración GitHub preparada para irwinkadafireynavillalon/infinity/main: consulta de commits y archivos modificados, registro del último SHA y webhook opcional con firma HMAC.
 - Sincronización del clon local mediante endpoint explícito y confirmación: solo main, remoto esperado, árbol limpio y git pull --ff-only; después reconstruye el índice. No hace pull automático.
+- Studio consulta GitHub automáticamente cada 5 minutos mientras su interfaz permanece abierta; el pull al clon local sigue siendo una acción separada y confirmada.
+- Las instrucciones del Constructor y los cambios aplicados se registran en memoria persistente con redacción de patrones de credenciales; un fallo de memoria queda indicado en la respuesta, no se oculta.
+- Se corrigieron los patrones de error silenciado detectados en instaladores, utilidades y scripts heredados; los flujos destructivos de desbloqueo/flasheo se dejaron en modo diagnóstico o deshabilitados. CI incorpora un bloqueo para patrones de supresión.
 - OAuth Device Flow solicita repo read:user; una autorización previa que solo tuviera read:user debe volver a autorizarse.
 - Studio (4443): catálogo de funciones y referencias KDF-STUDIO-TOOLS/KDF-Tools/studio-ao-imagen; creación y compilación Android; explorador de archivos y editor con confirmación, validación de sintaxis compatible y respaldo previo.
 - Taller (4442): catálogo KDF-Tools, diagnóstico ADB/Fastboot/USB, consulta de modelo/Android/batería/almacenamiento y listado de aplicaciones de usuario. Las nuevas consultas son de solo lectura.
