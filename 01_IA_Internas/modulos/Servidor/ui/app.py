@@ -219,7 +219,7 @@ async def chat(request: Request):
                 + json.dumps(review, ensure_ascii=False)[:12000]
             )
             self_review_instruction = (
-                "\\n\\nEl usuario pidió una autoevaluación. Explica qué capacidades están disponibles, "
+                "\n\nEl usuario pidió una autoevaluación. Explica qué capacidades están disponibles, "
                 "cuáles faltan o están degradadas según el inventario real, y propone herramientas o conexiones "
                 "concretas para añadir. Separa hechos observados de ideas nuevas. Prioriza mejoras útiles para "
                 "este dispositivo. No afirmes que instalaste, conectaste o modificaste nada: presenta una propuesta "
