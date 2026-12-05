@@ -32,6 +32,16 @@ class VectorStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             store._vector([float("nan")])
 
+    def test_vector_dimensions_and_payload_sizes_are_bounded(self):
+        with self.assertRaises(ValueError):
+            store._vector([1.0] * (store.MAX_VECTOR_DIMENSIONS + 1))
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(store, "DB_PATH", Path(directory) / "vectors.sqlite3"):
+                with self.assertRaises(ValueError):
+                    store.add_vector("a", "x" * (store.MAX_TEXT_CHARS + 1), [1.0])
+                with self.assertRaises(ValueError):
+                    store.add_vector("a", "texto", [1.0], {"payload": "x" * store.MAX_METADATA_BYTES})
+
 
 if __name__ == "__main__":
     unittest.main()
