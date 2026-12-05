@@ -262,3 +262,8 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Terminal 4454 añade explorador local con las mismas raíces autorizadas (workspace, HOME y almacenamiento compartido disponible), vista de texto hasta 500 KB y guardado atómico con respaldo `.bak`.
 - Las operaciones de lectura/escritura verifican rutas dentro de las raíces permitidas, rechazan enlaces simbólicos como destino y exigen confirmación antes de guardar.
 - La interfaz de Terminal integra consola, detección de toolchain, historial y editor rápido en una misma pantalla. Los módulos pueden abrir el mismo servicio 4454 desde el asistente contextual.
+
+
+## Toolchain nativo Android · 2026-12-05 (continuación)
+
+- El instalador también prepara `clang`, `cmake`, `ninja`, `make`, `pkg-config` y `ndk-sysroot` para compilación C/C++ y componentes nativos. La disponibilidad de NDK completo y `ndk-build` se detecta aparte; no se declara instalado si solo existe el sysroot.
