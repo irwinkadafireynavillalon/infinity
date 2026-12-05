@@ -23,6 +23,8 @@ from .offline_cache import cache_status, get_bytes, put_bytes
 from .registry import MODULES_ROOT, service_url
 from .task_supervisor import Verification, run_supervised
 from .service_manager import all_status
+from .learning_store import LearningStore
+from .model_registry import model_inventory, select_model_for_prompt
 
 
 def _get_json(service_id: str, path: str, *, timeout: float = 15.0) -> dict:
@@ -232,11 +234,61 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
             "input": {"device_id": "auto o serial ADB"},
             "handler": lambda args: _get_json("taller", "/device-apps?device_id=" + str(args.get("device_id", "auto"))),
         },
+        "learning.stats": {
+            "module": "Infinity", "description": "Métricas de fiabilidad de herramientas sin almacenar prompts.",
+            "input": {"tool": "nombre opcional"}, "handler": lambda args: learning_store.stats(args.get("tool")),
+        },
+        "models.catalog": {
+            "module": "Inferencia", "description": "Modelos GGUF instalados, roles, tamaños y compatibilidad.",
+            "input": {}, "handler": lambda args: model_inventory(),
+        },
+        "models.recommend": {
+            "module": "Inferencia", "description": "Recomienda un modelo local compatible según la tarea.",
+            "input": {"prompt": "descripción de tarea"}, "handler": lambda args: _model_recommend(str(args.get("prompt", ""))),
+        },
+        "media.providers": {
+            "module": "Media", "description": "Estado de proveedores multimedia sin revelar claves.",
+            "input": {}, "handler": lambda args: _get_json("media", "/providers"),
+        },
+        "media.learning_profile": {
+            "module": "Media", "description": "Consulta el perfil de aprendizaje del editor multimedia.",
+            "input": {}, "handler": lambda args: _get_json("media", "/learning/profile"),
+        },
+        "media.generate_image": {
+            "module": "Media", "description": "Genera una imagen con proveedores configurados o respaldo local.",
+            "input": {"prompt": "descripción", "width": "opcional", "height": "opcional", "model": "opcional"},
+            "handler": lambda args: _post_json("media", "/generate-image", {key: args[key] for key in ("prompt", "width", "height", "model") if key in args}, timeout=600),
+        },
+        "media.edit_image": {
+            "module": "Media", "description": "Edita una imagen aportada por el usuario.",
+            "input": {"prompt": "instrucción", "image_base64": "imagen codificada", "width": "opcional", "height": "opcional"},
+            "handler": lambda args: _post_json("media", "/edit-image", {key: args[key] for key in ("prompt", "image_base64", "width", "height", "model") if key in args}, timeout=600),
+        },
+        "media.analyze_image": {
+            "module": "Media", "description": "Analiza imagen con SmolVLM local si están disponibles modelo y proyector.",
+            "input": {"prompt": "pregunta", "image_base64": "imagen codificada"},
+            "handler": lambda args: _post_json("media", "/analyze-image", {key: args[key] for key in ("prompt", "image_base64") if key in args}, timeout=180),
+        },
+        "media.generate_video": {
+            "module": "Media", "description": "Genera vídeo con Veo si está configurado o respaldo local.",
+            "input": {"prompt": "descripción", "duration": "segundos", "image_base64": "referencia opcional"},
+            "handler": lambda args: _post_json("media", "/generate-video", {key: args[key] for key in ("prompt", "duration", "image_base64", "width", "height") if key in args}, timeout=900),
+        },
+        "media.edit_video": {
+            "module": "Media", "description": "Edita vídeo cargado o genera una variante desde imagen de referencia.",
+            "input": {"prompt": "instrucción", "video_base64": "vídeo codificado", "video_filename": "nombre", "duration": "segundos"},
+            "handler": lambda args: _post_json("media", "/edit-video", {key: args[key] for key in ("prompt", "video_base64", "video_filename", "duration", "image_base64", "width", "height") if key in args}, timeout=900),
+        },
         "automation.list": {
             "module": "Sistema", "description": "Lista automatizaciones disponibles sin ejecutarlas.",
             "input": {}, "handler": lambda args: _automation_list(),
         },
     }
+
+
+def _model_recommend(prompt: str) -> dict:
+    name, reason = select_model_for_prompt(prompt)
+    return {"model": name, "reason": reason}
 
 
 def _automation_list() -> dict:
@@ -263,6 +315,10 @@ class AgentToolRuntime:
         """Reconoce consultas claras de solo lectura; no adivina acciones de escritura."""
         text = str(prompt or "").casefold()
         rules = [
+            ("models.catalog", ("qué modelos tienes", "que modelos tienes", "modelos instalados", "modelos locales disponibles")),
+            ("learning.stats", ("cómo va el aprendizaje", "como va el aprendizaje", "estadísticas de herramientas", "estadisticas de herramientas", "fiabilidad de herramientas")),
+            ("media.providers", ("qué proveedores de imagen", "que proveedores de imagen", "motores de imagen disponibles", "proveedores de video", "proveedores de vídeo")),
+            ("media.learning_profile", ("perfil de aprendizaje de media", "aprendizaje de media", "historial de ediciones")),
             ("taller.diagnostics", ("diagnostica dispositivos", "diagnóstico de dispositivos", "diagnostico de dispositivos",
                                    "dispositivos conectados", "adb devices", "fastboot devices", "diagnostica mi teléfono",
                                    "diagnostica mi telefono")),
@@ -283,6 +339,14 @@ class AgentToolRuntime:
         for name, phrases in rules:
             if any(phrase in text for phrase in phrases):
                 return {"name": name, "arguments": {}}
+        if any(phrase in text for phrase in ("qué modelo usar para", "que modelo usar para", "recomienda un modelo para")):
+            return {"name": "models.recommend", "arguments": {"prompt": prompt}}
+        image_match = re.search(r"\b(?:genera|crea)\s+(?:una\s+)?imagen\s+(?:de|con)\s+(.{4,500})", text)
+        if image_match:
+            return {"name": "media.generate_image", "arguments": {"prompt": prompt, "width": 1024, "height": 1024}}
+        video_match = re.search(r"\b(?:genera|crea)\s+(?:un\s+)?v[ií]deo\s+(?:de|con)\s+(.{4,500})", text)
+        if video_match:
+            return {"name": "media.generate_video", "arguments": {"prompt": prompt, "duration": 5}}
         create_match = re.search(r"\b(?:crea|créame|creame|construye|genera)\s+(?:una?\s+)?(?:app|aplicaci[oó]n|proyecto)\s+android\s+(?:llamad[oa]|con nombre)\s+([a-z0-9_-]{2,48})\b", text)
         if create_match:
             slug = re.sub(r"[^a-z0-9]+", "", create_match.group(1).casefold())[:32] or "nueva"
@@ -385,6 +449,29 @@ class AgentToolRuntime:
                 else:
                     record = self.evidence_store.record_file(current_task_id, apk, label="android_apk")
                     evidence.append(f"apk_sha256={record['details']['sha256']}")
+            elif name == "models.catalog":
+                if not isinstance(output.get("models"), list):
+                    findings.append("El registro de modelos no devolvió una lista.")
+            elif name == "models.recommend":
+                if not output.get("model") or not output.get("reason"):
+                    findings.append("No se pudo seleccionar un modelo compatible.")
+            elif name == "learning.stats":
+                if output.get("stores_prompts") is not False or not isinstance(output.get("tools"), list):
+                    findings.append("El almacén de aprendizaje no cumple su contrato privado.")
+            elif name == "media.providers":
+                if not isinstance(output.get("providers"), list):
+                    findings.append("Media no devolvió una lista de proveedores.")
+            elif name in {"media.generate_image", "media.edit_image", "media.generate_video", "media.edit_video"}:
+                filename = Path(str(output.get("filename") or "")).name
+                artifact = MODULES_ROOT / "Media" / "outputs" / filename
+                if output.get("status") not in {"ok", "fallback"} or not filename or not artifact.is_file() or artifact.stat().st_size <= 0:
+                    findings.append("Media no produjo un archivo de salida verificable.")
+                else:
+                    record = self.evidence_store.record_file(current_task_id, artifact, label="media_artifact")
+                    evidence.append(f"{filename} sha256={record['details']['sha256']}")
+            elif name == "media.analyze_image":
+                if not str(output.get("analysis") or "").strip():
+                    findings.append("El analizador visual no devolvió una descripción.")
             elif name == "automation.list":
                 if not isinstance(output.get("tasks"), list):
                     findings.append("El catálogo de automatizaciones no es una lista.")

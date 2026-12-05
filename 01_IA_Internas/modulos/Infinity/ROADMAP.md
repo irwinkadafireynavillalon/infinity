@@ -164,3 +164,11 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 
 
 - Se registraron en el núcleo de capacidades y catálogo de extensiones los nuevos subsistemas: runtime de herramientas, supervisor, evidencias, caché offline, aprendizaje operativo, cola persistente y registro de modelos. El orquestador puede descubrirlos y planificar hacia ellos.
+
+
+## Media e inventario AST · 2026-12-04
+
+- El inventario ahora extrae rutas FastAPI de `server.py` y `Servidor/ui/app.py` mediante AST sin ejecutar/importar los servidores; incluye rutas de servicios anidados como inferencia.
+- Media expone `/capabilities` y `/offline-cache`, además de proveedores y perfil de aprendizaje.
+- Runtime de Infinity incorpora proveedores Media, generación/edición/análisis de imagen y generación/edición de vídeo. Los archivos de salida se verifican y se registran con SHA-256.
+- Chat reconoce solicitudes explícitas de generación de imagen y vídeo y las pasa al módulo Media.

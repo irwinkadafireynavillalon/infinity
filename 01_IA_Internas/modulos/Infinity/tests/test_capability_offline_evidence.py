@@ -6,6 +6,7 @@ from pathlib import Path
 from modulos.Infinity.offline_cache import DEFAULT_QUOTA_BYTES, cache_status, get_bytes, put_bytes
 from modulos.Infinity.evidence_store import EvidenceStore
 from modulos.Infinity.capability_inventory import module_inventory
+from modulos.Infinity import capability_inventory as inventory_module
 
 
 class OfflineCacheTests(unittest.TestCase):
@@ -60,6 +61,31 @@ class EvidenceStoreTests(unittest.TestCase):
 
 
 class CapabilityInventoryTests(unittest.TestCase):
+    def test_inventory_discovers_fastapi_routes_by_ast_without_importing_server(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            media = root / "Media"
+            media.mkdir()
+            (media / "server.py").write_text(
+                """from fastapi import FastAPI
+app = FastAPI()
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+""",
+                encoding="utf-8",
+            )
+            original = inventory_module.MODULES_ROOT
+            inventory_module.MODULES_ROOT = root
+            try:
+                result = inventory_module.module_inventory()
+                routes = result["modules"][0]["tools"]
+                route = next(item for item in routes if item.get("route") == "/health")
+                self.assertEqual(route["http_method"], "GET")
+                self.assertFalse(route["executable"])
+            finally:
+                inventory_module.MODULES_ROOT = original
+
     def test_inventory_reports_registered_modules_and_never_enables_execution(self):
         result = module_inventory()
         self.assertGreater(result["module_count"], 0)

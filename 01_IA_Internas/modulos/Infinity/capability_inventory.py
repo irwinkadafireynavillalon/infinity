@@ -5,6 +5,7 @@ de un archivo nunca se interpreta como permiso ni como prueba de funcionamiento.
 """
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,46 @@ def _module_roots() -> list[dict[str, Any]]:
     return entries
 
 
+def _api_routes(source: Path) -> list[dict[str, Any]]:
+    """Lee decoradores FastAPI por AST; nunca importa ni ejecuta el servidor."""
+    if not source.is_file() or source.is_symlink():
+        return []
+    try:
+        tree = ast.parse(source.read_text(encoding="utf-8", errors="ignore"), filename=str(source))
+    except (OSError, SyntaxError, ValueError):
+        return []
+    routes = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for decorator in node.decorator_list:
+            if not isinstance(decorator, ast.Call) or not isinstance(decorator.func, ast.Attribute):
+                continue
+            if not isinstance(decorator.func.value, ast.Name) or decorator.func.value.id not in {"app", "router"}:
+                continue
+            method = decorator.func.attr.lower()
+            if method not in {"get", "post", "put", "patch", "delete", "websocket"}:
+                continue
+            route = decorator.args[0].value if decorator.args and isinstance(decorator.args[0], ast.Constant) else None
+            if not isinstance(route, str):
+                continue
+            relative = source.relative_to(MODULES_ROOT).as_posix()
+            routes.append({
+                "id": f"{relative.replace('/', ':')}:{method.upper()}:{route}",
+                "name": node.name,
+                "path": relative,
+                "route": route,
+                "http_method": method.upper(),
+                "kind": "api_route",
+                "category": "routes",
+                "size_bytes": source.stat().st_size,
+                "discovered": True,
+                "executable": False,
+                "execution_policy": "api_contract_review",
+            })
+    return routes
+
+
 def module_inventory() -> dict[str, Any]:
     """Devuelve módulos y herramientas encontradas, sin ejecutar archivos."""
     modules = []
@@ -67,6 +108,14 @@ def module_inventory() -> dict[str, Any]:
                     "executable": False,
                     "execution_policy": "inspect_before_use",
                 })
+        route_sources = set(root.rglob("server.py"))
+        route_sources.add(root / "server.py")
+        if root.name.lower() == "servidor":
+            route_sources.add(root / "ui" / "app.py")
+        for source in sorted(route_sources):
+            if any(part in {"__pycache__", ".git", "node_modules", "build", "outputs"} for part in source.parts):
+                continue
+            tools.extend(_api_routes(source))
         modules.append({
             "id": module["id"],
             "name": module["name"],

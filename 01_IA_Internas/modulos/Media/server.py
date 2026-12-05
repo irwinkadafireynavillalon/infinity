@@ -20,6 +20,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 from pydantic import BaseModel
+from modulos.Infinity.capability_inventory import module_tools
+from modulos.Infinity.offline_cache import cache_status
 
 app = FastAPI(title="Infinity Media Server")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -1096,3 +1098,17 @@ async def providers():
 @app.get("/health")
 def health():
     return {"status": "ok", "mode": os.getenv("KDF_AI_MODE", "offline")}
+
+
+@app.get("/capabilities")
+def capabilities():
+    """Inventario de rutas y herramientas Media detectadas por AST."""
+    items = module_tools("media")
+    return {"module": "media", "tool_count": len(items), "tools": items,
+            "policy": {"discovery_executes_code": False, "execution_requires_permission": True}}
+
+
+@app.get("/offline-cache")
+def offline_cache():
+    """Uso de caché offline de Infinity."""
+    return cache_status()

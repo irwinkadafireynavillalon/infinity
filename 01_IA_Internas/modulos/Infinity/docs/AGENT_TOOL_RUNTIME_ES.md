@@ -43,3 +43,8 @@ Este es el primer conjunto de adaptadores, no todas las herramientas de los repo
 ## Caché offline utilizable
 
 El runtime expone `offline.cache_file` y `offline.read_cached`. Solo copia archivos locales no sensibles dentro del workspace y valida la copia mediante lectura posterior y SHA-256. La cuota es independiente por módulo/categoría: 200 MiB. No copia credenciales ni descarga firmware/modelos de fuentes no verificadas.
+
+
+## Media
+
+El runtime conecta proveedores, perfil de aprendizaje, generación/edición/análisis de imagen y generación/edición de vídeo. Los archivos producidos se comprueban en `Media/outputs` y se registran en la bitácora con SHA-256. La generación de vídeo puede quedar en respaldo local si Veo no está configurado; el resultado declara el modo real.
