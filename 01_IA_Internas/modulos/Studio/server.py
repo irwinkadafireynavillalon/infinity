@@ -259,7 +259,7 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <div class="card"><h2>Resultado</h2><div id="result" class="status">Todavía no se ha creado ningún proyecto desde esta sesión.</div></div>
 <div class="card wide"><h2>Motor Cognitivo de Infinity · GitHub</h2><p>Indexa archivos, símbolos y dependencias; conserva decisiones y revisa GitHub/main cada 5 minutos mientras Studio está abierto. El análisis no sobrescribe el clon local; la actualización local requiere confirmación.</p><div id="cognitiveStatus" class="status">Consultando motor…</div><button id="cognitiveScan" type="button">Analizar repositorio</button><button id="githubSync" type="button">Sincronizar cambios de GitHub</button><button id="githubPull" type="button">Aplicar cambios al clon local</button><div id="githubChanges" class="status" style="margin-top:10px">Cambios recientes pendientes de consulta.</div></div>
 <div class="card wide"><h2>Biblioteca de herramientas y motores</h2><p>Funciones conectadas a los endpoints actuales y componentes de referencia identificados en KDF-STUDIO-TOOLS, KDF-Tools y studio-ao-imagen. Una referencia no se presenta como ejecutable hasta integrar y validar su adaptador.</p><div id="capabilities" class="status">Cargando catálogo de funciones…</div><button id="reloadCapabilities" type="button">Actualizar biblioteca</button></div>
-<div class="card wide"><h2>Crear Web / PWA</h2><p>Genera un proyecto Vite + React 19 + TypeScript + Tailwind. La opción PWA incluye manifiesto y service worker. La descarga ZIP excluye node_modules, .git, build y archivos .env.</p><label for="webName">Nombre del proyecto</label><input id="webName" placeholder="Mi aplicación"><label for="webType">Tipo</label><select id="webType"><option value="pwa">PWA instalable</option><option value="web">Aplicación web</option></select><button id="createWeb" type="button">Crear proyecto web</button><div id="webStatus" class="status">Listo para crear.</div></div>
+<div class="card wide"><h2>Crear Web / PWA</h2><p>Genera un proyecto Vite + React 19 + TypeScript + Tailwind. La opción PWA incluye manifiesto y service worker. La descarga ZIP excluye node_modules, .git, build y archivos .env.</p><label for="webName">Nombre del proyecto</label><input id="webName" placeholder="Mi aplicación"><label for="webType">Tipo</label><select id="webType"><option value="pwa">PWA instalable</option><option value="web">Aplicación web</option></select><button id="createWeb" type="button">Crear proyecto web</button><button id="buildWeb" type="button">Instalar dependencias y compilar</button><div id="webStatus" class="status">Listo para crear.</div></div>
 <div class="card wide"><h2>Proyectos de Studio</h2><div id="projects" class="status">Cargando proyectos…</div><div class="small" style="margin-top:12px">Compilación local (offline): requiere JDK, Gradle, Android SDK y dependencias Gradle ya disponibles.</div><label for="buildProject">Proyecto a compilar</label><select id="buildProject"><option value="">Selecciona un proyecto</option></select><button id="buildProjectBtn" type="button">Compilar APK Debug</button><button id="reloadProjects" type="button">Actualizar proyectos</button></div>
 <div class="card wide"><h2>Explorador y editor de código</h2><p>Abre archivos de un proyecto generado por Studio. Guardar exige confirmación y crea una copia de respaldo antes de escribir.</p><label for="editorProject">Proyecto</label><select id="editorProject"><option value="">Selecciona un proyecto</option></select><button id="loadProjectFiles" type="button">Cargar archivos</button><label for="editorFile">Archivo</label><select id="editorFile"><option value="">Selecciona un archivo</option></select><textarea id="editorContent" spellcheck="false" placeholder="El contenido del archivo aparecerá aquí."></textarea><button id="readProjectFile" type="button">Abrir archivo</button><button id="saveProjectFile" type="button">Guardar cambios</button><div id="editorStatus" class="status" style="margin-top:10px">Editor listo.</div></div></section></main>
 <script>
@@ -331,6 +331,12 @@ async function loadCapabilities(){
   box.appendChild(section);
  }
 }
+async function buildWebProject(){
+ const name=$("webName").value.trim();if(!name)throw new Error("Escribe el nombre del proyecto.");
+ const r=await fetch("/build-web",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({project:name,timeout_seconds:900})});
+ const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
+ $("webStatus").textContent=JSON.stringify(d,null,2);
+}
 async function createWebProject(){
  const name=$("webName").value.trim();if(!name)throw new Error("Escribe el nombre del proyecto.");
  const r=await fetch("/create-web-app",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,app_type:$("webType").value})});
@@ -352,6 +358,7 @@ async function loadProjects(){
 $("refresh").onclick=()=>loadTools().catch(e=>$("summary").textContent=e.message);
 $("reloadProjects").onclick=()=>loadProjects().catch(e=>$("projects").textContent=e.message);
 $("createWeb").onclick=()=>createWebProject().catch(e=>$("webStatus").textContent=e.message);
+$("buildWeb").onclick=()=>buildWebProject().catch(e=>$("webStatus").textContent=e.message);
 $("loadProjectFiles").onclick=()=>loadProjectFilesAction().catch(e=>$("editorStatus").textContent=e.message);
 $("readProjectFile").onclick=()=>readProjectFileAction().catch(e=>$("editorStatus").textContent=e.message);
 $("saveProjectFile").onclick=()=>saveProjectFileAction().catch(e=>$("editorStatus").textContent=e.message);
@@ -672,13 +679,13 @@ def build_web_project(req: ProjectBuildRequest):
         logs.append("$ " + " ".join(command) + "\n" + (proc.stdout or "") + "\n" + (proc.stderr or ""))
         if proc.returncode != 0:
             return {"status": "build_failed", "exit_code": proc.returncode,
-                    "log": "\\n".join(logs)[-16000:],
+                    "log": "\n".join(logs)[-16000:],
                     "hint": "Studio instaló dependencias y ejecutó el script build declarado en package.json."}
     dist = project_dir / "dist"
     artifacts = [{"path": str(item.relative_to(project_dir)), "size_bytes": item.stat().st_size}
                  for item in dist.rglob("*") if item.is_file()] if dist.is_dir() else []
     return {"status": "built", "project": slug, "artifact_directory": str(dist),
-            "artifacts": artifacts, "log": "\\n".join(logs)[-16000:]}
+            "artifacts": artifacts, "log": "\n".join(logs)[-16000:]}
 
 
 @app.post("/create-web-app")
