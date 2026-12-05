@@ -98,7 +98,7 @@ def add_vector(doc_id: str, text: str, embedding: list[float], metadata: dict | 
     meta_json = json.dumps(meta, ensure_ascii=False, default=str)
     if len(meta_json.encode("utf-8")) > MAX_METADATA_BYTES:
         raise ValueError(f"Los metadatos superan {MAX_METADATA_BYTES} bytes.")
-    estimated_bytes = len(content.encode("utf-8")) + len(encoded.encode("utf-8")) + len(meta_json.encode("utf-8")) + 4096
+    estimated_bytes = len(content.encode("utf-8")) + len(encoded.encode("utf-8")) + len(meta_json.encode("utf-8")) + 16384
     with _LOCK:
         if _db_size_bytes() + estimated_bytes > MAX_VECTOR_STORE_BYTES:
             raise ValueError(
