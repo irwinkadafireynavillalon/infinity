@@ -401,6 +401,114 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
             "module": "Sistema", "description": "Lista automatizaciones disponibles sin ejecutarlas.",
             "input": {}, "handler": lambda args: _automation_list(),
         },
+        "security.snapshot": {
+            "module": "Seguridad", "description": "Consulta métricas, eventos y postura de observabilidad en modo de solo lectura.",
+            "input": {}, "handler": lambda args: _get_json("security", "/snapshot"),
+        },
+        "security.network": {
+            "module": "Seguridad", "description": "Audita interfaces, rutas, DNS, VPN y Wi-Fi en modo de solo lectura.",
+            "input": {}, "handler": lambda args: _get_json("security", "/network"),
+        },
+        "security.tool_inventory": {
+            "module": "Seguridad", "description": "Consulta el inventario y las referencias de herramientas de Seguridad.",
+            "input": {}, "handler": lambda args: _get_json("security", "/tool-inventory"),
+        },
+        "system.tasks": {
+            "module": "Sistema", "description": "Lista automatizaciones disponibles en Sistema.",
+            "input": {}, "handler": lambda args: _get_json("system", "/tasks"),
+        },
+        "system.task_plan": {
+            "module": "Sistema", "description": "Previsualiza alcance y token de una automatización sin ejecutarla.",
+            "input": {"task_id": "identificador exacto de la tarea"},
+            "handler": lambda args: _get_json("system", "/tasks/" + quote(str(args.get("task_id") or ""), safe="") + "/plan"),
+        },
+        "system.run_task": {
+            "module": "Sistema", "description": "Ejecuta una automatización después de revisar su plan y confirmar el token vigente.",
+            "input": {"task_id": "identificador exacto", "plan_token": "token devuelto por system.task_plan"},
+            "approval_required": True,
+            "handler": lambda args: _post_json("system", "/tasks/" + quote(str(args.get("task_id") or ""), safe="") + "/run", {
+                "confirm": True, "plan_token": args.get("plan_token"),
+            }, timeout=1200),
+        },
+        "system.resources": {
+            "module": "Sistema", "description": "Consulta memoria, almacenamiento y batería disponibles en el dispositivo.",
+            "input": {}, "handler": lambda args: _get_json("system", "/resources"),
+        },
+        "system.apps": {
+            "module": "Sistema", "description": "Lista aplicaciones Android con paginación y filtros de solo lectura.",
+            "input": {"category": "all, system, user, disabled o hidden", "device_id": "auto o serial autorizado", "offset": "entero opcional", "limit": "1 a 500"},
+            "handler": lambda args: _get_json("system", "/apps?category=" + quote(str(args.get("category") or "all"), safe="") +
+                "&device_id=" + quote(str(args.get("device_id") or "auto"), safe="") +
+                "&offset=" + str(max(0, int(args.get("offset", 0)))) +
+                "&limit=" + str(max(1, min(500, int(args.get("limit", 200)))))),
+        },
+        "system.uninstall_user_app": {
+            "module": "Sistema", "description": "Desinstala una app de usuario del dispositivo ADB autorizado; nunca paquetes del sistema.",
+            "input": {"package": "identificador exacto de paquete", "device_id": "auto o serial ADB autorizado"},
+            "approval_required": True,
+            "handler": lambda args: _post_json("system", "/apps/uninstall", {
+                "package": args.get("package", ""), "device_id": args.get("device_id", "auto"), "confirm": True,
+            }, timeout=60),
+        },
+        "files.browse": {
+            "module": "Archivos", "description": "Explora carpetas dentro de la raíz autorizada de Archivos.",
+            "input": {"path": "ruta relativa opcional"},
+            "handler": lambda args: _get_json("files", "/browse?path=" + quote(str(args.get("path") or ""), safe="/")),
+        },
+        "files.read": {
+            "module": "Archivos", "description": "Lee una vista previa de texto de hasta 1 MiB dentro de la raíz autorizada.",
+            "input": {"path": "ruta relativa del archivo"},
+            "handler": lambda args: _get_json("files", "/read?path=" + quote(str(args.get("path") or ""), safe="/")),
+        },
+        "files.create_folder": {
+            "module": "Archivos", "description": "Crea una carpeta dentro de la raíz autorizada.",
+            "input": {"parent": "carpeta padre relativa", "name": "nuevo nombre"},
+            "approval_required": True,
+            "handler": lambda args: _post_json("files", "/mkdir", {
+                "parent": args.get("parent", ""), "name": args.get("name", ""), "confirm": True,
+            }),
+        },
+        "files.rename": {
+            "module": "Archivos", "description": "Renombra un elemento dentro de la raíz autorizada.",
+            "input": {"path": "ruta relativa actual", "new_name": "nuevo nombre"},
+            "approval_required": True,
+            "handler": lambda args: _post_json("files", "/rename", {
+                "path": args.get("path", ""), "new_name": args.get("new_name", ""), "confirm": True,
+            }),
+        },
+        "files.copy": {
+            "module": "Archivos", "description": "Copia archivos o carpetas dentro de la raíz autorizada.",
+            "input": {"source": "ruta relativa origen", "destination": "ruta relativa destino"},
+            "approval_required": True,
+            "handler": lambda args: _post_json("files", "/copy", {
+                "source": args.get("source", ""), "destination": args.get("destination", ""), "confirm": True,
+            }),
+        },
+        "files.move": {
+            "module": "Archivos", "description": "Mueve archivos o carpetas dentro de la raíz autorizada.",
+            "input": {"source": "ruta relativa origen", "destination": "ruta relativa destino"},
+            "approval_required": True,
+            "handler": lambda args: _post_json("files", "/move", {
+                "source": args.get("source", ""), "destination": args.get("destination", ""), "confirm": True,
+            }),
+        },
+        "files.delete": {
+            "module": "Archivos", "description": "Elimina un archivo o carpeta dentro de la raíz autorizada.",
+            "input": {"path": "ruta relativa", "recursive": "booleano opcional"},
+            "approval_required": True,
+            "handler": lambda args: _post_json("files", "/delete", {
+                "path": args.get("path", ""), "recursive": bool(args.get("recursive", False)), "confirm": True,
+            }),
+        },
+        "files.write": {
+            "module": "Archivos", "description": "Escribe texto UTF-8 con respaldo cuando reemplaza un archivo.",
+            "input": {"path": "ruta relativa", "content": "texto UTF-8", "overwrite": "booleano"},
+            "approval_required": True,
+            "handler": lambda args: _post_json("files", "/write", {
+                "path": args.get("path", ""), "content": args.get("content", ""),
+                "overwrite": bool(args.get("overwrite", False)), "confirm": True,
+            }),
+        },
     }
 
 
