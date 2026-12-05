@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -203,6 +204,34 @@ def sync_github() -> dict[str, Any]:
             "note": "Cambios indexados en la memoria cognitiva. El clon local no se modifica automáticamente."}
 
 
+def sync_local_clone() -> dict[str, Any]:
+    """Actualiza el clon local solo con confirmación, main, remoto esperado y árbol limpio."""
+    def git(*args: str) -> str:
+        proc = subprocess.run(["git", "-C", str(REPO_ROOT), *args], text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              timeout=120, check=False)
+        if proc.returncode:
+            raise RuntimeError(f"git {' '.join(args)} falló ({proc.returncode}): {proc.stdout[-4000:]}")
+        return proc.stdout.strip()
+
+    branch = git("branch", "--show-current")
+    if branch != BRANCH:
+        raise RuntimeError(f"El clon está en {branch!r}; se exige la rama {BRANCH!r}.")
+    remote = git("remote", "get-url", "origin")
+    if "github.com/irwinkadafireynavillalon/infinity" not in remote.casefold():
+        raise RuntimeError("El remoto origin no corresponde a Infinity.")
+    dirty = git("status", "--porcelain")
+    if dirty:
+        raise RuntimeError("El árbol local tiene cambios sin guardar. No se hará pull para protegerlos.")
+    fetched = git("fetch", "origin", BRANCH)
+    pulled = git("pull", "--ff-only", "origin", BRANCH)
+    head = git("rev-parse", "HEAD")
+    scan = scan_repository()
+    return {"status": "updated", "branch": branch, "commit": head,
+            "fetch_output": fetched, "pull_output": pulled, "scan": scan,
+            "detail": "El clon local se actualizó en fast-forward y el inventario cognitivo se volvió a escanear."}
+
+
 def record_decision(category: str, content: str) -> dict[str, Any]:
     if not category.strip() or not content.strip():
         raise ValueError("La categoría y el contenido son obligatorios.")
@@ -238,6 +267,19 @@ def cognitive_github_sync():
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return result
+
+
+@router.post("/github/pull")
+async def cognitive_github_pull(request: Request):
+    body = await request.json()
+    if body.get("confirm") is not True:
+        raise HTTPException(status_code=400, detail="Confirma explícitamente la actualización del clon local.")
+    try:
+        return await __import__("asyncio").to_thread(sync_local_clone)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Falló la sincronización local: {exc}") from exc
 
 
 @router.get("/github/changes")
