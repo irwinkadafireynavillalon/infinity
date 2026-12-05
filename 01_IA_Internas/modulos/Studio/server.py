@@ -227,7 +227,7 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 </head>
 <body>
 <header><div class="brand">∞ INFINITY STUDIO</div><div class="sub">Entorno de creación y desarrollo · Puerto 4443</div>
-<nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4442/">Taller / Tools</a><a href="http://127.0.0.1:4447/">Media</a><a href="http://127.0.0.1:4451/">MCP · Skills</a><a href="http://127.0.0.1:3333/">Catálogo</a></nav></header>
+<nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4442/">Taller / Tools</a><a href="http://127.0.0.1:4447/">Media</a><a href="http://127.0.0.1:4451/">MCP · Skills</a><a href="http://127.0.0.1:3333/">Catálogo de aplicaciones</a></nav></header>
 <main><section class="grid">
 <div class="card wide"><h1>Studio: desarrollo y creación</h1><p>Comprueba las herramientas instaladas y crea estructuras de proyectos Android. La creación genera archivos fuente; no afirma que la app compile hasta pasar una compilación real.</p><div id="summary" class="status">Leyendo el entorno…</div></div>
 <div class="card"><h2>Herramientas del dispositivo</h2><div id="tools" class="tool-groups"></div><button id="refresh" type="button">Actualizar diagnóstico</button></div>
