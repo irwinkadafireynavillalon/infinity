@@ -41,11 +41,12 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Las instrucciones del Constructor y los cambios aplicados se registran en memoria persistente con redacción de patrones de credenciales; un fallo de memoria queda indicado en la respuesta, no se oculta.
 - Se corrigieron los patrones de error silenciado detectados en instaladores, utilidades y scripts heredados; los flujos destructivos de desbloqueo/flasheo se dejaron en modo diagnóstico o deshabilitados. CI incorpora un bloqueo para patrones de supresión.
 - OAuth Device Flow solicita repo read:user; una autorización previa que solo tuviera read:user debe volver a autorizarse.
+- `install-termux.sh`: se simplificó la detección de herramientas opcionales para evitar una asignación dentro de la condición `if`; la comprobación de sintaxis Bash local pasó.
 - Studio (4443): catálogo de funciones y referencias KDF-STUDIO-TOOLS/KDF-Tools/studio-ao-imagen; creación y compilación Android; explorador de archivos y editor con confirmación, validación de sintaxis compatible y respaldo previo.
 - Taller (4442): catálogo KDF-Tools, diagnóstico ADB/Fastboot/USB, consulta de modelo/Android/batería/almacenamiento y listado de aplicaciones de usuario. Las nuevas consultas son de solo lectura.
 - Los scripts antiguos de desbloqueo, EDL, flasheo, borrado y deshabilitación masiva no se exponen como acciones ejecutables; algunos se convirtieron en diagnósticos de solo lectura o se deshabilitaron.
 - CI ahora comprueba sintaxis Python del motor, module-assistant.js, todos los scripts Bash y patrones de errores silenciados.
-- Validación pendiente: las ejecuciones recientes de GitHub Actions terminaron antes de asignar un runner (runner_id=0, sin pasos); por tanto, no constituyen una validación de código. Este último conjunto tampoco se ha reiniciado ni probado en Termux.
+- Validación pendiente: las ejecuciones recientes de GitHub Actions fallan en el job antes de publicar pasos o logs (sin runner asignado); por tanto, no constituyen una validación de código. La copia actual de `install-termux.sh` pasó `bash -n` en una comprobación local, pero no se ha ejecutado en Android/Termux. La API de Inferencia tampoco se ha validado todavía en runtime.
 
 ## Avance de Inferencia · 2026-12-04
 
