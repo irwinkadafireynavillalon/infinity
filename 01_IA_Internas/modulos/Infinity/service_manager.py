@@ -194,7 +194,7 @@ def stop(service_id: str) -> dict:
 
 def start_core() -> list[dict]:
     # 8080 nunca aparece en registry.services y no se gestiona aquí.
-    return [start(service_id) for service_id in ("inference", "infinity", "mcp_catalog")]
+    return [start(service_id) for service_id in ("inference", "infinity", "mcp_catalog", "terminal")]
 
 
 def start_modules() -> list[dict]:
