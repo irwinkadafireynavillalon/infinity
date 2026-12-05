@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import os
@@ -648,6 +649,38 @@ def build_project(req: ProjectBuildRequest):
             "log": log,
             "hint": "Studio resuelve dependencias automáticamente. Para publicar un AAB release se requiere configurar una firma de publicación.",
         }
+    try:
+        with zipfile.ZipFile(artifact) as archive:
+            corrupt_member = archive.testzip()
+        if corrupt_member:
+            return {"status": "artifact_invalid", "target": req.target,
+                    "artifact_created": True, "artifact_path": str(artifact),
+                    "verification": {"archive_valid": False, "corrupt_member": corrupt_member},
+                    "log": log}
+    except (OSError, zipfile.BadZipFile) as exc:
+        return {"status": "artifact_invalid", "target": req.target,
+                "artifact_created": True, "artifact_path": str(artifact),
+                "verification": {"archive_valid": False, "error": str(exc)[:500]},
+                "log": log}
+
+    signature = {"checked": False, "valid": None, "detail": "apksigner no está instalado."}
+    if req.target == "apk":
+        apksigner = shutil.which("apksigner")
+        if apksigner:
+            try:
+                checked = subprocess.run([apksigner, "verify", "--verbose", str(artifact)],
+                                         capture_output=True, text=True, timeout=20, check=False)
+                signature = {"checked": True, "valid": checked.returncode == 0,
+                             "detail": ((checked.stdout or "") + (checked.stderr or ""))[-2000:]}
+                if checked.returncode != 0:
+                    return {"status": "artifact_invalid", "target": req.target,
+                            "artifact_created": True, "artifact_path": str(artifact),
+                            "verification": {"archive_valid": True, "signature": signature},
+                            "log": log}
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                signature = {"checked": True, "valid": None, "detail": str(exc)[:500]}
+
+    digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
     return {
         "status": "built",
         "target": req.target,
@@ -655,7 +688,9 @@ def build_project(req: ProjectBuildRequest):
         "artifact_created": True,
         "artifact_path": str(artifact),
         "artifact_size_bytes": artifact.stat().st_size,
-        "signed": req.target == "apk",
+        "sha256": digest,
+        "signed": signature["valid"] if req.target == "apk" else False,
+        "verification": {"archive_valid": True, "signature": signature},
         "log": log,
     }
 
