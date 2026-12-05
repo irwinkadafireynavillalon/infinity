@@ -852,14 +852,62 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const transcribeBlob = async (blob, extension) => {
         if (!blob || !blob.size) throw new Error('La grabación está vacía. Mantén pulsado el micrófono mientras hablas.');
-        const dataUrl = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = () => reject(new Error('No se pudo leer la grabación.'));
-            reader.readAsDataURL(blob);
-        });
         const voiceLoading = addMessage('🎙️ Transcribiendo audio…', 'loading');
+        let socket = null;
         try {
+            const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            socket = new WebSocket(scheme + '//' + location.host + '/ws/voice');
+            const waitFor = (expected, timeoutMs = 12000) => new Promise((resolve, reject) => {
+                const timer = setTimeout(() => {
+                    socket.removeEventListener('message', onMessage);
+                    reject(new Error('Tiempo de espera agotado en WebSocket de voz.'));
+                }, timeoutMs);
+                const onMessage = event => {
+                    let data;
+                    try { data = JSON.parse(event.data); } catch { return; }
+                    if (data.type === 'error') {
+                        clearTimeout(timer);
+                        socket.removeEventListener('message', onMessage);
+                        const error = new Error(data.detail || 'Error de voz.');
+                        error.serverError = true;
+                        reject(error);
+                    } else if (expected.includes(data.type)) {
+                        clearTimeout(timer);
+                        socket.removeEventListener('message', onMessage);
+                        resolve(data);
+                    }
+                };
+                socket.addEventListener('message', onMessage);
+            });
+            await new Promise((resolve, reject) => {
+                socket.onopen = resolve;
+                socket.onerror = () => reject(new Error('No se pudo abrir el WebSocket de voz.'));
+                socket.onclose = () => reject(new Error('El WebSocket de voz se cerró antes de completar la transcripción.'));
+            });
+            socket.send(JSON.stringify({ type: 'config', extension, language: 'es' }));
+            await waitFor(['configured']);
+            const chunkSize = 256 * 1024;
+            for (let offset = 0; offset < blob.size; offset += chunkSize) {
+                const chunk = await blob.slice(offset, Math.min(offset + chunkSize, blob.size)).arrayBuffer();
+                socket.send(chunk);
+                await waitFor(['ack']);
+            }
+            socket.send(JSON.stringify({ type: 'finish' }));
+            const message = await waitFor(['transcription'], 120000);
+            const transcript = String(message.result?.texto || '').trim();
+            if (!transcript) throw new Error('No se detectó voz en la grabación.');
+            userInput.value = (userInput.value ? userInput.value.trimEnd() + ' ' : '') + transcript;
+            autoResize();
+            userInput.focus();
+        } catch (websocketError) {
+            if (websocketError.serverError) throw websocketError;
+            if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
+            const dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(new Error('No se pudo leer la grabación.'));
+                reader.readAsDataURL(blob);
+            });
             const response = await fetch('/voice/transcribe', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -873,6 +921,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             autoResize();
             userInput.focus();
         } finally {
+            if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
             removeEl(voiceLoading);
         }
     };

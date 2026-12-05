@@ -174,3 +174,6 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Chat reconoce solicitudes explícitas de generación de imagen y vídeo y las pasa al módulo Media.
 
 - La cola persistente también recibe generación/edición/análisis de imagen y generación/edición de vídeo del módulo Media, además de proyectos Android y compilaciones APK.
+
+- Se agregó `WS /ws/voice` para recibir audio en fragmentos de hasta 25 MiB y transcribirlo localmente; la interfaz ahora lo utiliza y conserva fallback HTTP. La reproducción TTS existente se mantiene.
+- Los permisos de micrófono siguen bajo consentimiento del navegador/Android; el WebSocket no los concede ni los evita. La integración nativa de WebView y servicio foreground queda pendiente para APK.

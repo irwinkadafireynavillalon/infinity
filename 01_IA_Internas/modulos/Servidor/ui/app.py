@@ -1937,6 +1937,67 @@ def health():
     return {"status": "ok", "mode": _SETTINGS["mode"]}
 
 
+@app.websocket("/ws/voice")
+async def websocket_voice(websocket: WebSocket):
+    """Recibe audio por fragmentos y devuelve transcripción final sin guardar el archivo."""
+    await websocket.accept()
+    audio_buffer = bytearray()
+    extension = "webm"
+    language = "es"
+    try:
+        while True:
+            message = await websocket.receive()
+            if message.get("type") == "websocket.disconnect":
+                break
+            chunk = message.get("bytes")
+            if chunk is not None:
+                if len(audio_buffer) + len(chunk) > 25 * 1024 * 1024:
+                    audio_buffer.clear()
+                    await websocket.send_json({"type": "error", "detail": "El audio supera el límite de 25 MB."})
+                    continue
+                audio_buffer.extend(chunk)
+                await websocket.send_json({"type": "ack", "bytes_received": len(audio_buffer)})
+                continue
+            raw_text = message.get("text")
+            if not raw_text:
+                continue
+            try:
+                command = json.loads(raw_text)
+            except json.JSONDecodeError:
+                await websocket.send_json({"type": "error", "detail": "Mensaje de control JSON inválido."})
+                continue
+            action = str(command.get("type") or "").lower()
+            if action == "config":
+                requested_extension = str(command.get("extension") or "webm").lstrip(".").lower()
+                extension = requested_extension if requested_extension in {"webm", "wav", "m4a", "mp3", "ogg", "mp4"} else "webm"
+                language = str(command.get("language") or "es")[:12]
+                await websocket.send_json({"type": "configured", "extension": extension, "language": language})
+            elif action == "cancel":
+                audio_buffer.clear()
+                await websocket.send_json({"type": "cancelled"})
+            elif action == "finish":
+                if not audio_buffer:
+                    await websocket.send_json({"type": "error", "detail": "No se recibió audio."})
+                    continue
+                fd, temp_path = tempfile.mkstemp(prefix="infinity_ws_voice_", suffix="." + extension)
+                try:
+                    with os.fdopen(fd, "wb") as stream:
+                        stream.write(audio_buffer)
+                    audio_buffer.clear()
+                    result = await asyncio.to_thread(transcribir_audio, temp_path, language)
+                    if result.get("ok"):
+                        await websocket.send_json({"type": "transcription", "result": result})
+                    else:
+                        await websocket.send_json({"type": "error", "detail": result.get("motivo", "No se pudo transcribir.")})
+                finally:
+                    try:
+                        os.unlink(temp_path)
+                    except OSError:
+                        pass
+    except WebSocketDisconnect:
+        audio_buffer.clear()
+
+
 @app.websocket("/ws/status")
 async def websocket_status(websocket: WebSocket):
     """Canal WebSocket ligero para estado en tiempo real de la interfaz."""

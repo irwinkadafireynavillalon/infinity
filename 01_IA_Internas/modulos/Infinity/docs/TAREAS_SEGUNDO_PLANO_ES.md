@@ -22,3 +22,10 @@ Si el proceso se reinicia mientras una tarea estaba ejecutándose, se marca `nee
 - `WS /ws/tasks`: transmite snapshots de estado para interfaces en tiempo real.
 
 El chat encola compilaciones APK, creación de proyectos Android y trabajos multimedia de imagen/vídeo/análisis explícitamente solicitados; las consultas rápidas de lectura siguen ejecutándose en la misma petición. El proceso del servidor debe permanecer activo para que el worker continúe; Android puede suspender o terminar Termux, por lo que la persistencia permite recuperar estado, no garantiza ejecución tras la muerte del proceso. La integración de un servicio foreground nativo y Termux:Boot sigue pendiente.
+
+
+## Voz y permisos
+
+La interfaz solicita permiso de micrófono con `getUserMedia`, usa cancelación de eco/supresión de ruido/ganancia automática y graba con `MediaRecorder`. La transcripción se envía por fragmentos binarios a `WS /ws/voice`; si el WebSocket falla, conserva el fallback HTTP `POST /voice/transcribe`. La respuesta de voz usa `POST /voice/speak` y reproduce WAV en el navegador o usa `termux-tts-speak` cuando el motor devuelve reproducción en dispositivo.
+
+Esto no elude permisos: el navegador debe conceder micrófono mediante gesto del usuario. Para APK/WebView se debe declarar RECORD_AUDIO y conceder el permiso nativo en tiempo de ejecución, además de atender `WebChromeClient.onPermissionRequest`. La transcripción WebSocket actual entrega resultado final, no parciales en vivo.

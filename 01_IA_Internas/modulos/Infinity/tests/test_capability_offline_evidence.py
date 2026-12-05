@@ -72,6 +72,9 @@ app = FastAPI()
 @app.get("/health")
 def health():
     return {"status": "ok"}
+@app.websocket("/ws/voice")
+async def voice(websocket):
+    return None
 """,
                 encoding="utf-8",
             )
@@ -83,6 +86,8 @@ def health():
                 route = next(item for item in routes if item.get("route") == "/health")
                 self.assertEqual(route["http_method"], "GET")
                 self.assertFalse(route["executable"])
+                voice = next(item for item in routes if item.get("route") == "/ws/voice")
+                self.assertEqual(voice["http_method"], "WEBSOCKET")
             finally:
                 inventory_module.MODULES_ROOT = original
 
