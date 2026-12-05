@@ -349,3 +349,7 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - El monitor del Portal incorpora Estudios (4446) y Terminal compartida (4454), y muestra el servicio como Inferencia Infinity.
 - Se añadieron pruebas al registro del runtime para comprobar los adaptadores de Seguridad, Sistema, Archivos, Memoria, Terminal, Portal e Inferencia y sus políticas de confirmación.
 - Validación pendiente: las ejecuciones recientes de GitHub Actions siguen terminando antes de asignar un runner (sin pasos ni logs). Los tests añadidos no se declaran aprobados por CI. También falta verificar los servicios y permisos en Termux/Android; el estado del backend de Inferencia dependerá de una configuración compatible disponible y no se carga ningún modelo automáticamente.
+
+
+- Registro maestro y catálogo de extensiones sincronizados: Portal y Terminal ahora aparecen como módulos nativos de Infinity con capacidades y carpetas raíz declaradas. El catálogo contiene 13 módulos nativos y el registro contiene 13 servicios.
+- Cruce estructural del árbol actual de GitHub: 13 servicios con puertos únicos, 13 módulos con rutas existentes y 31 capacidades con propietarios/rutas reconocidos; no se encontraron referencias faltantes en esa revisión estática. Esto no sustituye la ejecución del auditor Python ni las pruebas en Android.
