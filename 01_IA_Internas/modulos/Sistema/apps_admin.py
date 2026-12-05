@@ -164,24 +164,23 @@ def app_action(req: AppAction):
     installed_packages = {line.split(":", 1)[-1].strip() for line in inventory.get("output", "").splitlines() if line.startswith("package:")}
     if not inventory["ok"] or package not in installed_packages:
         raise HTTPException(status_code=404, detail="El paquete no está instalado o no se pudo verificar; no se ejecutó ninguna acción.")
-    if req.action in {"disable", "uninstall"}:
-        system_packages = _run(["adb", "-s", serial, "shell", "pm", "list", "packages", "-s"], 12)
-        installed_system = {line.split(":", 1)[-1].strip() for line in system_packages.get("output", "").splitlines() if line.startswith("package:")}
-        protected = {
-            "android", "com.android.systemui", "com.android.settings",
-            "com.android.providers.settings", "com.android.packageinstaller",
-            "com.google.android.packageinstaller", "com.android.permissioncontroller",
-            "com.google.android.permissioncontroller", "com.android.phone",
-            "com.android.server.telecom", "com.android.providers.media",
-            "com.android.providers.downloads", "com.android.launcher3",
-            "com.google.android.apps.nexuslauncher", "com.miui.home",
-            "com.sec.android.app.launcher", "com.motorola.launcher3",
-            "com.oppo.launcher", "com.vivo.launcher", "com.huawei.android.launcher"
-        }
-        if package in protected:
-            raise HTTPException(status_code=403, detail="Infinity protege este componente esencial de Android para evitar dejar el dispositivo sin interfaz, telefonía o instalador.")
-        if not system_packages["ok"]:
-            raise HTTPException(status_code=502, detail="No se pudo verificar si el paquete pertenece al sistema; operación cancelada.")
+    system_packages = _run(["adb", "-s", serial, "shell", "pm", "list", "packages", "-s"], 12)
+    installed_system = {line.split(":", 1)[-1].strip() for line in system_packages.get("output", "").splitlines() if line.startswith("package:")}
+    protected = {
+        "android", "com.android.systemui", "com.android.settings",
+        "com.android.providers.settings", "com.android.packageinstaller",
+        "com.google.android.packageinstaller", "com.android.permissioncontroller",
+        "com.google.android.permissioncontroller", "com.android.phone",
+        "com.android.server.telecom", "com.android.providers.media",
+        "com.android.providers.downloads", "com.android.launcher3",
+        "com.google.android.apps.nexuslauncher", "com.miui.home",
+        "com.sec.android.app.launcher", "com.motorola.launcher3",
+        "com.oppo.launcher", "com.vivo.launcher", "com.huawei.android.launcher"
+    }
+    if not system_packages["ok"]:
+        raise HTTPException(status_code=502, detail="No se pudo verificar el inventario del sistema; operación cancelada.")
+    if package in protected and req.action != "enable":
+        raise HTTPException(status_code=403, detail="Infinity protege este componente esencial de Android para evitar dejar el dispositivo sin interfaz, telefonía o instalador.")
     commands = {
         "force-stop": ["adb", "-s", serial, "shell", "am", "force-stop", package],
         "disable": ["adb", "-s", serial, "shell", "pm", "disable-user", "--user", "0", package],
