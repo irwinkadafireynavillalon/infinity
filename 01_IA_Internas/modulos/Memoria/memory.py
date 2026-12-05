@@ -39,14 +39,27 @@ def _sanitize_fts_query(query: str) -> str:
 
 
 def add_document(doc_id: str, content: str):
-    """Insert a new document into the memory store."""
+    """Insert or refresh a document without creating duplicate RAG entries."""
+    key = str(doc_id or "").strip()
+    text = str(content or "")
+    if not key:
+        raise ValueError("El ID del documento es obligatorio.")
+    if not text.strip():
+        raise ValueError("El contenido del documento no puede estar vacío.")
     _init_db()
     with _LOCK:
         conn = sqlite3.connect(DB_PATH)
-        c = conn.cursor()
-        c.execute("INSERT INTO docs (id, content) VALUES (?, ?)", (doc_id, content))
-        conn.commit()
-        conn.close()
+        try:
+            # FTS5 no ofrece una clave UNIQUE declarativa para id UNINDEXED.
+            # Reemplazar dentro de la misma transacción hace idempotente la indexación.
+            conn.execute("DELETE FROM docs WHERE id = ?", (key,))
+            conn.execute("INSERT INTO docs (id, content) VALUES (?, ?)", (key, text))
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
     _prune_if_oversize()
 
 
