@@ -1505,7 +1505,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const query = document.getElementById('mem-q').value.trim();
                     if (!query) return;
                     const r = await readApiJson(await fetch('/memory/search', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ query }) }));
-                    document.getElementById('mem-out').innerHTML = (r.results || []).map(x => `• <b>${escHtml(x.id)}</b>: ${x.snippet || escHtml(x.content)}`).join('<br>') || 'Sin coincidencias';
+                    document.getElementById('mem-out').innerHTML = (r.results || []).map(x => `• <b>${escHtml(x.id)}</b>: ${escHtml(x.snippet || x.content)}`).join('<br>') || 'Sin coincidencias';
                 };
             } else if (tab === 'media') {
                 const base = 'http://127.0.0.1:4447';
