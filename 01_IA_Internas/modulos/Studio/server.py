@@ -311,6 +311,7 @@ async function loadCapabilities(){
 async function loadProjects(){
  const r=await fetch("/projects");const d=await r.json();$("projects").replaceChildren();
  const select=$("buildProject");select.replaceChildren(new Option("Selecciona un proyecto",""));
+ const editorSelect=$("editorProject");editorSelect.replaceChildren(new Option("Selecciona un proyecto",""));
  if(!d.projects||!d.projects.length){$("projects").textContent="Aún no hay proyectos.";return;}
  for(const p of d.projects){
   const el=document.createElement("div");el.className="project";const name=document.createElement("strong");name.textContent=p.name;const meta=document.createElement("div");meta.className="small";meta.textContent=(p.package||"Sin paquete")+" · "+(p.language||"Fuente")+" · "+p.path;el.append(name,meta);$("projects").appendChild(el);
