@@ -21,6 +21,12 @@ app = FastAPI(title="Infinity Sistema", version="1.0.0")
 class TaskRunRequest(BaseModel):
     confirm: bool = False
 
+
+class AppActionRequest(BaseModel):
+    package: str
+    device_id: str = "auto"
+    confirm: bool = False
+
 HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Infinity Sistema</title>
 <style>
 :root{color-scheme:dark;font:15px system-ui;background:#0b0b12;color:#f4f1f7}*{box-sizing:border-box}body{margin:0;padding:20px;max-width:1100px;margin:auto}h1,h2{color:#ffdf73}.card{background:#171520;border:1px solid #493b58;border-radius:14px;padding:16px;margin:14px 0}.muted{color:#aaa1b4}.task{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid #393040;padding:12px 0}.task:last-child{border:0}button{background:#e5c158;color:#17131f;border:0;padding:9px 12px;border-radius:9px;font-weight:800}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0b12;padding:12px;border-radius:9px}nav a{color:#ffdf73;margin-right:12px}@media(max-width:600px){.task{align-items:flex-start;flex-direction:column}}
@@ -28,7 +34,7 @@ HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name=
 <section class="card"><h2>Estado del dispositivo y recursos</h2><button id="refreshDevice">Actualizar estado</button><pre id="resources">Consultando métricas disponibles…</pre></section><section class="card"><h2>Aplicaciones instaladas</h2><p class="muted">Lectura mediante ADB autorizado. No desinstala ni altera paquetes.</p><div id="apps">Consultando inventario…</div></section><section class="card"><h2>Automatizaciones disponibles</h2><div id="tasks">Cargando…</div></section><section class="card"><h2>Resultado</h2><pre id="result">Selecciona una tarea.</pre></section>
 <script>
 async function load(){const r=await fetch('/tasks');const d=await r.json();const root=document.getElementById('tasks');root.replaceChildren();for(const t of d.tasks){const row=document.createElement('div');row.className='task';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=t.name;const desc=document.createElement('p');desc.className='muted';desc.textContent=t.description+' · Estado: '+t.last_status;info.append(title,desc);const btn=document.createElement('button');btn.textContent='Ejecutar';btn.onclick=()=>run(t);row.append(info,btn);root.append(row)}}
-async function refreshDevice(){const r=await fetch('/resources').then(x=>x.json());const a=await fetch('/apps').then(x=>x.json());document.getElementById('resources').textContent=JSON.stringify(r,null,2);const box=document.getElementById('apps');box.replaceChildren();const meta=document.createElement('p');meta.className='muted';meta.textContent=a.available?(a.count+' aplicaciones · origen: '+a.source):('Inventario no disponible: '+(a.detail||'No hay Termux:API ni dispositivo ADB autorizado.'));box.append(meta);for(const item of (a.apps||[])){const row=document.createElement('div');row.className='task';const label=document.createElement('span');label.textContent=(item.label||item.package||item.name||'Aplicación')+' · '+(item.package||'');row.append(label);box.append(row)}}
+async function refreshDevice(){const r=await fetch('/resources').then(x=>x.json());const a=await fetch('/apps').then(x=>x.json());document.getElementById('resources').textContent=JSON.stringify(r,null,2);const box=document.getElementById('apps');box.replaceChildren();const meta=document.createElement('p');meta.className='muted';meta.textContent=a.available?(a.count+' aplicaciones · origen: '+a.source):('Inventario no disponible: '+(a.detail||'No hay Termux:API ni dispositivo ADB autorizado.'));box.append(meta);for(const item of (a.apps||[])){const row=document.createElement('div');row.className='task';const label=document.createElement('span');label.textContent=(item.label||item.package||item.name||'Aplicación')+' · '+(item.package||'');row.append(label);if(item.package){const btn=document.createElement('button');btn.textContent='Desinstalar';btn.onclick=async()=>{if(!window.confirm('¿Desinstalar esta aplicación de usuario?\\n'+item.package+'\\n\\nNo se tocarán aplicaciones del sistema.'))return;btn.disabled=true;try{const response=await fetch('/apps/uninstall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({package:item.package,confirm:true})});const result=await response.json();if(!response.ok)throw new Error(result.detail||('HTTP '+response.status));document.getElementById('result').textContent=JSON.stringify(result,null,2);await refreshDevice()}catch(error){document.getElementById('result').textContent='No se completó la desinstalación: '+error.message;btn.disabled=false}};row.append(btn)}box.append(row)}}
 async function run(t){let confirm=false;if(t.id==='cleanup_outputs'){confirm=window.confirm('Esta tarea elimina archivos multimedia de más de 24 horas. ¿Confirmas la limpieza?');if(!confirm)return}const r=await fetch('/tasks/'+encodeURIComponent(t.id)+'/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm})});const d=await r.json();document.getElementById('result').textContent=JSON.stringify(d,null,2);await load()}
 load().catch(e=>document.getElementById('tasks').textContent=e.message);
 document.getElementById('refreshDevice').onclick=()=>refreshDevice().catch(e=>document.getElementById('resources').textContent=e.message);
@@ -150,6 +156,31 @@ def applications(
     return {"available": True, "source": "adb", "device_id": serial,
             "count": len(packages), "returned": len(apps), "apps": apps,
             "include_system": include_system}
+
+
+@app.post("/apps/uninstall")
+def uninstall_user_application(req: AppActionRequest):
+    """Desinstala solo una app de usuario, con confirmación y dispositivo ADB autorizado."""
+    package = req.package.strip()
+    if not re.fullmatch(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+", package):
+        raise HTTPException(status_code=422, detail="Identificador de paquete no válido.")
+    if req.confirm is not True:
+        raise HTTPException(status_code=400, detail="Confirma explícitamente la desinstalación.")
+    serial = _adb_serial(req.device_id)
+    if not serial:
+        raise HTTPException(status_code=503, detail="No hay un dispositivo ADB autorizado.")
+    installed = _run_readonly(["adb", "-s", serial, "shell", "pm", "list", "packages", "-3"], timeout=12)
+    if not installed.get("available"):
+        raise HTTPException(status_code=502, detail="No se pudo consultar la lista de aplicaciones de usuario.")
+    packages = {line.split(":", 1)[-1].strip() for line in installed.get("output", "").splitlines()
+                if line.strip().startswith("package:")}
+    if package not in packages:
+        raise HTTPException(status_code=403, detail="Solo se permite desinstalar paquetes identificados como aplicaciones de usuario.")
+    result = _run_readonly(["adb", "-s", serial, "shell", "pm", "uninstall", "--user", "0", package], timeout=30)
+    if not result.get("available") or "success" not in result.get("output", "").lower():
+        raise HTTPException(status_code=502, detail="ADB no confirmó la desinstalación: " + result.get("output", result.get("detail", "sin detalle")))
+    return {"status": "uninstalled", "package": package, "device_id": serial,
+            "scope": "user_0", "output": result.get("output", "")}
 
 
 @app.get("/health")
