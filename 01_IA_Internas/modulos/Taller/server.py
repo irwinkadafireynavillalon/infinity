@@ -49,7 +49,7 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <section class="card"><h2>Herramientas instaladas</h2><div id="tools" class="tools">Consultando…</div></section>
 <section class="card wide"><h2>Catálogo de funciones de reparación y diagnóstico</h2><p>Reúne herramientas locales, protocolos y funciones de referencia de KDF-Tools. Las operaciones de lectura se identifican por separado; no se ejecutan flasheos, desbloqueos, borrados ni bypass.</p><div id="catalog" class="status">Cargando catálogo…</div><button id="refreshCatalog" type="button">Actualizar catálogo</button></section>
 <section class="card"><h2>Diagnóstico actual</h2><div id="summary" class="status">Esperando consulta…</div><button id="scan" type="button" style="margin-top:12px">Buscar dispositivos y diagnosticar</button></section>
-<section class="card wide"><h2>Resultados detallados</h2><div id="details" class="status">Todavía no hay diagnóstico.</div></section>
+<section class="card wide"><h2>Resultados detallados</h2><div id="details" class="status">Todavía no hay diagnóstico.</div></section><section class="card wide"><h2>Información del dispositivo · ADB</h2><p>Consultas de solo lectura al único dispositivo ADB conectado. No se ejecutan operaciones de escritura.</p><button id="deviceInfoBtn" type="button">Consultar modelo, Android, batería y almacenamiento</button><button id="deviceAppsBtn" type="button">Listar aplicaciones instaladas por el usuario</button><div id="deviceInfo" class="status" style="margin-top:10px">Sin consulta todavía.</div></section>
 </div></main>
 <script>
 const $=id=>document.getElementById(id);
@@ -79,6 +79,13 @@ async function scan(){
  }catch(e){$("summary").textContent="Error: "+e.message;}
  finally{$("scan").disabled=false;}
 }
+async function deviceQuery(endpoint){
+ $("deviceInfo").textContent="Consultando dispositivo ADB…";
+ try{const r=await fetch(endpoint);const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));$("deviceInfo").textContent=JSON.stringify(d,null,2)}
+ catch(e){$("deviceInfo").textContent="No se completó la consulta: "+e.message}
+}
+$("deviceInfoBtn").onclick=()=>deviceQuery("/device-details");
+$("deviceAppsBtn").onclick=()=>deviceQuery("/device-apps");
 $("scan").onclick=scan;$("refreshCatalog").onclick=()=>loadCatalog().catch(e=>$("catalog").textContent=e.message);loadCatalog().catch(e=>$("catalog").textContent=e.message);scan();
 </script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="taller";s.dataset.label="Taller";document.head.appendChild(s)})();</script>
 </body></html>"""
@@ -139,6 +146,60 @@ def tool_catalog():
         "policy": {"read_only_default": True, "execute_scripts_automatically": False,
                    "destructive_operations_enabled": False},
     }
+
+
+def _resolve_adb_device(device_id: str = "auto") -> str:
+    adb = shutil.which("adb")
+    if not adb:
+        raise HTTPException(status_code=503, detail="ADB no está instalado.")
+    if device_id != "auto" and not __import__("re").fullmatch(r"[A-Za-z0-9._:-]{1,128}", device_id):
+        raise HTTPException(status_code=422, detail="Identificador ADB no válido.")
+    proc = __import__("subprocess").run([adb, "devices"], capture_output=True, text=True, timeout=8, check=False)
+    if proc.returncode != 0:
+        raise HTTPException(status_code=502, detail=(proc.stderr or proc.stdout)[-1500:])
+    connected = [line.split()[0] for line in proc.stdout.splitlines()[1:]
+                 if len(line.split()) >= 2 and line.split()[1] == "device"]
+    if device_id == "auto":
+        if len(connected) != 1:
+            raise HTTPException(status_code=409, detail=f"Se requiere exactamente un dispositivo ADB autorizado; encontrados: {len(connected)}.")
+        return connected[0]
+    if device_id not in connected:
+        raise HTTPException(status_code=404, detail="El dispositivo no está conectado o no autorizó ADB.")
+    return device_id
+
+
+def _adb_read(device_id: str, *arguments: str) -> str:
+    adb = shutil.which("adb")
+    proc = __import__("subprocess").run([adb, "-s", device_id, "shell", *arguments],
+        capture_output=True, text=True, timeout=12, check=False)
+    if proc.returncode != 0:
+        raise HTTPException(status_code=502, detail=(proc.stderr or proc.stdout)[-1500:])
+    return proc.stdout.strip()[:8000]
+
+
+@app.get("/device-details")
+def device_details(device_id: str = "auto"):
+    """Consulta propiedades, batería y almacenamiento sin modificar el teléfono."""
+    serial = _resolve_adb_device(device_id)
+    return {
+        "device_id": serial,
+        "manufacturer": _adb_read(serial, "getprop", "ro.product.manufacturer"),
+        "model": _adb_read(serial, "getprop", "ro.product.model"),
+        "android_release": _adb_read(serial, "getprop", "ro.build.version.release"),
+        "sdk": _adb_read(serial, "getprop", "ro.build.version.sdk"),
+        "battery": _adb_read(serial, "dumpsys", "battery"),
+        "storage": _adb_read(serial, "df", "-h", "/data"),
+        "mode": "read_only",
+    }
+
+
+@app.get("/device-apps")
+def device_apps(device_id: str = "auto"):
+    """Lista paquetes de usuario; no desinstala ni deshabilita aplicaciones."""
+    serial = _resolve_adb_device(device_id)
+    output = _adb_read(serial, "pm", "list", "packages", "-3")
+    packages = sorted(line.removeprefix("package:").strip() for line in output.splitlines() if line.strip())
+    return {"device_id": serial, "count": len(packages), "packages": packages, "mode": "read_only"}
 
 
 @app.get("/diagnostics")
