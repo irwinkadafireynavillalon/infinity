@@ -232,3 +232,16 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Seguridad (4448) añade auditoría de interfaces, rutas, DNS de Android, modo DNS privado, interfaz VPN detectada y conexión Wi-Fi cuando el sistema la expone. Sigue siendo monitor/auditor de lectura, no firewall ni garantía anti-rastreo.
 - El instalador Termux incorpora JDK 21, Gradle, Android SDK, Android Tools, ADB/Fastboot, apksigner, D8, zipalign y GitHub CLI. El entorno expone ANDROID_HOME, ANDROID_SDK_ROOT, JAVA_HOME y build-tools nativos de Termux. La disponibilidad real depende del repositorio Termux, ABI, almacenamiento y permisos.
 - Validación externa: GitHub Actions creó ejecuciones para estos commits, pero el job termina antes de asignar runner (`runner_id=0`, sin pasos ejecutados). No cuenta como prueba de sintaxis ni de runtime. Sigue pendiente iniciar los servicios en el teléfono y comprobar las APIs con las herramientas instaladas.
+
+
+## Corrección del Centro IA / Constructor · 2026-12-05
+
+- Se incorporó `Memoria/vector_store/store.py`: almacenamiento vectorial local SQLite, sin servidor adicional, credenciales ni configuración externa. Guarda embeddings y metadatos, permite búsqueda por similitud coseno, listado y estadísticas.
+- Se añadieron pruebas unitarias de inserción, actualización, similitud, dimensiones incompatibles y validación de vectores.
+- Se corrigió la causa estructural que impedía importar el vector store desde la aplicación principal: el módulo era importado por `Servidor/ui/app.py` pero no existía en el árbol rastreado de `main`.
+- `/orchestrator/status` ahora devuelve un diagnóstico estructurado incluso si falla el inventario dinámico, el modelo de embeddings, la base vectorial o la memoria. Un subsistema degradado ya no debe tumbar todo el panel.
+- `/rag/stats` informa por separado disponibilidad y errores de vector store y memoria.
+- El panel web ahora lee el cuerpo HTTP antes de interpretarlo como JSON. Si el servidor devuelve texto como `Internal Server Error`, muestra el código y un fragmento útil en lugar del error secundario `Unexpected token`.
+- Studio ya incorpora creación de proyectos web/PWA con Vite + React 19 + TypeScript + Tailwind y exportación ZIP segura. Se corrigió la expresión JSX del nombre generado y la limpieza del ZIP temporal tras descargar.
+- El Constructor conserva el clon local como destino de escritura versionada en `main`; la disponibilidad de MCP 8080 es opcional para descubrir herramientas y no bloquea el contexto local.
+- Pendiente de validación física: iniciar Infinity en Termux, consultar `/health`, `/orchestrator/status`, `/rag/stats`, abrir el panel y probar indexación/búsqueda. GitHub Actions no ha asignado runner a las ejecuciones recientes, por lo que no se afirma que las pruebas hayan corrido en CI.
