@@ -160,6 +160,10 @@ def app_action(req: AppAction):
     if not req.confirm:
         raise HTTPException(status_code=400, detail="Confirma explícitamente esta acción.")
     serial = _serial(req.device_id)
+    inventory = _run(["adb", "-s", serial, "shell", "pm", "list", "packages", package], 10)
+    installed_packages = {line.split(":", 1)[-1].strip() for line in inventory.get("output", "").splitlines() if line.startswith("package:")}
+    if not inventory["ok"] or package not in installed_packages:
+        raise HTTPException(status_code=404, detail="El paquete no está instalado o no se pudo verificar; no se ejecutó ninguna acción.")
     if req.action in {"disable", "uninstall"}:
         system_packages = _run(["adb", "-s", serial, "shell", "pm", "list", "packages", "-s"], 12)
         installed_system = {line.split(":", 1)[-1].strip() for line in system_packages.get("output", "").splitlines() if line.startswith("package:")}
