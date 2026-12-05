@@ -131,6 +131,12 @@ class SessionCreate(BaseModel):
     cwd: str | None = None
 
 
+class FileWrite(BaseModel):
+    path: str = Field(min_length=1, max_length=2048)
+    content: str = Field(max_length=500_000)
+    confirm: bool = False
+
+
 class RunCommand(BaseModel):
     session_id: str
     command: str = Field(min_length=1, max_length=MAX_COMMAND_CHARS)
@@ -201,6 +207,93 @@ def environment() -> dict:
         "allowed_roots": [str(path) for path in _allowed_roots()],
         "tools": tools,
     }
+
+
+def _safe_file_path(value: str, *, directory: bool = False) -> Path:
+    raw = Path(value).expanduser()
+    candidate = raw if raw.is_absolute() else _default_cwd() / raw
+    resolved = candidate.resolve()
+    allowed = False
+    for root in _allowed_roots():
+        try:
+            resolved.relative_to(root)
+            allowed = True
+            break
+        except ValueError:
+            continue
+    if not allowed:
+        raise HTTPException(status_code=403, detail="La ruta sale de las carpetas autorizadas.")
+    if candidate.is_symlink():
+        raise HTTPException(status_code=403, detail="No se permiten enlaces simbólicos en el editor.")
+    if directory and not resolved.is_dir():
+        raise HTTPException(status_code=404, detail="No existe ese directorio.")
+    return resolved
+
+
+@app.get("/api/files")
+def list_local_files(path: str = "") -> dict:
+    folder = _safe_file_path(path or str(_default_cwd()), directory=True)
+    entries = []
+    for item in sorted(folder.iterdir(), key=lambda entry: (not entry.is_dir(), entry.name.casefold()))[:300]:
+        try:
+            resolved = item.resolve()
+            if not any(resolved == root or root in resolved.parents for root in _allowed_roots()):
+                continue
+            entries.append({
+                "name": item.name,
+                "path": str(resolved),
+                "is_dir": item.is_dir(),
+                "size_bytes": item.stat().st_size if item.is_file() else None,
+            })
+        except OSError:
+            continue
+    return {"path": str(folder), "entries": entries}
+
+
+@app.get("/api/file")
+def read_local_file(path: str) -> dict:
+    target = _safe_file_path(path)
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="No existe el archivo.")
+    if target.stat().st_size > 500_000:
+        raise HTTPException(status_code=413, detail="El editor admite archivos de hasta 500 KB.")
+    try:
+        content = target.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise HTTPException(status_code=415, detail="El archivo no es texto UTF-8.") from exc
+    return {"path": str(target), "content": content, "size_bytes": target.stat().st_size}
+
+
+@app.post("/api/file")
+def write_local_file(
+    payload: FileWrite,
+    request: Request,
+    action_header: str | None = Header(default=None, alias="X-Infinity-Terminal-Request"),
+) -> dict:
+    _require_local_action(request, action_header)
+    if not payload.confirm:
+        raise HTTPException(status_code=400, detail="Confirma explícitamente el guardado del archivo.")
+    target = _safe_file_path(payload.path)
+    if target == Path("/") or not target.parent.is_dir() or target.is_dir():
+        raise HTTPException(status_code=400, detail="La ruta de archivo no es válida.")
+    backup = None
+    if target.exists():
+        backup = target.with_name(target.name + ".bak-" + time.strftime("%Y%m%d-%H%M%S"))
+        shutil.copy2(target, backup)
+    fd, temporary = tempfile.mkstemp(prefix=target.name + ".", suffix=".tmp", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(payload.content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+    return {"status": "saved", "path": str(target), "backup": str(backup) if backup else None,
+            "bytes": target.stat().st_size}
 
 
 @app.post("/api/session")
