@@ -172,3 +172,5 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Media expone `/capabilities` y `/offline-cache`, además de proveedores y perfil de aprendizaje.
 - Runtime de Infinity incorpora proveedores Media, generación/edición/análisis de imagen y generación/edición de vídeo. Los archivos de salida se verifican y se registran con SHA-256.
 - Chat reconoce solicitudes explícitas de generación de imagen y vídeo y las pasa al módulo Media.
+
+- La cola persistente también recibe generación/edición/análisis de imagen y generación/edición de vídeo del módulo Media, además de proyectos Android y compilaciones APK.

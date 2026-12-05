@@ -228,7 +228,7 @@ async def chat(request: Request):
         suggested_tool = tool_runtime.suggest_tool(str(last_user_text))
         if suggested_tool:
             try:
-                if suggested_tool["name"] in {"studio.build_android_app", "studio.create_android_app"}:
+                if suggested_tool["name"] in {"studio.build_android_app", "studio.create_android_app", "media.generate_image", "media.edit_image", "media.analyze_image", "media.generate_video", "media.edit_video"}:
                     task_queue.start()
                     queued = await asyncio.to_thread(
                         task_queue.submit,
