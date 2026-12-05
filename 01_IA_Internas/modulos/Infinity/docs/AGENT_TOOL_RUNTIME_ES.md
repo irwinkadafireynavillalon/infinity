@@ -38,3 +38,8 @@ Este es el primer conjunto de adaptadores, no todas las herramientas de los repo
 ## Aprendizaje operativo
 
 `learning_store.py` registra únicamente herramienta, estado, duración y clase genérica de error. No almacena prompts, contenido de archivos ni resultados privados. Infinity usa estas métricas para observar fiabilidad y latencia; no modifica pesos GGUF ni se reescribe silenciosamente.
+
+
+## Caché offline utilizable
+
+El runtime expone `offline.cache_file` y `offline.read_cached`. Solo copia archivos locales no sensibles dentro del workspace y valida la copia mediante lectura posterior y SHA-256. La cuota es independiente por módulo/categoría: 200 MiB. No copia credenciales ni descarga firmware/modelos de fuentes no verificadas.

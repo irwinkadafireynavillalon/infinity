@@ -19,7 +19,7 @@ import httpx
 
 from .capability_inventory import module_inventory
 from .evidence_store import EvidenceStore, redact
-from .offline_cache import cache_status
+from .offline_cache import cache_status, get_bytes, put_bytes
 from .registry import MODULES_ROOT, service_url
 from .task_supervisor import Verification, run_supervised
 from .service_manager import all_status
@@ -100,6 +100,43 @@ def _read_workspace_file(relative: str) -> dict:
     }
 
 
+def _cache_workspace_file(arguments: dict) -> dict:
+    relative = str(arguments.get("path") or "").strip()
+    if not relative or "\x00" in relative:
+        raise ValueError("Ruta de origen no válida.")
+    source = MODULES_ROOT / relative
+    if source.is_symlink():
+        raise ValueError("No se permiten enlaces simbólicos.")
+    resolved = source.resolve()
+    if MODULES_ROOT.resolve() not in resolved.parents or not resolved.is_file():
+        raise FileNotFoundError("El archivo no existe dentro del workspace.")
+    lowered = resolved.name.casefold()
+    if lowered.startswith(".env") or any(word in lowered for word in ("secret", "credential", "token", "private_key")):
+        raise PermissionError("No se almacenan archivos de credenciales.")
+    module = str(arguments.get("module") or "infinity")
+    category = str(arguments.get("category") or "documents")
+    name = str(arguments.get("name") or resolved.name)
+    content = resolved.read_bytes()
+    return put_bytes(module, category, name, content)
+
+
+def _read_cached_resource(arguments: dict) -> dict:
+    module = str(arguments.get("module") or "infinity")
+    category = str(arguments.get("category") or "documents")
+    name = str(arguments.get("name") or "")
+    content = get_bytes(module, category, name)
+    digest = hashlib.sha256(content).hexdigest()
+    result = {"module": module, "category": category, "name": name,
+              "size_bytes": len(content), "sha256": digest, "content_available": False}
+    if len(content) <= 200_000:
+        try:
+            result["content"] = content.decode("utf-8")
+            result["content_available"] = True
+        except UnicodeDecodeError:
+            pass
+    return result
+
+
 def _memory_search(query: str, limit: int = 5) -> dict:
     from modulos.Memoria.memory import search
     return {"results": search(str(query), limit=max(1, min(int(limit), 20)))}
@@ -119,6 +156,16 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         "system.services": {
             "module": "Infinity", "description": "Estado observado de todos los servicios y puertos registrados.",
             "input": {}, "handler": lambda args: {"services": all_status()},
+        },
+        "offline.cache_file": {
+            "module": "Infinity", "description": "Guarda una copia local de un archivo no sensible en una carpeta offline con cuota independiente de 200 MiB.",
+            "input": {"path": "ruta relativa", "module": "id del módulo", "category": "categoría", "name": "nombre opcional"},
+            "handler": lambda args: _cache_workspace_file(args),
+        },
+        "offline.read_cached": {
+            "module": "Infinity", "description": "Recupera metadatos y texto pequeño de un recurso previamente almacenado offline.",
+            "input": {"module": "id del módulo", "category": "categoría", "name": "nombre"},
+            "handler": lambda args: _read_cached_resource(args),
         },
         "system.offline_cache": {
             "module": "Infinity", "description": "Uso y cuota de caché offline por módulo/categoría.",
@@ -306,6 +353,18 @@ class AgentToolRuntime:
             elif name == "memory.search":
                 if not isinstance(output.get("results"), list):
                     findings.append("La búsqueda de memoria no devolvió resultados estructurados.")
+            elif name == "offline.cache_file":
+                try:
+                    cached = get_bytes(output["module"], output["category"], output["name"])
+                    if len(cached) != output.get("size_bytes") or hashlib.sha256(cached).hexdigest() != output.get("sha256"):
+                        findings.append("La copia offline no coincide con el tamaño/hash declarado.")
+                except Exception as exc:
+                    findings.append(f"No se pudo leer de vuelta el recurso offline: {type(exc).__name__}")
+            elif name == "offline.read_cached":
+                if output.get("content_available"):
+                    content = str(output.get("content", "")).encode("utf-8")
+                    if hashlib.sha256(content).hexdigest() != output.get("sha256"):
+                        findings.append("El recurso recuperado no coincide con su SHA-256.")
             elif name == "studio.projects":
                 if not isinstance(output.get("projects"), list):
                     findings.append("Studio no devolvió el catálogo de proyectos.")

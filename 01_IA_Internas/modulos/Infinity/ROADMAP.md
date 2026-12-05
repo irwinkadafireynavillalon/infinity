@@ -159,3 +159,5 @@ Regla: no declarar una función como verificada hasta comprobarla en el disposit
 - Se añadió `learning_store.py` con métricas SQLite privadas de éxito/fallo y latencia por herramienta.
 - El runtime registra el resultado de cada ejecución supervisada y ofrece `learning.stats` para consultar fiabilidad.
 - No guarda prompts ni contenido de usuario, y no modifica pesos de modelos ni código automáticamente. Es aprendizaje operativo auditable, no entrenamiento de modelos.
+
+- El runtime ya permite copiar archivos locales no sensibles a la caché offline por módulo/categoría y volver a leerlos; verifica tamaño y SHA-256. Se mantiene la cuota independiente de 200 MiB por carpeta.

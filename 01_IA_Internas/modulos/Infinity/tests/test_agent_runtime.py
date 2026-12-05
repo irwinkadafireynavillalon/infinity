@@ -19,6 +19,8 @@ class AgentToolRuntimeTests(unittest.TestCase):
             self.assertIn("models.catalog", names)
             self.assertIn("models.recommend", names)
             self.assertIn("learning.stats", names)
+            self.assertIn("offline.cache_file", names)
+            self.assertIn("offline.read_cached", names)
 
     def test_natural_language_intent_only_routes_clear_read_only_queries(self):
         with tempfile.TemporaryDirectory() as directory:
