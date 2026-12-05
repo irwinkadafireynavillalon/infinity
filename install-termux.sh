@@ -23,7 +23,15 @@ cd "$MODULES"
 export PYTHONPATH="$MODULES${PYTHONPATH:+:$PYTHONPATH}"
 
 echo
-echo "== Verificar runtimes Python/Node y herramientas de audio =="\npython --version\nnode --version\nnpm --version\nfor tool in termux-microphone-record termux-tts-speak ffmpeg sox; do command -v "$tool" || true; done\n\necho "== Instalar dependencias Python y detectar motores =="
+echo "== Verificar runtimes Python/Node y herramientas de audio =="
+python --version
+node --version
+npm --version
+for tool in termux-microphone-record termux-tts-speak ffmpeg sox; do
+  command -v "$tool" || true
+done
+
+echo "== Instalar dependencias Python y detectar motores =="
 python -m modulos.Infinity.installer.bootstrap --repair --skip-system-packages
 
 echo
