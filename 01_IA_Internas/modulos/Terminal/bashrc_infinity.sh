@@ -53,13 +53,8 @@ _inf_prepare() {
 
 Infinity() {
   _inf_prepare || return 1
-  if command -v termux-wake-lock >/dev/null 2>&1; then
-    termux-wake-lock || { local lock_status=$?; echo "ERROR: termux-wake-lock falló." >&2; return "$lock_status"; }
-  else
-    echo "AVISO: termux-wake-lock no está instalado."
-  fi
-  echo "Iniciando el cerebro Infinity desde su registro central..."
-  python3 -m modulos.Infinity.service_manager start-core
+  echo "Iniciando Infinity y sus módulos desde el registro central..."
+  encender
   local result=$?
   if [[ $result -ne 0 ]]; then
     echo "No se pudo iniciar el núcleo Infinity."
@@ -85,6 +80,88 @@ Infinity() {
 infinity() {
   Infinity "$@"
 }
+
+encender() {
+  _inf_prepare || return 1
+  if command -v termux-wake-lock >/dev/null 2>&1; then
+    termux-wake-lock || { local lock_status=$?; echo "ERROR: termux-wake-lock falló." >&2; return "$lock_status"; }
+  fi
+  python3 -m modulos.Infinity.service_manager start-core || return $?
+  python3 -m modulos.Infinity.service_manager start-modules
+}
+
+estado() {
+  _inf_prepare || return 1
+  python3 -m modulos.Infinity.service_manager status
+}
+
+inf-conexion() {
+  _inf_prepare || return 1
+  python3 - <<'PYCONEXION'
+import json
+import urllib.error
+import urllib.request
+from modulos.Infinity.registry import REGISTRY
+for name, spec in REGISTRY["services"].items():
+    url = f"http://127.0.0.1:{spec['port']}{spec.get('health', '/health')}"
+    try:
+        with urllib.request.urlopen(url, timeout=2) as response:
+            status = f"HTTP {response.status}"
+    except (OSError, urllib.error.URLError, TimeoutError):
+        status = "apagado"
+    print(f"{name:14} :{spec['port']:<5} {status}")
+PYCONEXION
+}
+
+banner() {
+  _inf_prepare || return 1
+  python3 -c 'from modulos.Terminal.terminal import banner; banner()'
+}
+
+atajos() {
+  printf '%s\n' \
+    'Infinity / infinity  Iniciar módulos y abrir CLI' \
+    'encender              Iniciar todos los servicios' \
+    'estado                Ver estado real de los servicios' \
+    'inf-conexion          Comprobar puertos y salud HTTP' \
+    'kdf-studio [start|stop|status]  Abrir o controlar Studio' \
+    'gemini | agy | ia     CLIs externos instalados' \
+    'termux-mcp            Herramienta MCP externa' \
+    'inf-unlock / inf-lock Editar o volver a bloquear Infinity' \
+    'cambiar-config <ruta> Editar un archivo dentro del repositorio' \
+    'off                    Detener servicios de Infinity' \
+    'CLI local: /ayuda, /estado, /modo, /skills, /herramientas, /alpha, /osint, /recordar, /buscar, /cubos, /nube, /radar, /guardar'
+}
+
+kdf-studio() {
+  _inf_prepare || return 1
+  local action="${1:-open}"
+  case "$action" in
+    start) python3 -m modulos.Infinity.service_manager start studio ;;
+    stop) python3 -m modulos.Infinity.service_manager stop studio ;;
+    status)
+      python3 - <<'PYSTUDIO'
+import json, urllib.request
+try:
+    with urllib.request.urlopen("http://127.0.0.1:4443/health", timeout=3) as response:
+        print(json.dumps(json.load(response), ensure_ascii=False, indent=2))
+except Exception as exc:
+    print(f"Studio apagado: {exc}")
+    raise SystemExit(1)
+PYSTUDIO
+      ;;
+    open)
+      python3 -m modulos.Infinity.service_manager start studio || return $?
+      if command -v termux-open-url >/dev/null 2>&1; then termux-open-url "http://127.0.0.1:4443"; else printf '%s\n' 'Studio: http://127.0.0.1:4443'; fi
+      ;;
+    *) echo "Uso: kdf-studio [open|start|stop|status]" >&2; return 2 ;;
+  esac
+}
+
+# Mantén intactos los CLIs externos; solo prepara las bibliotecas nativas de Termux.
+gemini() { _inf_prepare || return 1; command gemini "$@"; }
+agy() { _inf_prepare || return 1; command agy "$@"; }
+ia() { _inf_prepare || return 1; command ia "$@"; }
 
 off() {
   _inf_prepare || return 1
@@ -121,11 +198,18 @@ inf-unlock() {
   echo "Infinity desbloqueado: usa inf-lock al terminar"
 }
 cambiar-config() {
-  [ -f "$1" ] || { echo "uso: cambiar-config <archivo>"; return 1; }
-  chmod u+w "$1" || return $?
-  ${EDITOR:-nano} "$1" || return $?
-  chmod a-w "$1" || return $?
   _inf_prepare || return $?
+  local target="${1:-}"
+  [ -n "$target" ] || { echo "uso: cambiar-config <archivo-del-repositorio>" >&2; return 2; }
+  [[ "$target" = /* ]] || target="$INFINITY_MODULES_ROOT/$target"
+  case "$target" in
+    "$INFINITY_MODULES_ROOT"/*) ;;
+    *) echo "Por seguridad, cambiar-config solo edita archivos dentro de KDF-LX-AO." >&2; return 2 ;;
+  esac
+  [ -f "$target" ] || { echo "No existe el archivo: $target" >&2; return 1; }
+  chmod u+w "$target" || return $?
+  ${EDITOR:-nano} "$target" || return $?
+  chmod a-w "$target" || return $?
   python3 -m modulos.Terminal.terminal --guardar
 }
 # <<< infinity

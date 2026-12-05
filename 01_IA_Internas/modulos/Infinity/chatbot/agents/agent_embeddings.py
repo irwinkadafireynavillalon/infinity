@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -15,7 +16,7 @@ def _fallback_embedding(text: str, dim: int = 384) -> list[float]:
     vec = [0.0] * dim
     clean = (text or "").lower().strip()
     if not clean:
-        return vec.tolist()
+        return vec
     tokens = clean.split()
     for tok in tokens:
         h = int(hashlib.sha256(tok.encode("utf-8")).hexdigest()[:8], 16)
@@ -52,6 +53,11 @@ def embed_texts(texts: list[str], model: str | None = None) -> dict:
     vectors: list[list[float]] = []
     used_model = model_name
     is_fallback = False
+    child_env = os.environ.copy()
+    termux_lib = Path(os.getenv("PREFIX", "/data/data/com.termux/files/usr")) / "lib"
+    if termux_lib.is_dir():
+        inherited_lib = child_env.get("LD_LIBRARY_PATH", "")
+        child_env["LD_LIBRARY_PATH"] = str(termux_lib) + (os.pathsep + inherited_lib if inherited_lib else "")
     for txt in texts:
         try:
             proc = subprocess.run(
@@ -70,6 +76,7 @@ def embed_texts(texts: list[str], model: str | None = None) -> dict:
                 text=True,
                 timeout=20,
                 check=False,
+                env=child_env,
             )
             parsed = None
             if proc.returncode == 0 and proc.stdout.strip():

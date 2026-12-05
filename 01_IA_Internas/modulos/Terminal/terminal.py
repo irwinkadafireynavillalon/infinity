@@ -132,8 +132,17 @@ def comando(linea):
     p = linea.split()
     c = p[0]
     if c == "/ayuda":
-        print("/estado  /modo offline|online  /skills  /herramientas  /alpha  /osint <usuario>  /mcp start|stop <servicio>")
+        print("/atajos  /estado  /modo offline|online  /skills  /herramientas  /alpha  /osint <usuario>  /mcp start|stop <servicio>")
         print("/recordar [cubo:] <texto>  /buscar <palabra>  /cubos  /sincronizar  /nube  /radar  /guardar  /off  /salir")
+    elif c == "/atajos":
+        path = Path(__file__).with_name("atajos.json")
+        try:
+            shortcuts = json.loads(path.read_text(encoding="utf-8"))["atajos"]
+            for shortcut in shortcuts:
+                if shortcut.get("activo", True):
+                    print(f"{shortcut['nombre']:<20} {shortcut['descripcion']}")
+        except (OSError, ValueError, KeyError) as exc:
+            print("No pude cargar el registro de atajos:", exc)
     elif c == "/estado":
         print(estado())
     elif c == "/modo" and len(p) == 2 and p[1] in ("offline", "online"):

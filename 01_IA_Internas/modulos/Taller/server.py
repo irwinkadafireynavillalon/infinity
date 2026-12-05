@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -14,12 +15,17 @@ from modulos.Infinity.offline_cache import cache_status
 
 app = FastAPI(title="Infinity Taller", version="2.0.0")
 TOOLS_DIR = Path(__file__).resolve().parent / "tools"
-TALLER_TOOLS = ["adb", "fastboot", "termux-usb", "python", "curl", "git", "ffmpeg"]
+TALLER_TOOLS = ["adb", "fastboot", "termux-usb", "ip", "python", "curl", "git", "ffmpeg"]
+INSTALLABLE_TOOL_GROUPS = {"android": ["android-tools"], "network": ["iproute2"]}
 
 
 class DeviceRequest(BaseModel):
     device_id: str = "auto"
     action: str = "info"
+
+
+class ToolInstallRequest(BaseModel):
+    group: str
 
 
 HTML = r"""<!doctype html>
@@ -36,7 +42,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}nav a{color:var(--silver
 main{max-width:1080px;margin:24px auto;padding:0 16px 40px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .card{background:linear-gradient(145deg,#171520,#101018);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 12px 28px #0005}.wide{grid-column:1/-1}
 h1{font-size:1.35rem;color:var(--gold2);margin:0 0 8px}h2{font-size:1rem;color:var(--silver);margin:0 0 12px}p{color:var(--muted);line-height:1.55}
-button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a440);color:#15121a;font-weight:800;padding:11px 15px;border-radius:10px;cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a440);color:#15121a;font-weight:800;padding:11px 15px;border-radius:10px;cursor:pointer}button:disabled{opacity:.5;cursor:wait}.action-link{display:inline-block;border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a440);color:#15121a;font-weight:800;padding:11px 15px;border-radius:10px;text-decoration:none;margin:4px 0}
 .status{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0b12;border:1px solid #332b40;border-radius:10px;padding:12px;color:var(--silver);min-height:45px}
 .notice{border-left:3px solid var(--gold);padding:12px;background:#201b13;color:#f2dfad;border-radius:8px}
 .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tool{padding:10px;border:1px solid #30293a;background:#0e0d15;border-radius:9px;display:flex;justify-content:space-between;gap:8px}
@@ -46,12 +52,15 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <body><header><div class="brand">∞ INFINITY TALLER / TOOLS</div><div class="sub">Diagnóstico y mantenimiento autorizado · Puerto 4442</div>
 <nav><a href="http://127.0.0.1:4445/">Chat Infinity</a><a href="http://127.0.0.1:4443/">Studio</a><a href="http://127.0.0.1:4447/">Media</a><a href="http://127.0.0.1:4451/">MCP · Skills</a></nav></header>
 <main><div class="grid">
-<section class="card wide"><h1>Diagnóstico del dispositivo</h1><p>Comprueba herramientas, conexión USB, dispositivos ADB/Fastboot y red local. Estas comprobaciones son de solo lectura.</p>
-<div class="notice">Taller no reportará un flasheo como listo si no se ha ejecutado. El borrado, desbloqueo del bootloader y escritura de firmware no están habilitados en esta interfaz.</div></section>
-<section class="card"><h2>Herramientas instaladas</h2><div id="tools" class="tools">Consultando…</div></section>
-<section class="card wide"><h2>Catálogo de funciones de reparación y diagnóstico</h2><p>Reúne herramientas locales, protocolos y funciones de referencia de KDF-Tools. Las operaciones de lectura se identifican por separado; no se ejecutan flasheos, desbloqueos, borrados ni bypass.</p><div id="catalog" class="status">Cargando catálogo…</div><button id="refreshCatalog" type="button">Actualizar catálogo</button></section>
-<section class="card"><h2>Diagnóstico actual</h2><div id="summary" class="status">Esperando consulta…</div><button id="scan" type="button" style="margin-top:12px">Buscar dispositivos y diagnosticar</button></section>
-<section class="card wide"><h2>Resultados detallados</h2><div id="details" class="status">Todavía no hay diagnóstico.</div></section><section class="card wide"><h2>Información del dispositivo · ADB</h2><p>Consultas de solo lectura al único dispositivo ADB conectado. No se ejecutan operaciones de escritura.</p><button id="deviceInfoBtn" type="button">Consultar modelo, Android, batería y almacenamiento</button><button id="deviceAppsBtn" type="button">Listar aplicaciones instaladas por el usuario</button><div id="deviceInfo" class="status" style="margin-top:10px">Sin consulta todavía.</div></section>
+<section class="card wide"><h1>Taller de dispositivos</h1><p>Elige una acción y ejecútala desde aquí. El diagnóstico y las consultas ADB no modifican el teléfono.</p>
+<div class="notice">Las acciones de recuperación oficiales pueden borrar datos. Infinity no ofrece elusión de FRP, iCloud ni bloqueos financieros.</div></section>
+<section class="card"><h2>Instalar herramientas en Termux</h2><p>Instala paquetes oficiales para ADB/Fastboot y diagnóstico de red.</p><button id="installAndroid" type="button">Instalar ADB y Fastboot</button> <button id="installNetwork" type="button">Instalar herramientas de red</button><div id="installResult" class="status" style="margin-top:10px">Los paquetes se instalan cuando presionas un botón.</div></section>
+<section class="card"><h2>Buscar y diagnosticar</h2><p>Detecta herramientas, USB, dispositivos autorizados y red disponible.</p><button id="scan" type="button">Diagnosticar ahora</button><div id="summary" class="status" style="margin-top:10px">Esperando consulta…</div></section>
+<section class="card wide"><h2>Acciones ADB de lectura</h2><p>Conecta y autoriza el dispositivo con Depuración USB para consultar esta información.</p><button id="deviceInfoBtn" type="button">Ver modelo, Android, batería y almacenamiento</button> <button id="deviceAppsBtn" type="button">Ver aplicaciones del usuario</button><div id="deviceInfo" class="status" style="margin-top:10px">Sin consulta todavía.</div></section>
+<section class="card"><h2>Recuperación oficial</h2><p>Instrucciones del fabricante para recuperar acceso a un dispositivo propio.</p><a class="action-link" href="https://support.google.com/android/answer/9459346?hl=es" target="_blank" rel="noopener">Abrir ayuda de recuperación Google</a><br><a class="action-link" href="https://en-us.support.motorola.com/app/answers/detail/a_id/167770/p/154" target="_blank" rel="noopener">Abrir recuperación Motorola</a></section>
+<section class="card"><h2>Estado de herramientas</h2><div id="tools" class="tools">Consultando…</div></section>
+<section class="card wide"><details><summary>Catálogo técnico de referencia</summary><p>Documentación heredada y referencias; no son botones de reparación ni indican que se haya ejecutado una operación.</p><div id="catalog" class="status">Pulsa para cargar el catálogo.</div><button id="refreshCatalog" type="button">Cargar catálogo técnico</button></details></section>
+<section class="card wide"><details><summary>Detalles del diagnóstico</summary><div id="details" class="status">Todavía no hay diagnóstico.</div></details></section>
 </div></main>
 <script>
 const $=id=>document.getElementById(id);
@@ -69,6 +78,12 @@ async function loadCatalog(){
   }
   box.appendChild(section);
  }
+}
+async function installTools(group,button){
+ button.disabled=true;$("installResult").textContent="Instalando paquetes oficiales de Termux…";
+ try{const r=await fetch("/tools/install",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({group})});const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));$("installResult").textContent=d.output||("Instalados: "+d.packages.join(", "));await scan();}
+ catch(e){$("installResult").textContent="No se completó la instalación: "+e.message;}
+ finally{button.disabled=false;}
 }
 async function scan(){
  $("scan").disabled=true;$("summary").textContent="Ejecutando comprobaciones de solo lectura…";
@@ -88,7 +103,8 @@ async function deviceQuery(endpoint){
 }
 $("deviceInfoBtn").onclick=()=>deviceQuery("/device-details");
 $("deviceAppsBtn").onclick=()=>deviceQuery("/device-apps");
-$("scan").onclick=scan;$("refreshCatalog").onclick=()=>loadCatalog().catch(e=>$("catalog").textContent=e.message);loadCatalog().catch(e=>$("catalog").textContent=e.message);scan();
+$("installAndroid").onclick=e=>installTools("android",e.currentTarget);$("installNetwork").onclick=e=>installTools("network",e.currentTarget);
+$("scan").onclick=scan;$("refreshCatalog").onclick=()=>loadCatalog().catch(e=>$("catalog").textContent=e.message);scan();
 </script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/module-assistant.js";s.dataset.module="taller";s.dataset.label="Taller";document.head.appendChild(s)})();</script>
 </body></html>"""
 
@@ -104,6 +120,30 @@ def list_tools():
         name: {"available": bool(shutil.which(name)), "path": shutil.which(name)}
         for name in TALLER_TOOLS
     }
+
+
+@app.post("/tools/install")
+def install_tools(req: ToolInstallRequest):
+    """Instala únicamente grupos de paquetes Termux predefinidos por la interfaz."""
+    packages = INSTALLABLE_TOOL_GROUPS.get(req.group)
+    if packages is None:
+        raise HTTPException(status_code=422, detail="Grupo de herramientas no válido.")
+    pkg = shutil.which("pkg")
+    if not pkg or not os.getenv("PREFIX"):
+        raise HTTPException(status_code=503, detail="La instalación automática requiere Termux y su comando pkg.")
+    env = os.environ.copy()
+    prefix_lib = str(Path(env["PREFIX"]) / "lib")
+    env["LD_LIBRARY_PATH"] = prefix_lib + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+    try:
+        result = subprocess.run([pkg, "install", "-y", *packages], capture_output=True, text=True,
+                                timeout=300, check=False, env=env)
+    except subprocess.TimeoutExpired as exc:
+        output = (exc.stdout or "") + (exc.stderr or "")
+        raise HTTPException(status_code=504, detail="Instalación excedió 5 minutos. " + output[-3000:]) from exc
+    output = (result.stdout or "") + (result.stderr or "")
+    if result.returncode:
+        raise HTTPException(status_code=502, detail=output[-4000:] or f"pkg terminó con código {result.returncode}.")
+    return {"status": "installed", "packages": packages, "output": output[-6000:]}
 
 
 @app.get("/tool-catalog")

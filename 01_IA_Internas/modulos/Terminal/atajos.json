@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "atajos": [
+    {
+      "nombre": "infinity",
+      "descripcion": "Inicia los módulos de Infinity y abre la terminal local.",
+      "categoria": "servidores",
+      "activo": true
+    },
+    {
+      "nombre": "encender",
+      "descripcion": "Inicia servicios núcleo y módulos registrados.",
+      "categoria": "servidores",
+      "activo": true
+    },
+    {
+      "nombre": "off",
+      "descripcion": "Detiene los servicios administrados por Infinity.",
+      "categoria": "servidores",
+      "activo": true
+    },
+    {
+      "nombre": "estado",
+      "descripcion": "Muestra disponibilidad real de cada servicio.",
+      "categoria": "servidores",
+      "activo": true
+    },
+    {
+      "nombre": "inf-conexion",
+      "descripcion": "Comprueba puerto y endpoint de salud de los servicios.",
+      "categoria": "tools",
+      "activo": true
+    },
+    {
+      "nombre": "kdf-studio",
+      "descripcion": "Abre y administra el módulo Studio local en el puerto 4443.",
+      "categoria": "tools",
+      "activo": true
+    },
+    {
+      "nombre": "inf-unlock",
+      "descripcion": "Permite editar archivos del repositorio KDF-LX-AO.",
+      "categoria": "tools",
+      "activo": true
+    },
+    {
+      "nombre": "inf-lock",
+      "descripcion": "Vuelve a bloquear archivos de Infinity tras editar.",
+      "categoria": "tools",
+      "activo": true
+    },
+    {
+      "nombre": "cambiar-config",
+      "descripcion": "Edita un archivo dentro del repositorio y guarda el cambio.",
+      "categoria": "tools",
+      "activo": true
+    },
+    {
+      "nombre": "atajos",
+      "descripcion": "Muestra los comandos locales disponibles.",
+      "categoria": "tools",
+      "activo": true
+    },
+    {
+      "nombre": "banner",
+      "descripcion": "Muestra el banner de Infinity CLI.",
+      "categoria": "sistema",
+      "activo": true
+    },
+    {
+      "nombre": "agy",
+      "descripcion": "Inicia el CLI Antigravity instalado en Termux.",
+      "categoria": "ia",
+      "activo": true
+    },
+    {
+      "nombre": "gemini",
+      "descripcion": "Inicia el CLI Gemini instalado en Termux.",
+      "categoria": "ia",
+      "activo": true
+    },
+    {
+      "nombre": "ia",
+      "descripcion": "Selector de CLIs IA instalados (requiere cuenta o clave externa).",
+      "categoria": "ia",
+      "activo": true
+    },
+    {
+      "nombre": "termux-mcp",
+      "descripcion": "CLI del servidor MCP externo instalado; Infinity no lo administra.",
+      "categoria": "servidores",
+      "activo": true
+    }
+  ]
+}
