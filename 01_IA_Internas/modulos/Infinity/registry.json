@@ -162,9 +162,10 @@
     },
     "memory": {
       "label": "Memoria",
-      "kind": "code",
+      "kind": "service",
       "path": "Memoria",
-      "owner": "memory"
+      "owner": "memory",
+      "service": "memory"
     },
     "automation": {
       "label": "Automatización",
