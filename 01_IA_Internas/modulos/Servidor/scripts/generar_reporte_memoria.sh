@@ -21,8 +21,18 @@ echo -e "\033[1;36m     KDF-STUDIO · REPORTE AUTÓNOMO CON IA LOCAL (A MEMORIA)
 echo -e "\033[1;35m⚡ ================================================================\033[0m"
 
 echo -e "\n\033[1;33m[1/3] Consultando telemetría del Moto G24...\033[0m"
-BAT_LEVEL=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null || getprop sys.battery.level 2>/dev/null || echo "desconocido")
-BAT_STATUS=$(cat /sys/class/power_supply/battery/status 2>/dev/null || echo "desconocido")
+if [ -r /sys/class/power_supply/battery/capacity ]; then
+    BAT_LEVEL=$(cat /sys/class/power_supply/battery/capacity)
+elif command -v getprop >/dev/null 2>&1; then
+    BAT_LEVEL=$(getprop sys.battery.level)
+else
+    BAT_LEVEL="desconocido"
+fi
+if [ -r /sys/class/power_supply/battery/status ]; then
+    BAT_STATUS=$(cat /sys/class/power_supply/battery/status)
+else
+    BAT_STATUS="desconocido"
+fi
 BAT_TEMP=$(if [ -r /sys/class/power_supply/battery/temp ]; then awk '{print $1/10 " °C"}' /sys/class/power_supply/battery/temp; else echo "desconocida"; fi)
 RAM_INFO=$(if command -v free >/dev/null 2>&1; then free -m | awk '/^Mem:/ {print "Total: " $2 "MB | Usado: " $3 "MB | Libre: " $4 "MB"; found=1} END {if (!found) print "No disponible"}'; else echo "No disponible"; fi)
 
