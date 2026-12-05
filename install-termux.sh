@@ -17,7 +17,7 @@ fi
 echo "== Infinity: preparar Termux =="
 pkg update -y
 pkg upgrade -y
-pkg install -y python python-pip python-numpy python-pillow nodejs-lts ffmpeg sox libsndfile git openssl curl wget openssh termux-api termux-services jq ripgrep
+pkg install -y python python-pip python-numpy python-pillow nodejs-lts ffmpeg sox libsndfile git openssl curl wget openssh termux-api termux-services jq ripgrep llama-cpp
 
 cd "$MODULES"
 export PYTHONPATH="$MODULES${PYTHONPATH:+:$PYTHONPATH}"
@@ -27,6 +27,11 @@ echo "== Verificar runtimes Python/Node y herramientas de audio =="
 python --version
 node --version
 npm --version
+for tool in llama-cli llama llama-completion llama-server; do
+  if command -v "$tool" >/dev/null 2>&1; then
+    echo "Motor nativo detectado: $tool ($(command -v "$tool"))"
+  fi
+done
 for tool in termux-microphone-record termux-tts-speak ffmpeg sox; do
   if command -v "$tool" >/dev/null 2>&1; then
     tool_path="$(command -v "$tool")"
