@@ -17,7 +17,7 @@ fi
 echo "== Infinity: preparar Termux =="
 pkg update -y
 pkg upgrade -y
-pkg install -y python python-pip python-numpy python-pillow nodejs-lts ffmpeg sox libsndfile git openssl curl wget unzip zip file which openssh termux-api termux-services jq ripgrep llama-cpp openjdk-21 gradle android-sdk android-tools apksigner d8 zipalign gh
+pkg install -y python python-pip python-numpy python-pillow nodejs-lts ffmpeg sox libsndfile git openssl curl wget unzip zip file which openssh termux-api termux-services jq ripgrep llama-cpp openjdk-21 gradle android-sdk android-tools aapt aapt2 aidl apksigner d8 zipalign gh
 
 cd "$MODULES"
 export PYTHONPATH="$MODULES${PYTHONPATH:+:$PYTHONPATH}"
