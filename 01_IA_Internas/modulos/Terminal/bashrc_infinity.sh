@@ -121,6 +121,7 @@ banner() {
 atajos() {
   printf '%s\n' \
     'Infinity / infinity  Iniciar módulos y abrir CLI' \
+    'nh [args]             Entrar a NetHunter usando kali' \
     'encender              Iniciar todos los servicios' \
     'estado                Ver estado real de los servicios' \
     'inf-conexion          Comprobar puertos y salud HTTP' \

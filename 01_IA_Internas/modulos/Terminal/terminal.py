@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, os, re, subprocess, sys, urllib.request
+import json, os, re, subprocess, sys, time, urllib.request
 try:
     import readline
 except ImportError:
@@ -59,6 +59,36 @@ def salud(puerto):
 
 def estado():
     return " ".join(f"{n}:{p}{'●' if salud(p) else '○'}" for n, p in PUERTOS.items())
+
+def obtener_modulo(servicio, ruta):
+    """Consulta un endpoint local registrado; inicia el módulo si está apagado."""
+    try:
+        with urllib.request.urlopen(service_url(servicio, ruta), timeout=2) as response:
+            return json.load(response)
+    except Exception:
+        from modulos.Infinity.service_manager import start
+        started = start(servicio)
+        if started.get("status") not in {"started", "already_running", "starting"}:
+            raise RuntimeError(started.get("detail") or started.get("status") or "No se pudo iniciar el módulo")
+        deadline = time.monotonic() + 10
+        last_error = None
+        while time.monotonic() < deadline:
+            try:
+                with urllib.request.urlopen(service_url(servicio, ruta), timeout=2) as response:
+                    return json.load(response)
+            except Exception as exc:
+                last_error = exc
+                time.sleep(0.25)
+        raise RuntimeError(f"Módulo iniciado pero endpoint aún no disponible: {last_error}")
+
+
+def consultar_modulo(servicio, ruta):
+    """Muestra datos locales de un módulo sin ejecutar acciones de escritura."""
+    try:
+        data = obtener_modulo(servicio, ruta)
+        print(json.dumps(data, ensure_ascii=False, indent=2)[:20000])
+    except Exception as exc:
+        print(f"{servicio}: no disponible ({type(exc).__name__}: {exc})")
 
 def nube_activa():
     try:
@@ -132,7 +162,7 @@ def comando(linea):
     p = linea.split()
     c = p[0]
     if c == "/ayuda":
-        print("/atajos  /estado  /modo offline|online  /skills  /herramientas  /alpha  /osint <usuario>  /mcp start|stop <servicio>")
+        print("/atajos  /estado  /modo offline|online  /skills  /herramientas  /studio  /taller  /terminal  /chatbot  /alpha  /osint <usuario>  /mcp start|stop <servicio>")
         print("/recordar [cubo:] <texto>  /buscar <palabra>  /cubos  /sincronizar  /nube  /radar  /guardar  /off  /salir")
     elif c == "/atajos":
         path = Path(__file__).with_name("atajos.json")
@@ -206,6 +236,20 @@ def comando(linea):
             subprocess.run(["python3", r] + p[1:])
         else:
             print("falta herramientas/radar.py")
+    elif c == "/studio":
+        consultar_modulo("studio", "/tool-catalog")
+    elif c == "/taller":
+        consultar_modulo("taller", "/tool-catalog")
+    elif c == "/terminal":
+        consultar_modulo("terminal", "/api/environment")
+    elif c == "/chatbot":
+        try:
+            data = obtener_modulo("infinity", "/agent/tools")
+            modules = {"Studio", "Taller", "Terminal", "Seguridad", "Archivos", "Memoria", "Inferencia", "Media", "Estudios", "Sistema"}
+            tools = [item for item in data.get("tools", []) if item.get("module") in modules]
+            print(json.dumps({"count": len(tools), "tools": tools}, ensure_ascii=False, indent=2)[:20000])
+        except Exception as exc:
+            print(f"Infinity Chatbot: no disponible ({type(exc).__name__}: {exc})")
     elif c == "/alpha":
         try:
             with urllib.request.urlopen("http://127.0.0.1:%d/api/tools" % SERVICE_PORTS["alpha"], timeout=3) as response:

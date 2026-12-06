@@ -25,6 +25,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from modulos.Infinity.registry import MODULES_ROOT
+from modulos.Infinity.offline_cache import cache_status, search_cache
 
 APP_ROOT = MODULES_ROOT.parent.parent.resolve()
 HOME = Path.home().resolve()
@@ -187,6 +188,22 @@ def health() -> dict:
         "working_directory": str(_default_cwd()),
         "shell": shutil.which("bash") or shutil.which("sh"),
     }
+
+
+@app.get("/offline-cache")
+def offline_cache() -> dict:
+    status = cache_status()
+    status["modules"] = [item for item in status["modules"] if item["module"] == "terminal"]
+    status["folders"] = [item for item in status["folders"] if item["module"] == "terminal"]
+    status["module_count"] = len(status["modules"])
+    status["folder_count"] = len(status["folders"])
+    status["used_bytes"] = sum(item["used_bytes"] for item in status["modules"])
+    return status
+
+
+@app.get("/offline-cache/search")
+def offline_cache_search(q: str, limit: int = 40) -> dict:
+    return search_cache("terminal", q, limit=limit)
 
 
 @app.get("/api/environment")

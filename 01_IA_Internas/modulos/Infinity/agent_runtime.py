@@ -20,7 +20,8 @@ import httpx
 
 from .capability_inventory import module_inventory
 from .evidence_store import EvidenceStore, redact
-from .offline_cache import cache_status, get_bytes, put_bytes
+from .offline_cache import CACHE_ROOT, cache_status, get_bytes, put_bytes
+from .tools.cache_inventory import inventory as inventory_cache
 from .registry import MODULES_ROOT, service_url
 from .task_supervisor import Verification, run_supervised
 from .service_manager import all_status, start as start_service, status as service_status
@@ -92,13 +93,48 @@ def _workspace_search(query: str, limit: int = 8) -> list[dict]:
     return hits[:max(1, min(int(limit), 20))]
 
 
+def _inspect_apk_file(raw_path: str) -> dict:
+    """Lee metadatos APK reales usando aapt en Taller; nunca instala ni ejecuta el paquete."""
+    raw = str(raw_path or "").strip()
+    if not raw or "\x00" in raw:
+        raise ValueError("Indica una ruta APK válida.")
+    candidate = Path(raw).expanduser()
+    resolved = candidate.resolve(strict=True)
+    if not resolved.is_file() or resolved.suffix.casefold() != ".apk":
+        raise ValueError("La ruta debe apuntar a un archivo .apk.")
+    allowed = [MODULES_ROOT.resolve()]
+    shared_download = Path.home() / "storage" / "shared" / "Download"
+    if shared_download.exists():
+        allowed.append(shared_download.resolve())
+    if not any(resolved == root or root in resolved.parents for root in allowed):
+        raise PermissionError("La APK debe estar en el workspace o en Download compartido.")
+    size = resolved.stat().st_size
+    if size <= 0 or size > 256 * 1024 * 1024:
+        raise ValueError("La APK debe medir entre 1 byte y 256 MiB.")
+    _ensure_service("taller")
+    with resolved.open("rb") as stream:
+        response = httpx.post(
+            service_url("taller", "/apk/inspect"),
+            files={"apk": (resolved.name, stream, "application/vnd.android.package-archive")},
+            timeout=90.0,
+        )
+    response.raise_for_status()
+    result = response.json()
+    if not isinstance(result, dict) or not result.get("package") or not re.fullmatch(r"[a-f0-9]{64}", str(result.get("sha256", ""))):
+        raise ValueError("Taller no devolvió metadatos y SHA-256 válidos.")
+    return result
+
+
 def _read_workspace_file(relative: str) -> dict:
     raw = str(relative or "").strip()
     if not raw or "\x00" in raw:
         raise ValueError("Ruta de archivo vacía o no válida.")
     candidate = MODULES_ROOT / raw
-    if candidate.is_symlink():
-        raise ValueError("No se permiten enlaces simbólicos.")
+    cursor = MODULES_ROOT
+    for part in Path(raw).parts:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise ValueError("No se permiten enlaces simbólicos.")
     resolved = candidate.resolve()
     if MODULES_ROOT.resolve() not in resolved.parents or not resolved.is_file():
         raise FileNotFoundError("El archivo no existe dentro del workspace de Infinity.")
@@ -112,6 +148,58 @@ def _read_workspace_file(relative: str) -> dict:
         "content": content,
         "size_bytes": len(content.encode("utf-8")),
         "sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+    }
+
+
+def _verify_workspace_sha256(relative: str, expected: str, root: str = "workspace") -> dict:
+    """Calcula y compara SHA-256 dentro del workspace o del almacenamiento compartido autorizado."""
+    raw = str(relative or "").strip()
+    wanted = str(expected or "").strip().lower()
+    root_id = str(root or "workspace").strip().lower()
+    if not raw or "\x00" in raw:
+        raise ValueError("Ruta de archivo vacía o no válida.")
+    if not re.fullmatch(r"[a-f0-9]{64}", wanted):
+        raise ValueError("El SHA-256 esperado debe contener exactamente 64 caracteres hexadecimales.")
+    if root_id == "workspace":
+        allowed_root = MODULES_ROOT.resolve()
+    elif root_id == "shared":
+        allowed_root = (Path.home() / "storage" / "shared").resolve()
+        if not allowed_root.is_dir():
+            raise FileNotFoundError("El almacenamiento compartido de Android no está disponible.")
+    else:
+        raise ValueError("La raíz debe ser workspace o shared.")
+    relative_path = Path(raw)
+    if relative_path.is_absolute() or any(part in {"", ".", ".."} for part in relative_path.parts):
+        raise ValueError("La ruta debe ser relativa y no puede subir fuera de su raíz.")
+    candidate = allowed_root / relative_path
+    cursor = allowed_root
+    for part in relative_path.parts:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise ValueError("No se permiten enlaces simbólicos dentro de la ruta.")
+    resolved = candidate.resolve()
+    if allowed_root not in resolved.parents or not resolved.is_file():
+        raise FileNotFoundError("El archivo no existe dentro de la raíz autorizada.")
+    lowered_parts = [part.casefold() for part in resolved.relative_to(allowed_root).parts]
+    if any(part.startswith(".env") or any(word in part for word in ("secret", "credential", "token", "private_key")) for part in lowered_parts) or resolved.suffix.casefold() in {".pem", ".key", ".p12", ".pfx"}:
+        raise PermissionError("Este tipo de archivo sensible no se expone al runtime.")
+    if resolved.stat().st_size > 2 * 1024 * 1024 * 1024:
+        raise ValueError("El archivo supera el límite de verificación de 2 GiB.")
+    digest = hashlib.sha256()
+    size = 0
+    with resolved.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            size += len(chunk)
+            digest.update(chunk)
+    actual = digest.hexdigest()
+    return {
+        "root": root_id,
+        "path": resolved.relative_to(allowed_root).as_posix(),
+        "size_bytes": size,
+        "sha256": actual,
+        "expected_sha256": wanted,
+        "matches": actual == wanted,
+        "status": "verified" if actual == wanted else "mismatch",
     }
 
 
@@ -184,6 +272,18 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
             "module": "Infinity", "description": "Estado observado de todos los servicios y puertos registrados.",
             "input": {}, "handler": lambda args: {"services": all_status()},
         },
+        "quality.inventory": {
+            "module": "Infinity", "description": "Inventario central de Ruff, ShellCheck, Semgrep, Trivy, Pytest, pre-commit, Ansible y Prometheus.",
+            "input": {}, "handler": lambda args: __import__("modulos.Infinity.tools.quality_tools", fromlist=["inventory"]).inventory(),
+        },
+        "quality.run": {
+            "module": "Infinity", "description": "Ejecuta un chequeo de calidad allowlisted, registra evidencia y reutiliza resultados sin cambios.",
+            "approval_required": True,
+            "input": {"tool": "id de herramienta", "path": "ruta relativa dentro del workspace", "approved": "confirmación explícita para pytest", "force": "repetir chequeo aunque exista resultado equivalente"},
+            "handler": lambda args: __import__("modulos.Infinity.tools.quality_tools", fromlist=["run"]).run(
+                str(args.get("tool", "")), str(args.get("path", "")),
+                approved=bool(args.get("approved", False)), force=bool(args.get("force", False))),
+        },
         "offline.cache_file": {
             "module": "Infinity", "description": "Guarda una copia local de un archivo no sensible en una carpeta offline con cuota independiente de 200 MiB.",
             "approval_required": True,
@@ -199,6 +299,10 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
             "module": "Infinity", "description": "Uso y cuota de caché offline por módulo/categoría.",
             "input": {}, "handler": lambda args: cache_status(),
         },
+        "system.cache_inventory": {
+            "module": "Infinity", "description": "Resume archivos de la caché offline registrada (extensiones/tamaños, máximo 20000); nunca lee contenido ni extrae archivos.",
+            "input": {}, "handler": lambda args: _offline_cache_inventory(),
+        },
         "workspace.search": {
             "module": "Archivos", "description": "Busca texto y código en el workspace local.",
             "input": {"query": "string", "limit": "integer opcional"},
@@ -208,6 +312,13 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
             "module": "Archivos", "description": "Lee un archivo no sensible dentro del workspace, con límite de tamaño.",
             "input": {"path": "ruta relativa"},
             "handler": lambda args: _read_workspace_file(str(args.get("path", ""))),
+        },
+        "files.verify_sha256": {
+            "module": "Archivos", "description": "Calcula SHA-256 y lo compara con el valor esperado para un archivo del workspace, con evidencia local.",
+            "input": {"path": "ruta relativa", "root": "workspace o shared", "expected_sha256": "64 caracteres hexadecimales"},
+            "handler": lambda args: _verify_workspace_sha256(
+                str(args.get("path", "")), str(args.get("expected_sha256", "")), str(args.get("root", "workspace"))
+            ),
         },
         "memory.search": {
             "module": "Memoria", "description": "Busca recuerdos y documentos indexados localmente.",
@@ -226,6 +337,16 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         "studio.projects": {
             "module": "Studio", "description": "Lista proyectos existentes en el workspace de Studio.",
             "input": {}, "handler": lambda args: _get_json("studio", "/projects"),
+        },
+        "studio.validate_project": {
+            "module": "Studio", "description": "Valida archivos compatibles de un proyecto Studio, incluido XML Android, sin modificarlo.",
+            "input": {"project": "nombre o slug del proyecto"},
+            "handler": lambda args: _post_json("studio", "/tasks/run", {"task": "validate_project", "project": args.get("project", "")}),
+        },
+        "studio.git_status": {
+            "module": "Studio", "description": "Consulta el estado Git local de un proyecto Studio sin modificar ni publicar cambios.",
+            "input": {"project": "nombre o slug del proyecto"},
+            "handler": lambda args: _post_json("studio", "/tasks/run", {"task": "git_status", "project": args.get("project", "")}),
         },
         "studio.create_android_app": {
             "module": "Studio", "description": "Crea un proyecto Android nuevo sin sobrescribir proyectos existentes.",
@@ -251,6 +372,11 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         "taller.catalog": {
             "module": "Taller", "description": "Consulta el catálogo de herramientas y protocolos de reparación.",
             "input": {}, "handler": lambda args: _get_json("taller", "/tool-catalog"),
+        },
+        "taller.inspect_apk": {
+            "module": "Taller", "description": "Extrae nombre, paquete, permisos y SHA-256 reales de una APK local; no la instala ni ejecuta.",
+            "input": {"path": "ruta a .apk dentro del workspace o Download compartido"},
+            "handler": lambda args: _inspect_apk_file(str(args.get("path", ""))),
         },
         "taller.device_details": {
             "module": "Taller", "description": "Consulta modelo, versión Android, batería y almacenamiento vía ADB autorizado.",
@@ -411,6 +537,23 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
                 "content": args.get("content"), "confirm": True,
             }),
         },
+        "taller.inspect_payload": {
+            "module": "Taller", "description": "Inspecciona en modo de solo lectura el encabezado CrAU de un payload.bin o ZIP OTA sin extraer particiones.",
+            "input": {"path": "ruta relativa", "root": "workspace o shared"},
+            "handler": lambda args: _inspect_ota_payload(str(args.get("path", "")), str(args.get("root", "workspace"))),
+        },
+        "taller.cache_preview": {
+            "module": "Taller", "description": "Mide el tamaño de cachés conocidas de Termux sin borrar archivos.",
+            "input": {}, "handler": lambda args: _get_json("taller", "/maintenance/preview?action=clean"),
+        },
+        "taller.trim_status": {
+            "module": "Taller", "description": "Comprueba si existe la herramienta TRIM pero no la ejecuta ni modifica almacenamiento.",
+            "input": {}, "handler": lambda args: _get_json("taller", "/maintenance/preview?action=trim"),
+        },
+        "taller.memory_status": {
+            "module": "Taller", "description": "Consulta MemAvailable y swap de /proc/meminfo; no termina procesos.",
+            "input": {}, "handler": lambda args: _get_json("taller", "/maintenance/preview?action=boost"),
+        },
         "taller.tools": {
             "module": "Taller", "description": "Comprueba disponibilidad real de ADB, Fastboot, USB, Python y herramientas multimedia.",
             "input": {}, "handler": lambda args: _get_json("taller", "/tools"),
@@ -430,6 +573,11 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
         "security.network": {
             "module": "Seguridad", "description": "Audita interfaces, rutas, DNS, VPN y Wi-Fi en modo de solo lectura.",
             "input": {}, "handler": lambda args: _get_json("security", "/network"),
+        },
+        "security.audit_url": {
+            "module": "Seguridad", "description": "Analiza localmente una URL HTTP/HTTPS, normaliza parámetros de seguimiento y marca señales visibles. No abre el destino ni consulta la red.",
+            "input": {"url": "URL HTTP o HTTPS"},
+            "handler": lambda args: _post_json("security", "/url/audit", {"url": args.get("url", "")}),
         },
         "security.tool_inventory": {
             "module": "Seguridad", "description": "Consulta el inventario y las referencias de herramientas de Seguridad.",
@@ -606,6 +754,21 @@ def _tool_specs(learning_store: LearningStore) -> dict[str, dict[str, Any]]:
     }
 
 
+def _offline_cache_inventory() -> dict:
+    if not CACHE_ROOT.exists():
+        return {
+            "root": str(CACHE_ROOT), "files_indexed": 0, "truncated": False,
+            "total_bytes_indexed": 0, "extensions": [], "largest_files": [],
+            "skipped_symlinks": 0, "content_read": False, "archive_extraction": False,
+        }
+    return inventory_cache(CACHE_ROOT, max_files=20000)
+
+
+def _inspect_ota_payload(relative: str, root: str = "workspace") -> dict:
+    from modulos.Taller.tools.ota_payload import inspect_payload_file
+    return inspect_payload_file(relative, root)
+
+
 def _model_recommend(prompt: str) -> dict:
     name, reason = select_model_for_prompt(prompt)
     return {"model": name, "reason": reason}
@@ -635,6 +798,7 @@ class AgentToolRuntime:
         """Reconoce consultas claras de solo lectura; no adivina acciones de escritura."""
         text = str(prompt or "").casefold()
         rules = [
+            ("security.audit_url", ("audita esta url", "analiza esta url", "revisa seguridad de url")),
             ("models.catalog", ("qué modelos tienes", "que modelos tienes", "modelos instalados", "modelos locales disponibles")),
             ("learning.stats", ("cómo va el aprendizaje", "como va el aprendizaje", "estadísticas de herramientas", "estadisticas de herramientas", "fiabilidad de herramientas")),
             ("media.providers", ("qué proveedores de imagen", "que proveedores de imagen", "motores de imagen disponibles", "proveedores de video", "proveedores de vídeo")),
@@ -647,15 +811,22 @@ class AgentToolRuntime:
             ("system.services", ("estado de servicios", "servicios activos", "qué módulos están activos",
                                  "que modulos estan activos", "qué está funcionando", "que esta funcionando",
                                  "estado de los módulos", "estado de los modulos")),
+            ("quality.inventory", ("herramientas de calidad", "inventario de herramientas de calidad", "qué analizadores están instalados", "que analizadores estan instalados")),
             ("system.capabilities", ("qué herramientas tienes", "que herramientas tienes", "lista tus herramientas",
                                      "inventario de módulos", "inventario de modulos", "capacidades disponibles")),
+            ("system.cache_inventory", ("inventario de caché", "inventario de cache", "resume la caché offline", "resume la cache offline", "analiza la caché offline", "analiza la cache offline")),
             ("system.offline_cache", ("caché offline", "cache offline", "caché sin conexión", "cache sin conexion",
                                       "espacio de caché", "espacio de cache")),
             ("studio.environment", ("entorno de desarrollo", "herramientas de desarrollo", "android sdk instalado",
                                     "estado de studio")),
             ("studio.projects", ("lista proyectos de studio", "proyectos de studio", "proyectos creados en studio")),
+            ("studio.validate_project", ("valida el proyecto de studio", "validar proyecto de studio", "revisa archivos del proyecto de studio")),
+            ("studio.git_status", ("estado git del proyecto de studio", "git status del proyecto de studio", "cambios git en proyecto de studio")),
             ("studio.tool_catalog", ("catálogo de herramientas de studio", "catalogo de herramientas de studio", "inventario de studio")),
             ("studio.tools", ("herramientas instaladas de studio", "herramientas disponibles de studio")),
+            ("taller.cache_preview", ("revisa cachés de termux", "revisa caches de termux", "previsualiza limpieza de caché", "previsualiza limpieza de cache")),
+            ("taller.trim_status", ("comprueba trim", "estado de trim", "trim de almacenamiento")),
+            ("taller.memory_status", ("estado de ram", "memoria disponible del dispositivo", "revisa memoria ram")),
             ("taller.tools", ("herramientas instaladas de taller", "herramientas disponibles de taller")),
             ("taller.devices", ("inventario de dispositivos", "dispositivos usb conectados", "listar dispositivos adb")),
             ("automation.list", ("automatizaciones disponibles", "lista de automatizaciones", "tareas automatizadas")),
@@ -663,6 +834,17 @@ class AgentToolRuntime:
         for name, phrases in rules:
             if any(phrase in text for phrase in phrases):
                 return {"name": name, "arguments": {}}
+        if any(phrase in text for phrase in ("ayúdame a estudiar", "ayudame a estudiar", "explícame", "explicame")):
+            return {"name": "estudios.tutor_ask", "arguments": {"question": prompt}}
+        session_match = re.search(r"\bcrea\s+(?:una\s+)?sesi[oó]n\s+de\s+estudio\s+de\s+([a-záéíóúñ][a-záéíóúñ 0-9_-]{1,90})", text)
+        if session_match:
+            subject = session_match.group(1).strip().rstrip(".!?")
+            title = "Estudio de " + subject
+            return {"name": "estudios.create_session", "arguments": {
+                "title": title[:160], "subject": subject[:100], "goal": ("Estudiar " + subject)[:2000],
+            }}
+        if "plan de estudio" in text or "planificar mi estudio" in text:
+            return {"name": "estudios.tutor_plan", "arguments": {"question": prompt}}
         if any(phrase in text for phrase in ("qué modelo usar para", "que modelo usar para", "recomienda un modelo para")):
             return {"name": "models.recommend", "arguments": {"prompt": prompt}}
         image_match = re.search(r"\b(?:genera|crea)\s+(?:una\s+)?imagen\s+(?:de|con)\s+(.{4,500})", text)
@@ -678,9 +860,31 @@ class AgentToolRuntime:
                 "name": create_match.group(1),
                 "package": "com.infinity." + slug,
             }}
+        validate_match = re.search(r"\b(?:valida|validar|revisa)\s+(?:el\s+)?proyecto\s+(?:de\s+)?studio\s+([a-z0-9_-]{2,64})\b", text)
+        if validate_match:
+            return {"name": "studio.validate_project", "arguments": {"project": validate_match.group(1)}}
+        git_match = re.search(r"\b(?:estado\s+git|git\s+status)\s+(?:del\s+)?proyecto\s+(?:de\s+)?studio\s+([a-z0-9_-]{2,64})\b", text)
+        if git_match:
+            return {"name": "studio.git_status", "arguments": {"project": git_match.group(1)}}
         build_match = re.search(r"\b(?:compila|construye)\s+(?:el\s+)?proyecto\s+([a-z0-9_-]{2,64})\b", text)
         if build_match:
             return {"name": "studio.build_android_app", "arguments": {"project": build_match.group(1)}}
+        hash_match = re.search(r"\b(?:verifica|comprueba|calcula)\s+(?:el\s+)?(?:sha[- ]?256|hash)\s+(?:(?:de|del)\s+)?(?:el\s+)?archivo\s+([a-z0-9_./-]{2,180})\s+(?:contra|con|esperado)\s+(?:(?:hash|esperado)\s+)?([a-f0-9]{64})\b", str(prompt or ""), re.I)
+        if hash_match:
+            file_path = hash_match.group(1)
+            return {"name": "files.verify_sha256", "arguments": {
+                "path": file_path, "root": "shared" if file_path.casefold().startswith("download/") else "workspace",
+                "expected_sha256": hash_match.group(2),
+            }}
+        apk_match = re.search(r"\b(?:inspecciona|inspeccionar|analiza|revisa)\s+(?:la\s+)?apk\s+(?:de\s+|en\s+|archivo\s+)?([a-z0-9_./ -]{2,180}\.apk)", str(prompt or ""), re.I)
+        if apk_match:
+            return {"name": "taller.inspect_apk", "arguments": {"path": apk_match.group(1).strip().strip('"\'')}}
+        payload_match = re.search(r"\b(?:inspecciona|inspeccionar|analiza|revisa)\s+(?:el\s+)?(?:payload(?:\.bin)?|ota|zip\s+ota)\s+(?:de\s+|en\s+|archivo\s+)?([a-z0-9_./-]{2,180})", str(prompt or ""), re.I)
+        if payload_match:
+            file_path = payload_match.group(1)
+            return {"name": "taller.inspect_payload", "arguments": {
+                "path": file_path, "root": "shared" if file_path.casefold().startswith("download/") else "workspace",
+            }}
         read_match = re.search(r"\b(?:lee|abre|muestra)\s+(?:el\s+)?archivo\s+([a-z0-9_./-]{2,180})", text)
         if read_match:
             return {"name": "workspace.read_file", "arguments": {"path": read_match.group(1)}}
@@ -838,7 +1042,15 @@ class AgentToolRuntime:
                 "unavailable", "partial",
             }:
                 findings.append(str(output.get("detail") or output.get("hint") or output.get("status")))
-            if name == "system.capabilities":
+            if name == "quality.inventory":
+                if not isinstance(output.get("tools"), list) or output.get("installed_count", -1) < 0:
+                    findings.append("El inventario de calidad no devolvió el catálogo central.")
+            elif name == "quality.run":
+                if output.get("status") in {"findings", "error", "timeout", "unavailable", "awaiting_approval"}:
+                    findings.append(str(output.get("detail") or f"{output.get('tool')} terminó con {output.get('status')}"))
+                if output.get("write_policy") != "read_only" and output.get("status") not in {"awaiting_approval", "unavailable"}:
+                    findings.append("El adaptador no confirmó la política de solo lectura.")
+            elif name == "system.capabilities":
                 if not isinstance(output.get("modules"), list) or output.get("module_count", 0) < 1:
                     findings.append("El inventario no contiene módulos comprobables.")
             elif name == "system.services":
@@ -858,6 +1070,26 @@ class AgentToolRuntime:
                 digest = hashlib.sha256(str(content).encode("utf-8")).hexdigest()
                 if digest != output.get("sha256") or len(str(content).encode("utf-8")) != output.get("size_bytes"):
                     findings.append("El contenido leído no coincide con su tamaño/hash.")
+            elif name == "files.verify_sha256":
+                if output.get("status") not in {"verified", "mismatch"} or not re.fullmatch(r"[a-f0-9]{64}", str(output.get("sha256", ""))):
+                    findings.append("La verificación no devolvió un SHA-256 válido.")
+                else:
+                    try:
+                        if output.get("root") == "workspace":
+                            artifact = MODULES_ROOT / output["path"]
+                            record = self.evidence_store.record_file(current_task_id, artifact, label="sha256_check")
+                            if record["details"].get("sha256") != output["sha256"]:
+                                findings.append("El archivo cambió durante la verificación SHA-256.")
+                            evidence.append(f"sha256={record['details']['sha256']} matches={output.get('matches')}")
+                        else:
+                            record = self.evidence_store.append(current_task_id, "sha256_check", {
+                                "root": output.get("root"), "path": output.get("path"),
+                                "size_bytes": output.get("size_bytes"), "sha256": output.get("sha256"),
+                                "expected_sha256": output.get("expected_sha256"), "matches": output.get("matches"),
+                            })
+                            evidence.append(f"event={record['event']} sha256={output['sha256']} matches={output.get('matches')}")
+                    except Exception as exc:
+                        findings.append(f"No se pudo registrar evidencia del hash: {type(exc).__name__}")
             elif name == "memory.search":
                 if not isinstance(output.get("results"), list):
                     findings.append("La búsqueda de memoria no devolvió resultados estructurados.")
@@ -876,6 +1108,15 @@ class AgentToolRuntime:
             elif name == "studio.projects":
                 if not isinstance(output.get("projects"), list):
                     findings.append("Studio no devolvió el catálogo de proyectos.")
+            elif name == "studio.validate_project":
+                files = output.get("files")
+                if output.get("task") != "validate_project" or not isinstance(files, list) or output.get("checked") != len(files):
+                    findings.append("Studio no devolvió resultados de validación completos.")
+                elif any(item.get("valid") is not True for item in files):
+                    findings.append("El proyecto contiene archivos inválidos o sin validar; revisa el detalle de cada archivo.")
+            elif name == "studio.git_status":
+                if output.get("task") != "git_status" or not isinstance(output.get("status"), str):
+                    findings.append("Studio no devolvió el estado Git del proyecto.")
             elif name == "studio.create_android_app":
                 project = Path(str(output.get("path") or "")).expanduser()
                 required = (project / "infinity-project.json", project / "settings.gradle.kts",
@@ -966,6 +1207,13 @@ class AgentToolRuntime:
                 ):
                     findings.append("Uno o más pasos no tienen evidencia íntegra o requieren atención.")
                 evidence.extend(f"step={item.get('step')}:{item.get('tool')}" for item in steps or [])
+            elif name in {"taller.cache_preview", "taller.trim_status", "taller.memory_status"}:
+                if output.get("status") != "preview" or output.get("mode") != "read_only" or output.get("executed") is not False:
+                    findings.append("El optimizador de Taller no respetó su contrato de solo lectura.")
+                elif name == "taller.cache_preview" and not isinstance(output.get("candidates"), list):
+                    findings.append("La revisión de caché no devolvió candidatos medidos.")
+                elif name == "taller.memory_status" and not isinstance(output.get("memory"), dict):
+                    findings.append("La consulta de RAM no devolvió métricas del sistema.")
             elif name in {"studio.tools", "taller.tools"}:
                 if not isinstance(output, dict) or not output:
                     findings.append("El inventario de herramientas está vacío o mal formado.")
@@ -975,6 +1223,27 @@ class AgentToolRuntime:
             elif name in {"taller.devices"}:
                 if not isinstance(output.get("checks"), dict):
                     findings.append("Taller no devolvió las comprobaciones de dispositivos.")
+            elif name == "taller.inspect_apk":
+                if not output.get("package") or not re.fullmatch(r"[a-f0-9]{64}", str(output.get("sha256", ""))):
+                    findings.append("Taller no devolvió paquete Android y SHA-256 verificables.")
+                elif output.get("mode") != "metadata_only":
+                    findings.append("El inspector APK reportó un modo de operación inesperado.")
+                else:
+                    record = self.evidence_store.append(current_task_id, "apk_metadata_inspected", {
+                        key: output.get(key) for key in ("package", "version", "label", "permissions", "size_bytes", "sha256", "mode")
+                    })
+                    evidence.append(f"apk_event={record['sha256']} package={output['package']}")
+            elif name == "taller.inspect_payload":
+                required = ("payload_version", "manifest_size_bytes", "operations_offset_bytes", "file_size_bytes")
+                if output.get("status") != "inspected" or not all(isinstance(output.get(key), int) for key in required):
+                    findings.append("El inspector OTA no devolvió encabezados y tamaños válidos.")
+                elif output.get("partitions_extracted") is not False or output.get("operations_offset_bytes") > output.get("file_size_bytes"):
+                    findings.append("La inspección OTA no respetó el contrato de solo lectura.")
+                else:
+                    record = self.evidence_store.append(current_task_id, "ota_payload_inspected", {
+                        key: output.get(key) for key in ("root", "path", "source_kind", "file_size_bytes", "payload_version", "manifest_size_bytes", "metadata_signature_size_bytes", "operations_offset_bytes")
+                    })
+                    evidence.append(f"ota_header_event={record['sha256']} version={output['payload_version']}")
             elif name == "studio.project_files":
                 if not isinstance(output.get("files"), list):
                     findings.append("Studio no devolvió la lista de archivos del proyecto.")
@@ -994,6 +1263,16 @@ class AgentToolRuntime:
             elif name == "security.network":
                 if not all(key in output for key in ("interfaces", "routes", "vpn_interfaces_detected")):
                     findings.append("La auditoría de red no cumple el contrato de solo lectura.")
+            elif name == "security.audit_url":
+                if output.get("mode") != "local_analysis_no_network" or not isinstance(output.get("risk_flags"), list) or not isinstance(output.get("safe_to_open"), bool):
+                    findings.append("El análisis de URL no cumple el contrato local esperado.")
+                else:
+                    record = self.evidence_store.append(current_task_id, "url_audited", {
+                        "host_ascii": output.get("host_ascii"), "status": output.get("status"),
+                        "risk_flags": output.get("risk_flags"), "safe_to_open": output.get("safe_to_open"),
+                        "mode": output.get("mode"),
+                    })
+                    evidence.append(f"url_audit_event={record['sha256']} status={output['status']}")
             elif name == "security.tool_inventory":
                 if not isinstance(output.get("tools"), list):
                     findings.append("El inventario de Seguridad no devolvió herramientas.")
@@ -1091,7 +1370,7 @@ class AgentToolRuntime:
                 "studio.create_android_app", "studio.build_android_app",
                 "media.generate_image", "media.edit_image", "media.generate_video", "media.edit_video",
                 "estudios.create_session", "estudios.add_note", "estudios.add_rule",
-                "agent.autonomous_task",
+                "agent.autonomous_task", "quality.run",
             } else 2,
             approval_granted=True,
             task_id=current_task_id,

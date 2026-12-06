@@ -4,15 +4,16 @@ import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
+from urllib.parse import quote
 from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from modulos.Infinity.agent_runtime import AgentToolRuntime
 
 app = FastAPI(title="Infinity MCP Catalog", version="1.0.0")
 
-MCP_URL = os.getenv("TERMUX_MCP_URL", "http://127.0.0.1:8080/mcp")
+MCP_URL = os.getenv("TERMUX_MCP_URL", "http://127.0.0.1:8080")
 MODULOS_DIR = Path(__file__).resolve().parent.parent
 
 class ToolCallRequest(BaseModel):
@@ -56,41 +57,60 @@ def _requires_confirmation(tool: dict) -> bool:
     return not (isinstance(annotations, dict) and annotations.get("readOnlyHint") is True)
 
 
+def _mcp_base_url() -> str:
+    base = MCP_URL.rstrip("/")
+    return base[:-4].rstrip("/") if base.endswith("/mcp") else base
+
+
 def _mcp_rpc(method: str, params: dict) -> dict:
-    payload = json.dumps({"jsonrpc": "2.0", "id": str(uuid.uuid4()), "method": method, "params": params}).encode("utf-8")
-    headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+    """Adapta el MCP REST instalado en Termux al catálogo MCP de Infinity."""
+    headers = {"Accept": "application/json"}
     token = _get_local_mcp_token()
     if token:
         headers["Authorization"] = "Bearer " + token
-    req = urllib.request.Request(MCP_URL, data=payload, headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=8) as response:
-        raw = response.read().decode("utf-8", "replace")
-        content_type = response.headers.get("Content-Type", "")
-    if "text/event-stream" in content_type:
-        data_lines = [line[5:].strip() for line in raw.splitlines() if line.startswith("data:")]
-        if not data_lines:
-            raise RuntimeError("La respuesta SSE de MCP no contiene datos JSON.")
-        raw = data_lines[-1]
-    data = json.loads(raw)
-    if data.get("error"):
-        raise RuntimeError(data["error"].get("message", "Error RPC de MCP"))
-    return data.get("result", {})
+    if method == "tools/list":
+        request = urllib.request.Request(_mcp_base_url() + "/tools", headers=headers)
+    elif method == "tools/call":
+        name = str(params.get("name") or "")
+        if not name or "/" in name or "\\" in name:
+            raise ValueError("Nombre de herramienta Termux MCP no válido.")
+        headers["Content-Type"] = "application/json"
+        request = urllib.request.Request(
+            _mcp_base_url() + "/" + quote(name, safe=""),
+            data=json.dumps(params.get("arguments") or {}).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+    else:
+        raise ValueError("Método MCP no soportado por Termux MCP.")
+    with urllib.request.urlopen(request, timeout=8) as response:
+        return json.loads(response.read().decode("utf-8", "replace"))
 
 
 def _fetch_termux_mcp_tools() -> list[dict]:
     try:
         result = _mcp_rpc("tools/list", {})
         items = result.get("tools", [])
-        return [{
-            "name": item.get("name", ""),
-            "origin": "termux",
-            "active": True,
-            "requires_confirmation": _requires_confirmation(item),
-            "description": item.get("description", ""),
-            "input_schema": item.get("inputSchema", {}),
-            "annotations": item.get("annotations", {}),
-            "callable": True,
-        } for item in items if isinstance(item, dict) and item.get("name")]
+        normalized = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            function = item.get("function", {}) if isinstance(item.get("function"), dict) else {}
+            name = item.get("name") or function.get("name")
+            if not name:
+                continue
+            annotations = item.get("annotations", {})
+            normalized.append({
+                "name": name,
+                "origin": "termux",
+                "active": True,
+                "requires_confirmation": _requires_confirmation({"annotations": annotations}),
+                "description": item.get("description") or function.get("description", ""),
+                "input_schema": item.get("inputSchema") or function.get("parameters", {}),
+                "annotations": annotations,
+                "callable": True,
+            })
+        return normalized
     except Exception:
         return []
 
@@ -218,6 +238,162 @@ def call_tool(payload: ToolCallRequest, request: Request,
         return {"status": "completed", "tool": payload.name, "origin": "termux-mcp", "result": result}
     except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="Falló la llamada MCP: " + str(exc)) from exc
+
+
+MCP_PROTOCOL_VERSION = "2025-03-26"
+
+
+def _mcp_tools() -> list[dict]:
+    tools = []
+    for item in _get_infinity_tools():
+        if item.get("origin", "Infinity") != "Infinity":
+            continue
+        schema = dict(item.get("input_schema") or {"type": "object", "properties": {}})
+        schema["properties"] = dict(schema.get("properties") or {})
+        if item.get("requires_confirmation"):
+            schema["properties"]["confirm"] = {"type": "boolean", "const": True,
+                                                  "description": "Debe ser true para autorizar esta acción."}
+            schema["required"] = list(dict.fromkeys([*schema.get("required", []), "confirm"]))
+        tools.append({
+            "name": item["name"],
+            "description": item.get("description", ""),
+            "inputSchema": schema,
+            "annotations": {"readOnlyHint": not item.get("requires_confirmation", True),
+                            "destructiveHint": bool(item.get("requires_confirmation")),
+                            "openWorldHint": False},
+            "_infinity": {"requires_confirmation": bool(item.get("requires_confirmation"))},
+        })
+    for item in _fetch_termux_mcp_tools():
+        schema = dict(item.get("input_schema") or {"type": "object", "properties": {}})
+        schema["properties"] = dict(schema.get("properties") or {})
+        if item.get("requires_confirmation"):
+            schema["properties"]["confirm"] = {"type": "boolean", "const": True,
+                                                  "description": "Debe ser true para autorizar esta acción."}
+            schema["required"] = list(dict.fromkeys([*schema.get("required", []), "confirm"]))
+        tools.append({
+            "name": "termux." + item["name"],
+            "description": item.get("description", "") + " (herramienta del servidor termux-mcp)",
+            "inputSchema": schema,
+            "annotations": item.get("annotations", {}),
+            "_infinity": {"origin": "termux", "tool_name": item["name"],
+                          "requires_confirmation": bool(item.get("requires_confirmation"))},
+        })
+    return tools
+
+
+def _mcp_resources() -> list[dict]:
+    return [
+        {"uri": "infinity://status", "name": "Estado de Infinity", "mimeType": "application/json",
+         "description": "Estado de servicios y del motor local."},
+        {"uri": "infinity://models", "name": "Modelos locales", "mimeType": "application/json",
+         "description": "Modelos y formatos detectados por Infinity."},
+        {"uri": "infinity://memory/status", "name": "Estado de memoria", "mimeType": "application/json",
+         "description": "Estado y contadores servidos por la API actual de Memoria; no lee ni modifica documentos."},
+    ]
+
+
+def _mcp_read_resource(uri: str) -> dict:
+    if uri == "infinity://status":
+        from modulos.Infinity.service_manager import all_status
+        contents = all_status()
+    elif uri == "infinity://models":
+        from modulos.Infinity.inference.engine import ENGINE
+        contents = ENGINE.available_models()
+    elif uri == "infinity://memory/status":
+        base = "http://127.0.0.1:4453"
+        values = {}
+        for path in ("/health", "/stats"):
+            try:
+                with urllib.request.urlopen(base + path, timeout=3) as response:
+                    values[path] = json.loads(response.read().decode("utf-8", "replace"))
+            except Exception as exc:
+                values[path] = {"available": False, "detail": str(exc)}
+        contents = values
+    else:
+        raise KeyError(uri)
+    return {"contents": [{"uri": uri, "mimeType": "application/json",
+                          "text": json.dumps(contents, ensure_ascii=False, default=str)}]}
+
+
+def _mcp_tool_call(name: str, arguments: dict) -> dict:
+    item = next((tool for tool in _mcp_tools() if tool["name"] == name), None)
+    if item is None:
+        raise KeyError(f"Herramienta no registrada: {name}")
+    metadata = item.get("_infinity", {})
+    args = dict(arguments or {})
+    confirmed = args.pop("confirm", False) is True
+    if metadata.get("requires_confirmation") and not confirmed:
+        return {"content": [{"type": "text", "text": "Esta herramienta requiere confirm=true en los argumentos."}],
+                "isError": True}
+    if metadata.get("origin") == "termux":
+        result = _call_termux_mcp_tool(metadata["tool_name"], args)
+    else:
+        result = _agent_runtime().execute(name, args)
+    return {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, default=str)}],
+            "isError": isinstance(result, dict) and result.get("status") in {"failed", "needs_attention"}}
+
+
+def _mcp_dispatch(message: dict) -> dict | None:
+    request_id = message.get("id")
+    method = message.get("method")
+    params = message.get("params") or {}
+    if not isinstance(method, str):
+        return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32600, "message": "Invalid Request"}}
+    if "id" not in message:
+        return None
+    try:
+        if method == "initialize":
+            requested = params.get("protocolVersion", MCP_PROTOCOL_VERSION)
+            version = requested if requested in {"2024-11-05", "2025-03-26", "2025-06-18"} else MCP_PROTOCOL_VERSION
+            result = {"protocolVersion": version, "capabilities": {"tools": {"listChanged": False},
+                      "resources": {"subscribe": False, "listChanged": False}, "prompts": {"listChanged": False}},
+                      "serverInfo": {"name": "Infinity MCP", "version": "1.0.0"}}
+        elif method == "ping":
+            result = {}
+        elif method == "tools/list":
+            result = {"tools": [{key: value for key, value in item.items() if not key.startswith("_")}
+                                for item in _mcp_tools()]}
+        elif method == "tools/call":
+            result = _mcp_tool_call(str(params.get("name", "")), params.get("arguments") or {})
+        elif method == "resources/list":
+            result = {"resources": _mcp_resources()}
+        elif method == "resources/read":
+            result = _mcp_read_resource(str(params.get("uri", "")))
+        elif method == "prompts/list":
+            result = {"prompts": []}
+        else:
+            return {"jsonrpc": "2.0", "id": request_id,
+                    "error": {"code": -32601, "message": f"Método no soportado: {method}"}}
+        return {"jsonrpc": "2.0", "id": request_id, "result": result}
+    except KeyError as exc:
+        return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32602, "message": str(exc)}}
+    except Exception as exc:
+        return {"jsonrpc": "2.0", "id": request_id,
+                "error": {"code": -32603, "message": f"Error de Infinity MCP: {exc}"}}
+
+
+@app.post("/mcp")
+async def mcp_streamable_http(request: Request):
+    """Transporte MCP Streamable HTTP sin sesión persistente ni base auxiliar."""
+    try:
+        message = await request.json()
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Se esperaba un objeto JSON-RPC.") from exc
+    if isinstance(message, list):
+        response = [_mcp_dispatch(item) for item in message if isinstance(item, dict)]
+        response = [item for item in response if item is not None]
+        return JSONResponse(response) if response else JSONResponse({}, status_code=202)
+    if not isinstance(message, dict):
+        raise HTTPException(status_code=400, detail="Se esperaba un objeto JSON-RPC.")
+    response = _mcp_dispatch(message)
+    return JSONResponse(response) if response is not None else JSONResponse({}, status_code=202)
+
+
+@app.get("/mcp")
+def mcp_transport_info():
+    return {"transport": "MCP Streamable HTTP", "endpoint": "/mcp", "protocolVersion": MCP_PROTOCOL_VERSION,
+            "methods": ["initialize", "ping", "tools/list", "tools/call", "resources/list", "resources/read"]}
+
 
 @app.get("/", response_class=HTMLResponse)
 def catalog_page():

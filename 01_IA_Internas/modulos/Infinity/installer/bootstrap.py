@@ -34,7 +34,6 @@ DEFAULT_CHAT_MODEL = {
 CHAT_MODELS = {
     "qwen2.5-1.5b-instruct-q4_k_m.gguf",
     "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
-    "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
     "gemma-2-2b-it-Q4_K_M.gguf",
     "gemma-3-270m.Q8_0.gguf",
 }

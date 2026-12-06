@@ -22,6 +22,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOp
 from pydantic import BaseModel
 from modulos.Infinity.capability_inventory import module_tools
 from modulos.Infinity.offline_cache import cache_status
+from modulos.Infinity.inference.native_engine import _cli_environment
+from modulos.Media.provider_status import used_ai_provider
 
 app = FastAPI(title="Infinity Media Server")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -699,7 +701,7 @@ async def generate_image(req: MediaRequest):
 
     filename = _save_png(img, "gen_img")
     _learn_result(filename, req.prompt, "generate_image", ops)
-    ai_generated = any("IA" in operation or "Gemini" in operation or "OpenAI" in operation for operation in ops)
+    ai_generated = used_ai_provider(ops)
     return {
         "status": "ok" if ai_generated else "fallback",
         "ai_generated": ai_generated,
@@ -741,7 +743,7 @@ async def edit_image(req: MediaRequest):
 
     filename = _save_png(img, "edit_img")
     _learn_result(filename, req.prompt, "edit_image", ops)
-    ai_generated = any("IA" in operation or "Gemini" in operation or "OpenAI" in operation for operation in ops)
+    ai_generated = used_ai_provider(ops)
     return {
         "status": "ok" if ai_generated else "fallback",
         "ai_generated": ai_generated,
@@ -802,7 +804,10 @@ async def analyze_image(req: MediaRequest):
         tmp_img = Path(tf.name)
     try:
         img.save(tmp_img, format="PNG")
-        prompt = req.prompt or "Describe detalladamente qué aparece en esta imagen en español."
+        question = req.prompt or "Describe detalladamente qué aparece en esta imagen en español."
+        # El template multimodal de SmolVLM espera los turnos User/Assistant;
+        # un prompt plano puede finalizar sin generar texto aunque el proceso salga 0.
+        prompt = f"User: {question.strip()}\nAssistant:"
         proc = subprocess.run(
             [
                 "llama-mtmd-cli",
@@ -818,15 +823,19 @@ async def analyze_image(req: MediaRequest):
             text=True,
             timeout=90,
             check=False,
+            env=_cli_environment(),
         )
         answer = (proc.stdout or "").strip()
-        if not answer and proc.stderr:
-            answer = proc.stderr.strip()[-300:]
+        if proc.returncode != 0:
+            detail = (proc.stderr or proc.stdout or "llama-mtmd-cli terminó sin diagnóstico.").strip()[-800:]
+            raise HTTPException(status_code=503, detail=f"Falló el backend local de visión: {detail}")
+        if not answer:
+            raise HTTPException(status_code=502, detail="El backend local de visión terminó sin devolver texto.")
         return {
             "status": "ok",
             "type": "vision",
             "model": VISION_MODEL.name,
-            "analysis": answer or "No se pudo extraer descripción de la imagen.",
+            "analysis": answer,
         }
     finally:
         tmp_img.unlink(missing_ok=True)

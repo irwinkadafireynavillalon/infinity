@@ -103,7 +103,7 @@ El estado ejecutable y la guía de validación están en [`../../ESTADO.md`](../
 
 ## Infinity Engine autónomo · actualización 2026-12-04
 
-- Se agregó `inference/native_engine.py`: prioridad a `llama-cpp-python` residente; segundo backend `llama-cli` nativo, sin servidor HTTP secundario ni puerto 4452; `llama-server` queda desactivado por defecto y solo puede habilitarse explícitamente con `INFINITY_ALLOW_LEGACY_LLAMA_SERVER=1`.
+- Se agregó `inference/native_engine.py`: prioridad a `llama-cpp-python` residente; segundo backend `llama-cli` nativo, sin servidor HTTP secundario ni puerto 4452; `llama-server` residente se prioriza cuando está disponible; `llama-cpp-python` y `llama-cli` quedan como alternativas automáticas.
 - La API OpenAI-compatible de Infinity permanece en 4444. El modo `llama-cli` usa plantillas de prompt para Llama 3, Qwen y Gemma, admite respuesta normal y SSE, y mantiene los GGUF en el directorio de modelos registrado.
 - El modo `llama-cli` es un puente nativo controlado por Infinity, pero inicia un proceso y vuelve a cargar el modelo por petición. No se debe confundir con inferencia residente dentro del proceso Python. La meta de motor residente requiere `llama-cpp-python` compatible o un binding nativo C/C++/JNI integrado.
 - El instalador Termux incluye el paquete oficial `llama-cpp` y detecta `llama-cli`; no compila una toolchain pesada automáticamente. El modelo existente no se elimina ni se vuelve a descargar si ya está presente.
@@ -112,10 +112,17 @@ El estado ejecutable y la guía de validación están en [`../../ESTADO.md`](../
 - Estado de pruebas: los workflows disparados por estos commits siguen fallando antes de asignar runner (`runner_id=0`, `steps=[]`). Por tanto, CI no ha ejecutado las pruebas y todavía no se declara validación aprobada.
 - Estado Android: no hay una sesión Android/Termux remota conectada a esta conversación; el smoke test está preparado, pero todavía debe ejecutarse en el teléfono para confirmar que `llama-cli` instalado acepta los argumentos, carga el GGUF y genera texto.
 - No retirar ni borrar el binario `llama-server` del dispositivo hasta que la prueba real confirme el backend nativo alternativo.
-# Alpha CyberLab integrado (estado actual)
+## Infinity Local AI Engine · implementación 2026-12-06
 
-- Registrado como servicio `alpha` (4454), con interfaz local y catálogo `/api/tools`.
-- Sherlock ofrece búsqueda OSINT pública con confirmación, validación y límite de 25 sitios.
-- Las dependencias Sherlock faltantes aparecen como estado degradado; instalar desde `Alpha/requirements.txt` para habilitar consultas.
-- Auditoría de red, seguridad web, Android, forense, auditoría de contraseñas y NetHunter siguen pendientes y no se anuncian como herramientas activas.
-- Infinity arranca sin NumPy nativo para usar el fallback hash de embeddings; la búsqueda vectorial dispone ahora de persistencia SQLite local.
+- Se conserva el servicio de inferencia registrado en 4444, el catálogo MCP 4451, el gestor de servicios y el registro actual de modelos.
+- Se incorpora contrato `BackendAdapter` con adaptadores opcionales llama-server, llama-cpp-python, llama-cli y ONNX Runtime GenAI; el formato GGUF no se trata como motor.
+- `InfinityEngine` selecciona modelo/backend, aplica reglas por tarea/complejidad y estimación de RAM, limita el contexto, expone recursos, sesiones volátiles y caché determinista.
+- `python -m modulos.Infinity` agrega administración de servidor, modelos, backends, sesiones, descarga explícita y ejecución directa.
+- El servidor 4444 conserva el contrato OpenAI y SSE y suma administración, sesiones y diagnósticos. El servicio 4451 suma JSON-RPC MCP Streamable HTTP y expone recursos de estado/modelos/memoria a través de la API ya existente.
+- La API de Inferencia suma una fachada de capacidades para voz, transcripción, imágenes y visión; reutiliza los servicios Infinity Voice y Media. SmolVLM produjo respuesta local con `llama-mtmd-cli` después de aislar el `LD_LIBRARY_PATH` del entorno anfitrión y usar su template de chat.
+- No se tocaron esquemas, datos ni credenciales de memoria/Supabase; tampoco se agregaron paquetes ni se inició otro servicio.
+- Refutador: sintaxis aprobada para los 15 archivos Python del engine, CLI, adaptadores, API y MCP; `git diff --check` pasó. Pasaron 93 pruebas en las suites de Infinity/inferencia/MCP. Hay una advertencia de compatibilidad Starlette/httpx del entorno de pruebas, sin fallos asociados. El proceso de inferencia activo no se reinició para conservar conexiones; el código nuevo requiere una ventana de reinicio para cargarse en dicho proceso.
+
+# Alpha CyberLab independiente
+
+Alpha quedó desacoplado de Infinity y no forma parte de sus servicios, herramientas ni rutas.

@@ -10,16 +10,37 @@ from modulos.Infinity import capability_inventory as inventory_module
 
 
 class OfflineCacheTests(unittest.TestCase):
-    def test_each_folder_has_independent_quota(self):
+    def test_categories_share_one_module_quota(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            payload_a, payload_b = b"1" * 300, b"2" * 300
-            put_bytes("studio", "models", "a.bin", payload_a, quota_bytes=512, root=root)
-            put_bytes("studio", "templates", "b.bin", payload_b, quota_bytes=512, root=root)
-            self.assertEqual(get_bytes("studio", "models", "a.bin", root=root), payload_a)
+            payload = b"1" * 300
+            put_bytes("studio", "models", "a.bin", payload, quota_bytes=512, root=root)
+            with self.assertRaises(OSError):
+                put_bytes("studio", "templates", "b.bin", payload, quota_bytes=512, root=root)
+            put_bytes("taller", "guides", "b.bin", payload, quota_bytes=512, root=root)
             status = cache_status(root=root, quota_bytes=512)
-            self.assertEqual(status["folder_count"], 2)
-            self.assertTrue(all(folder["used_bytes"] <= 512 for folder in status["folders"]))
+            self.assertEqual(status["module_count"], 2)
+            self.assertEqual(status["quota_bytes_per_module"], 512)
+            self.assertEqual(get_bytes("studio", "models", "a.bin", root=root), payload)
+
+    def test_cache_reports_aggregate_usage_per_module(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            put_bytes("studio", "docs", "a.txt", b"one", quota_bytes=512, root=root)
+            put_bytes("studio", "commands", "b.txt", b"two", quota_bytes=512, root=root)
+            status = cache_status(root=root, quota_bytes=512)
+            self.assertEqual(status["module_count"], 1)
+            self.assertEqual(status["modules"][0]["module"], "studio")
+            self.assertEqual(status["quota_bytes_per_module"], 512)
+
+    def test_search_reads_cached_text_without_network(self):
+        from modulos.Infinity.offline_cache import search_cache
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            put_bytes("terminal", "knowledge", "python.txt", b"Termux Python build commands", root=root)
+            result = search_cache("terminal", "python", root=root)
+            self.assertEqual(result["module"], "terminal")
+            self.assertIn("build commands", result["results"][0]["text"])
 
     def test_quota_rejects_overflow_without_partial_file(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -8,27 +8,29 @@ export PYTHONPATH="$MODULES${PYTHONPATH:+:$PYTHONPATH}"
 export INFINITY_N_CTX="${INFINITY_N_CTX:-1024}"
 export INFINITY_THREADS="${INFINITY_THREADS:-2}"
 export INFINITY_INFERENCE_TIMEOUT="${INFINITY_INFERENCE_TIMEOUT:-600}"
-# El smoke test nunca debe heredar ni permitir el servidor antiguo.
-export INFINITY_ALLOW_LEGACY_LLAMA_SERVER=0
 
 CLI=""
 for candidate in llama-cli llama llama-completion; do
   if command -v "$candidate" >/dev/null 2>&1; then CLI="$(command -v "$candidate")"; break; fi
 done
-if [[ -z "$CLI" ]]; then
-  echo "ERROR: falta llama-cli. Instálalo en Termux con: pkg install llama-cpp"
+SERVER=""
+if command -v llama-server >/dev/null 2>&1; then SERVER="$(command -v llama-server)"; fi
+PYTHON_BINDING="$(python -c 'import importlib.util; print("yes" if importlib.util.find_spec("llama_cpp") else "no")' 2>/dev/null || echo no)"
+if [[ -z "$CLI" && -z "$SERVER" && "$PYTHON_BINDING" != "yes" ]]; then
+  echo "ERROR: falta llama-server, llama-cli y llama-cpp-python. En Termux: pkg install llama-cpp"
   exit 2
 fi
 
 echo "== Infinity Engine / Android Termux =="
-export INFINITY_LLAMA_CLI="$CLI"
-echo "CLI: $CLI"
+if [[ -n "$CLI" ]]; then export INFINITY_LLAMA_CLI="$CLI"; fi
+if [[ -n "$SERVER" ]]; then export INFINITY_LLAMA_SERVER="$SERVER"; fi
+echo "CLI: ${CLI:-no disponible}"
+echo "llama-server: ${SERVER:-no disponible}"
 echo "Arquitectura: $(uname -m)"
 echo "Python: $(python --version 2>&1)"
-echo "Backend heredado: desactivado"
+echo "Backends: llama-server, llama-cpp-python y llama-cli en detección automática"
 
-# Reciclar el proceso para garantizar que lee el código y entorno actuales.
-python -m modulos.Infinity.service_manager stop inference || true
+# Mantener la conexión existente; start no interrumpe un servicio que ya está activo.
 python -m modulos.Infinity.service_manager start inference
 python - <<'PY'
 import json
@@ -51,8 +53,8 @@ else:
 print("HEALTH:", json.dumps(health, ensure_ascii=False))
 if health.get("service") != "infinity_inference":
     raise SystemExit("ERROR: el puerto 4444 no pertenece a Infinity Inference")
-if health.get("backend") not in ("llama-cli", "llama-cpp-python"):
-    raise SystemExit("ERROR: no está activo el motor autónomo llama-cli/llama-cpp-python")
+if health.get("backend") not in ("llama-server", "llama-cli", "llama-cpp-python"):
+    raise SystemExit("ERROR: no está activo un backend compatible de llama.cpp")
 
 with urllib.request.urlopen(base + "/v1/models", timeout=5) as response:
     models = json.loads(response.read().decode())

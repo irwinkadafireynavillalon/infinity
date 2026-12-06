@@ -1,5 +1,7 @@
+import hashlib
 import json
 import socket
+import stat
 import time
 from pathlib import Path
 
@@ -58,20 +60,89 @@ def list_tasks() -> list[dict]:
     return _load_tasks()
 
 
-async def run_task(task_id: str, confirm: bool = False) -> dict:
+def task_plan(task_id: str) -> dict:
+    tasks = _load_tasks()
+    target = next((t for t in tasks if t["id"] == task_id), None)
+    if not target:
+        return {"status": "error", "detail": f"Tarea desconocida: {task_id}"}
+    preview: dict = {}
+    requires_confirmation = task_id == "cleanup_outputs"
+    if requires_confirmation:
+        cutoff = time.time() - 86400
+        files = []
+        if OUTPUTS_DIR.exists():
+            for item in sorted(OUTPUTS_DIR.iterdir(), key=lambda path: path.name):
+                try:
+                    info = item.lstat()
+                    if stat.S_ISREG(info.st_mode) and info.st_mtime < cutoff:
+                        files.append({
+                            "name": item.name,
+                            "size_bytes": info.st_size,
+                            "mtime_ns": info.st_mtime_ns,
+                            "device": info.st_dev,
+                            "inode": info.st_ino,
+                        })
+                except OSError:
+                    continue
+        preview = {"files": files, "count": len(files)}
+    return {
+        "status": "plan_ready",
+        "task_id": task_id,
+        "summary": target.get("description", target.get("name", task_id)),
+        "requires_confirmation": requires_confirmation,
+        "preview": preview,
+    }
+
+
+def _plan_token(plan: dict) -> str:
+    canonical = json.dumps(plan, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def task_plan_with_token(task_id: str) -> dict:
+    plan = task_plan(task_id)
+    if plan.get("status") == "plan_ready":
+        plan["plan_token"] = _plan_token(plan)
+    return plan
+
+
+def _matches_planned_file(path: Path, planned: dict, cutoff: float) -> bool:
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    return (
+        stat.S_ISREG(info.st_mode)
+        and info.st_mtime < cutoff
+        and info.st_size == planned.get("size_bytes")
+        and info.st_mtime_ns == planned.get("mtime_ns")
+        and info.st_dev == planned.get("device")
+        and info.st_ino == planned.get("inode")
+    )
+
+
+async def run_task(task_id: str, confirm: bool = False, plan_token: str | None = None) -> dict:
     tasks = _load_tasks()
     target = next((t for t in tasks if t["id"] == task_id), None)
     if not target:
         return {"status": "error", "detail": f"Tarea desconocida: {task_id}"}
 
-    # La limpieza elimina archivos: nunca ejecutar sin confirmación explícita.
+    plan = task_plan(task_id)
+    expected_token = _plan_token(plan)
+    if plan_token and plan_token != expected_token:
+        return {"status": "plan_changed", "detail": "El plan cambió; solicita una vista previa nueva.", "plan": plan}
+
+    # La limpieza elimina archivos: nunca ejecutar sin confirmación y plan vigente.
     if task_id == "cleanup_outputs" and not confirm:
         return {
             "status": "confirmation_required",
             "requires_confirmation": True,
             "detail": "La tarea eliminaría archivos de Media con más de 24 horas. Confirma antes de continuar.",
             "task": target,
+            "plan": plan,
         }
+    if task_id == "cleanup_outputs" and plan_token != expected_token:
+        return {"status": "plan_changed", "detail": "Se requiere el token del plan actual para eliminar archivos.", "plan": plan}
 
     t0 = time.time()
     result: dict = {}
@@ -114,14 +185,34 @@ async def run_task(task_id: str, confirm: bool = False) -> dict:
         }
 
     elif task_id == "cleanup_outputs":
-        removed = 0
         cutoff = time.time() - 86400
-        if OUTPUTS_DIR.exists():
-            for f in OUTPUTS_DIR.iterdir():
-                if f.is_file() and f.stat().st_mtime < cutoff:
-                    f.unlink(missing_ok=True)
-                    removed += 1
-        result = {"status": "ok", "removed_files": removed}
+        planned_files = plan.get("preview", {}).get("files", [])
+        # Valida primero todo el conjunto: si el plan ya quedó obsoleto no borra nada.
+        if any(not _matches_planned_file(OUTPUTS_DIR / item["name"], item, cutoff)
+               for item in planned_files):
+            return {"status": "plan_changed", "detail": "Un archivo del plan cambió; no se realizó la limpieza.", "plan": task_plan(task_id)}
+        removed_names = []
+        for item in planned_files:
+            target_path = OUTPUTS_DIR / item["name"]
+            # Revalida justo antes de unlink para no eliminar contenido reemplazado.
+            if not _matches_planned_file(target_path, item, cutoff):
+                return {
+                    "status": "plan_changed",
+                    "detail": "Un archivo cambió durante la limpieza; se abortó el resto.",
+                    "removed_files": removed_names,
+                    "plan": task_plan(task_id),
+                }
+            try:
+                target_path.unlink()
+            except OSError as exc:
+                return {
+                    "status": "plan_changed",
+                    "detail": f"No se pudo eliminar de forma segura {item['name']}: {exc}",
+                    "removed_files": removed_names,
+                    "plan": task_plan(task_id),
+                }
+            removed_names.append(item["name"])
+        result = {"status": "ok", "removed_files": len(removed_names), "files": removed_names}
 
     target["last_run"] = time.strftime("%Y-%m-%d %H:%M:%S")
     target["last_status"] = result.get("status", "ok")

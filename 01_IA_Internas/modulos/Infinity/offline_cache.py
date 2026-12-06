@@ -50,12 +50,14 @@ def put_bytes(
         raise TypeError("content debe ser bytes.")
     if quota_bytes <= 0:
         raise ValueError("La cuota debe ser mayor que cero.")
-    folder = _directory(module, category, root)
+    module_key = _key(module, "Módulo")
+    folder = _directory(module_key, category, root)
     folder.mkdir(parents=True, exist_ok=True)
     destination = folder / filename
     if destination.is_symlink():
         raise ValueError("No se permiten enlaces simbólicos en la caché.")
-    current = _usage(folder)
+    module_root = folder.parent
+    current = _usage(module_root)
     previous = destination.stat().st_size if destination.is_file() else 0
     metadata_path = folder / (filename + ".cache.json")
     if metadata_path.is_symlink():
@@ -93,7 +95,7 @@ def put_bytes(
                 os.unlink(temporary_path)
             except FileNotFoundError:
                 pass
-    return {**metadata, "used_bytes": _usage(folder), "quota_bytes": quota_bytes}
+    return {**metadata, "used_bytes": _usage(module_root), "quota_bytes": quota_bytes}
 
 
 def get_bytes(module: str, category: str, name: str, *, root: Path | None = None) -> bytes:
@@ -104,25 +106,47 @@ def get_bytes(module: str, category: str, name: str, *, root: Path | None = None
     return path.read_bytes()
 
 
+def search_cache(module: str, query: str, *, limit: int = 40, root: Path | None = None) -> dict:
+    """Busca en texto guardado localmente, sin acceso de red."""
+    module_key = _key(module, "Módulo")
+    term = str(query or "").strip().lower()
+    if not term:
+        raise ValueError("La búsqueda no puede estar vacía.")
+    limit = max(1, min(int(limit), 200))
+    base = (root or CACHE_ROOT).expanduser().resolve() / module_key
+    results = []
+    if base.is_dir() and not base.is_symlink():
+        for path in sorted(base.rglob("*.txt")):
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                if base not in path.resolve().parents:
+                    continue
+                for line_no, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                    if term in line.lower():
+                        results.append({"file": path.name, "category": path.parent.name, "line": line_no, "text": line[:500]})
+                        if len(results) >= limit:
+                            return {"module": module_key, "query": term, "results": results}
+            except OSError:
+                continue
+    return {"module": module_key, "query": term, "results": results}
+
+
 def cache_status(*, root: Path | None = None, quota_bytes: int = DEFAULT_QUOTA_BYTES) -> dict:
+    """Reporta categorías y cuota combinada por módulo."""
     base = (root or CACHE_ROOT).expanduser().resolve()
     folders = []
+    modules = []
     if base.is_dir():
         for module_dir in sorted(p for p in base.iterdir() if p.is_dir() and not p.is_symlink()):
+            module_used = _usage(module_dir)
+            modules.append({"module": module_dir.name, "used_bytes": module_used,
+                "quota_bytes": quota_bytes, "remaining_bytes": max(0, quota_bytes - module_used),
+                "over_quota": module_used > quota_bytes})
             for category_dir in sorted(p for p in module_dir.iterdir() if p.is_dir() and not p.is_symlink()):
                 used = _usage(category_dir)
-                folders.append({
-                    "module": module_dir.name,
-                    "category": category_dir.name,
-                    "used_bytes": used,
-                    "quota_bytes": quota_bytes,
-                    "remaining_bytes": max(0, quota_bytes - used),
-                    "over_quota": used > quota_bytes,
-                })
-    return {
-        "root": str(base),
-        "quota_bytes_per_folder": quota_bytes,
-        "folders": folders,
-        "folder_count": len(folders),
-        "used_bytes": sum(item["used_bytes"] for item in folders),
-    }
+                folders.append({"module": module_dir.name, "category": category_dir.name,
+                                "used_bytes": used, "module_quota_bytes": quota_bytes})
+    return {"root": str(base), "quota_bytes_per_module": quota_bytes,
+        "modules": modules, "module_count": len(modules), "folders": folders,
+        "folder_count": len(folders), "used_bytes": sum(item["used_bytes"] for item in modules)}

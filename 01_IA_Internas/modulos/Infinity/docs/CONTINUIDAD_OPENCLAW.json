@@ -1,0 +1,36 @@
+{
+  "fecha": "2026-12-05",
+  "objetivo": "Instalar OpenClaw dentro del proyecto y conectarlo a Alpha e Infinity como refutador/revisor, sin otorgarle control de ejecución o escritura ni usarlo para eludir límites de Codex.",
+  "solicitado_por_usuario": "Agregar OpenClaw al módulo Alpha y a las herramientas de Infinity.",
+  "estado": {
+    "node_global_termux": "roto: /data/data/com.termux/files/usr/bin/node no enlaza __hash_memory con libc++ global; no modificar PREFIX.",
+    "node_aislado": "Node.js 26.14.0 verificado; usar env LD_LIBRARY_PATH=<proyecto>/.tools/openclaw-termux/root/data/data/com.termux/files/usr/lib <proyecto>/.tools/openclaw-termux/root/data/data/com.termux/files/usr/bin/node.",
+    "paquetes_oficiales": {
+      "nodejs": "KDF-LX-AO/.tools/openclaw-termux/nodejs.deb SHA256 04d8939b6fc4ff3d7c42d46c9700a214813e51e1385451eb2d52725bf269618c",
+      "libc++": "KDF-LX-AO/.tools/openclaw-termux/libcxx.deb SHA256 53d0b84a7ba7459024257cb94d5b136fe13ef858567f65a8064b35950799f2ca"
+    },
+    "openclaw_npm": "Instalado: OpenClaw 2026.12.3 en .tools/openclaw-termux/openclaw; Node aislado 26.14.0; CLI --version y agent --help comprobados sin inferencia.",
+    "integracion_alpha_infinity": "Código desplegado y Alpha reiniciado. Smoke test GET /api/tools correcto. POST /api/review devuelve HTTP 502 antes de solicitar inferencia: OpenClaw agent exec aborta por bloqueo de mantenimiento SQLite (PID no visible/ya ausente).",
+    "librerias_modelos": "Aún no se completó la descarga/configuración adicional solicitada previamente; no afirmar que ya están instalados los nuevos modelos.",
+    "servicios_infinity": "El resumen de sesión registra Infinity/Studio/Taller/Terminal ejecutados previamente; validar estado al reanudar, no asumir que Android conservó los procesos."
+  },
+  "pasos_pendientes": [
+    "Resolver la limitación de ownership/SQLite de OpenClaw en el entorno Android/Termux usando una vía soportada; no borrar locks ni bases manualmente.",
+    "Repetir una revisión de humo por Alpha y confirmar que Infinity recibe una solicitud local 200.",
+    "Marcar OpenClaw operativo solo después de una respuesta de revisión válida y registrar evidencia."
+  ],
+  "rutas": {
+    "proyecto": "/data/data/com.termux/files/home/KDF-LX-AO",
+    "runtime_openclaw": ".tools/openclaw-termux",
+    "alpha": "01_IA_Internas/modulos/Alpha/server.py",
+    "registro_infinity": "01_IA_Internas/modulos/Infinity/registry.json",
+    "runtime_herramientas_infinity": "01_IA_Internas/modulos/Infinity/agent_runtime.py"
+  },
+  "seguridad": "OpenClaw actúa como revisor consultivo/refutador; no como ejecutor independiente, canal externo o mecanismo para evadir cuotas/controles de Codex. Requiere inferencia local de Infinity y almacena sesiones en estado local; no enviar credenciales ni datos sensibles.",
+  "errores": [
+    {
+      "estado": "observado",
+      "detalle": "OpenClaw 2026.12.3 agent exec falla al adquirir/validar ownership de SQLite: database undergoing offline maintenance; process owner no está visible en el namespace actual. Alpha devuelve HTTP 502; no se observó POST /v1/chat/completions de esta ejecución."
+    }
+  ]
+}

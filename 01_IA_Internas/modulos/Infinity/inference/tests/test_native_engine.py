@@ -50,14 +50,44 @@ class NativeEngineTests(unittest.TestCase):
                                          [{"role": "user", "content": "Hola"}], {})
         self.assertNotIn("-no-cnv", command)
         self.assertNotIn("--single-turn", command)
+        self.assertNotIn("--log-disable", command)
+
+    def test_log_disable_is_added_only_when_help_reports_support(self):
+        with patch.object(engine, "supported_cli_flags", return_value=frozenset({"--log-disable"})):
+            command = engine.cli_command("llama-cli", Path("/models/test.gguf"),
+                                         [{"role": "user", "content": "Hola"}], {})
+        self.assertIn("--log-disable", command)
+
+    def test_clean_cli_output_keeps_only_assistant_turn(self):
+        output = "prompt\n<|im_start|>assistant\nrespuesta limpia\n[ Prompt: 10 tokens]"
+        self.assertEqual(engine.clean_cli_output(output), "respuesta limpia")
+
+    def test_stream_cli_emits_cleaned_text_in_chunks(self):
+        with patch.object(engine, "run_cli", return_value="respuesta segura") as run:
+            chunks = list(engine.stream_cli("llama-cli", Path("/models/test.gguf"), [], {}))
+        self.assertEqual("".join(chunks), "respuesta segura")
+        run.assert_called_once()
 
     @patch.object(engine.subprocess, "run")
     def test_run_cli_returns_generated_text(self, run):
-        run.return_value = engine.subprocess.CompletedProcess([], 0, "  respuesta local  ", "")
-        result = engine.run_cli("llama-cli", Path("/models/test.gguf"),
-                                [{"role": "user", "content": "Hola"}], {})
+        run.side_effect = [
+            engine.subprocess.CompletedProcess(
+                ["llama-cli", "--help"], 0, "--log-disable disable logging", ""
+            ),
+            engine.subprocess.CompletedProcess(
+                ["llama-cli", "-m", "/models/test.gguf"], 0, "  respuesta local  ", ""
+            ),
+        ]
+        engine.supported_cli_flags.cache_clear()
+        try:
+            result = engine.run_cli("llama-cli", Path("/models/test.gguf"),
+                                    [{"role": "user", "content": "Hola"}], {})
+        finally:
+            engine.supported_cli_flags.cache_clear()
         self.assertEqual(result, "respuesta local")
-        run.assert_called_once()
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args_list[0].args[0], ["llama-cli", "--help"])
+        self.assertIn("--log-disable", run.call_args_list[1].args[0])
 
     def test_legacy_server_is_opt_in(self):
         with patch.dict(os.environ, {"INFINITY_ALLOW_LEGACY_LLAMA_SERVER": "0"}):

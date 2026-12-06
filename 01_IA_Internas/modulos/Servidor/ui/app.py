@@ -1,4 +1,5 @@
 import asyncio
+import ast
 import base64
 import json
 import os
@@ -7,6 +8,7 @@ import tempfile
 import time
 import uuid
 import subprocess
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
-from modulos.Sistema.automation.engine import list_tasks, run_task
+from modulos.Sistema.automation.engine import list_tasks, run_task, task_plan_with_token
 from modulos.Infinity.chatbot.agents.agent_embeddings import embed_texts
 from modulos.Infinity.libs.orchestrator_router import (
     MODELS_DIR,
@@ -233,6 +235,59 @@ def _should_queue_autonomous_task(prompt: str) -> bool:
     return any(action in text for action in actions)
 
 
+def _quick_answer(prompt: str) -> str | None:
+    """Responde localmente preguntas deterministas sin iniciar el pipeline IA."""
+    text = str(prompt or "").strip().lower()
+    if not text or len(text) > 180:
+        return None
+    now = datetime.now().astimezone()
+    if re.search(r"\b(hora|qué hora|que hora)\b", text):
+        return "Son las " + now.strftime("%H:%M") + "."
+    if re.search(r"\b(fecha|qué día|que dia|día es hoy|dia es hoy)\b", text):
+        days = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+        months = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+        return f"Hoy es {days[now.weekday()]}, {now.day} de {months[now.month - 1]} de {now.year}."
+
+    expression = re.sub(r"^(?:cu[aá]nto es|calcula|resuelve)\s*", "", text).strip(" ¿?=.\t")
+    if not expression or not re.fullmatch(r"[0-9\s().,+*/%\-^]+", expression):
+        return None
+    expression = expression.replace("^", "**")
+    try:
+        tree = ast.parse(expression, mode="eval")
+        if sum(1 for _ in ast.walk(tree)) > 40:
+            return None
+
+        def evaluate(node):
+            if isinstance(node, ast.Expression):
+                return evaluate(node.body)
+            if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+                return node.value
+            if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+                value = evaluate(node.operand)
+                return value if isinstance(node.op, ast.UAdd) else -value
+            if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)):
+                left, right = evaluate(node.left), evaluate(node.right)
+                if isinstance(node.op, ast.Pow) and abs(right) > 8:
+                    raise ValueError("exponente fuera de rango")
+                operations = {
+                    ast.Add: lambda: left + right, ast.Sub: lambda: left - right,
+                    ast.Mult: lambda: left * right, ast.Div: lambda: left / right,
+                    ast.FloorDiv: lambda: left // right, ast.Mod: lambda: left % right,
+                    ast.Pow: lambda: left ** right,
+                }
+                result = operations[type(node.op)]()
+                if abs(result) > 1e15:
+                    raise ValueError("resultado fuera de rango")
+                return result
+            raise ValueError("expresión no permitida")
+
+        result = evaluate(tree)
+        rendered = str(int(result)) if isinstance(result, float) and result.is_integer() else str(result)
+        return f"El resultado es {rendered}."
+    except (SyntaxError, ValueError, TypeError, ZeroDivisionError, OverflowError):
+        return None
+
+
 @app.post("/chat")
 async def chat(request: Request):
     t0 = time.time()
@@ -247,6 +302,21 @@ async def chat(request: Request):
         if m.get("role") == "user":
             last_user_text = m.get("content", "")
             break
+
+    quick_reply = _quick_answer(last_user_text)
+    if quick_reply is not None:
+        record_event("chat_quick", "Respuesta determinista local", latency_ms=(time.time() - t0) * 1000)
+        if bool(body.get("stream", False)):
+            async def _quick_stream():
+                chunk = {"choices": [{"delta": {"content": quick_reply}}]}
+                yield "data: " + json.dumps(chunk, ensure_ascii=False) + "\n\n"
+                yield "data: [DONE]\n\n"
+            return StreamingResponse(_quick_stream(), media_type="text/event-stream", headers={"X-Infinity-Provider": "local-fast-path"})
+        return {
+            "choices": [{"message": {"role": "assistant", "content": quick_reply}}],
+            "model": "infinity-local-fast-path",
+            "orchestrator": {"provider": "local-fast-path", "reason": "Pregunta determinista; no se activaron modelos, RAG ni herramientas."},
+        }
 
     routing_plan = plan_request(str(last_user_text))
 
@@ -1111,13 +1181,25 @@ def automation_tasks():
     return {"tasks": list_tasks()}
 
 
+@app.get("/automation/tasks/{task_id}/plan")
+def automation_task_plan(task_id: str):
+    plan = task_plan_with_token(task_id)
+    if plan.get("status") == "error":
+        raise HTTPException(status_code=404, detail=plan.get("detail"))
+    return plan
+
+
 @app.post("/automation/run")
 async def automation_run(request: Request):
     body = await request.json()
     task_id = body.get("task_id")
     if not task_id:
         raise HTTPException(status_code=400, detail="Falta task_id")
-    return await run_task(task_id, confirm=body.get("confirm") is True)
+    return await run_task(
+        task_id,
+        confirm=body.get("confirm") is True,
+        plan_token=body.get("plan_token"),
+    )
 
 
 async def _proxy_media(endpoint: str, request: Request):

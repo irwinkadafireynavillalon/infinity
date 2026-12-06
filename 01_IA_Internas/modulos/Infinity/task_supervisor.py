@@ -21,8 +21,8 @@ from .evidence_store import EvidenceStore
 
 
 RISK_PATTERNS = {
-    "destructive": re.compile(r"\b(borrar|eliminar|formatear|wipe|destroy|drop database|rm -rf)\b", re.I),
-    "external": re.compile(r"\b(publicar|enviar correo|send email|comprar|pagar|transferir|deploy|desplegar a producción|publicar en producción)\b", re.I),
+    "destructive": re.compile(r"\b(borr\w*|elimin\w*|formate\w*|wipe|destroy|drop database|rm -rf)\b", re.I),
+    "external": re.compile(r"\b(public\w*|enviar correo|send email|compr\w*|pag\w*|transfer\w*|deploy|desplegar a producción)\b", re.I),
     "credentials": re.compile(r"\b(cambiar contraseña|rotar claves|revocar token|secretos|credenciales)\b", re.I),
 }
 

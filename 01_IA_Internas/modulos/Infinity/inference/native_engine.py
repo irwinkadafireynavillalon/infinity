@@ -1,12 +1,12 @@
 """Motor GGUF de Infinity sin servidor HTTP externo.
 
 Prioridad:
-1. llama-cpp-python (biblioteca residente en el proceso Infinity).
-2. llama-cli (ejecutable nativo one-shot; no abre otro servidor ni puerto).
-3. llama-server solo como compatibilidad explícita si INFINITY_ALLOW_LEGACY_LLAMA_SERVER=1.
+1. llama-server residente cuando el binario está disponible.
+2. llama-cpp-python como biblioteca residente dentro del proceso Infinity.
+3. llama-cli como alternativa nativa de una sola petición.
 
-El modo llama-cli vuelve a cargar el modelo en cada petición. Es una vía de compatibilidad,
-no el modo residente ideal; el modo residente requiere llama-cpp-python o un binding nativo.
+El modo llama-cli vuelve a cargar el modelo en cada petición. El servidor residente conserva
+el modelo cargado entre peticiones para reducir la latencia después de su arranque inicial.
 """
 from __future__ import annotations
 
@@ -18,6 +18,18 @@ import subprocess
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterator
+
+
+def _cli_environment() -> dict[str, str]:
+    """Evita que la libc++ privada del host Codex tape las bibliotecas de Termux."""
+    env = os.environ.copy()
+    paths = env.get("LD_LIBRARY_PATH", "").split(os.pathsep)
+    safe_paths = [path for path in paths if path and "@mmmbuto/codex-cli-termux/bin" not in path]
+    if safe_paths:
+        env["LD_LIBRARY_PATH"] = os.pathsep.join(safe_paths)
+    else:
+        env.pop("LD_LIBRARY_PATH", None)
+    return env
 
 
 def find_cli() -> str | None:
@@ -50,7 +62,7 @@ def supported_cli_flags(executable: str) -> frozenset[str]:
             [executable, "--help"], stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace",
-            timeout=8, check=False,
+            timeout=8, check=False, env=_cli_environment(),
         )
         help_text = result.stdout or ""
     except (OSError, subprocess.SubprocessError):
@@ -60,6 +72,8 @@ def supported_cli_flags(executable: str) -> frozenset[str]:
         flags.add("--single-turn")
     if re.search(r"(?<![\w-])-no-cnv(?![\w-])", help_text):
         flags.add("-no-cnv")
+    if re.search(r"(?<![\w-])--log-disable(?![\w-])", help_text):
+        flags.add("--log-disable")
     return frozenset(flags)
 
 
@@ -120,6 +134,8 @@ def cli_command(executable: str, model: Path, messages: list[dict[str, Any]], op
         command.append("--single-turn")
     elif "-no-cnv" in flags:
         command.append("-no-cnv")
+    if "--log-disable" in flags:
+        command.append("--log-disable")
     return command
 
 
@@ -129,39 +145,41 @@ def run_cli(executable: str, model: Path, messages: list[dict[str, Any]], option
     completed = subprocess.run(
         command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False,
+        env=_cli_environment(),
     )
     if completed.returncode:
         detail = completed.stderr.strip()[-2500:] or f"llama-cli terminó con código {completed.returncode}"
         raise RuntimeError(detail)
-    return completed.stdout.strip()
+    return clean_cli_output(completed.stdout)
+
+
+def clean_cli_output(raw_output: str) -> str:
+    output = raw_output.strip()
+    # Algunas compilaciones imprimen el diálogo de consola y los tiempos aun
+    # con --no-display-prompt. Extrae solamente el turno del asistente.
+    markers = (
+        "<|start_header_id|>assistant<|end_header_id|>",
+        "<|im_start|>assistant",
+        "<start_of_turn>model",
+    )
+    for marker in markers:
+        position = output.rfind(marker)
+        if position >= 0:
+            output = output[position + len(marker):]
+            break
+    for footer in ("\n[ Prompt:", "\nExiting...", "\n> "):
+        position = output.find(footer)
+        if position >= 0:
+            output = output[:position]
+    return output.strip()
 
 
 def stream_cli(executable: str, model: Path, messages: list[dict[str, Any]], options: dict[str, Any]) -> Iterator[str]:
-    command = cli_command(executable, model, messages, options)
-    timeout = max(30, int(options.get("timeout", os.getenv("INFINITY_INFERENCE_TIMEOUT", "600"))))
-    process = subprocess.Popen(
-        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, encoding="utf-8", errors="replace", bufsize=1,
-    )
-    try:
-        assert process.stdout is not None
-        while True:
-            char = process.stdout.read(1)
-            if not char:
-                break
-            yield char
-        code = process.wait(timeout=timeout)
-        if code:
-            error = process.stderr.read()[-2500:] if process.stderr else ""
-            raise RuntimeError(error.strip() or f"llama-cli terminó con código {code}")
-    finally:
-        if process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+    # llama-cli puede mezclar el prompt y sus métricas con la respuesta. Recopila
+    # su salida completa, la limpia y luego la entrega en fragmentos SSE seguros.
+    generated = run_cli(executable, model, messages, options)
+    for offset in range(0, len(generated), 48):
+        yield generated[offset:offset + 48]
 
 
 def openai_response(text: str, model: str) -> dict[str, Any]:

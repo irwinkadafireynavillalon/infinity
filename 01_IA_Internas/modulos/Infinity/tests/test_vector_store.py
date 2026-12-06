@@ -18,7 +18,8 @@ class VectorStoreTests(unittest.TestCase):
                 self.assertGreater(results[0]["score"], results[1]["score"])
                 store.add_vector("a", "texto A actualizado", [1.0, 0.0])
                 self.assertEqual(store.stats()["count"], 2)
-                self.assertEqual(store.list_vectors(10)[-1]["text"], "texto A actualizado")
+                updated = next(item for item in store.list_vectors(10) if item["id"] == "a")
+                self.assertEqual(updated["text"], "texto A actualizado")
 
     def test_dimension_mismatch_is_skipped(self):
         with tempfile.TemporaryDirectory() as directory:

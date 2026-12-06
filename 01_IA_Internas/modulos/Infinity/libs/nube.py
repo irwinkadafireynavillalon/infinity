@@ -24,7 +24,7 @@ def _env():
                 if "=" in l and not l.strip().startswith("#"):
                     k, v = l.strip().split("=", 1)
                     d.setdefault(k, v)
-    d["KEY"] = d.get("SUPABASE_KEY") or d.get("SUPABASE_SECRET_KEY", "")
+    d["KEY"] = d.get("SUPABASE_PUBLISHABLE_KEY") or d.get("SUPABASE_KEY") or d.get("SUPABASE_SECRET_KEY", "")
     return d
 
 

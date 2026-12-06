@@ -1,341 +1,342 @@
 """Servidor de inferencia de Infinity con API compatible con OpenAI.
 
-Backends: llama-cpp-python residente, llama-cli sin servidor HTTP lateral, o
-llama-server heredado únicamente si INFINITY_ALLOW_LEGACY_LLAMA_SERVER=1.
+Prioriza llama-server residente; usa llama-cpp-python como motor integrado y llama-cli como alternativa por petición.
 """
 from __future__ import annotations
 
 import os
-import gc
-import importlib.util
-import shutil
-import subprocess
 import json
-import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Iterator
+from urllib.parse import quote
+from typing import Iterator
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
+import httpx
 
-from modulos.Infinity.registry import REGISTRY, module_path
-from modulos.Infinity.model_registry import CHAT_PRIORITY
-from .native_engine import (find_cli, has_python_binding, legacy_server_allowed,
-                            run_cli, stream_cli, openai_response)
+from modulos.Infinity.registry import service_url
+
+from .engine import ENGINE
+from .model_manager import MODEL_MANAGER
 
 app = FastAPI(title="Infinity Inference", version="1.0.0")
-_MODEL: Any = None
-_MODEL_PATH: Path | None = None
-_CLI_MODEL: Path | None = None
-_MODEL_LOCK = threading.RLock()
 _STARTED_AT = time.time()
-_EXTERNAL_PROCESS = None
-_EXTERNAL_MODEL = None
-_EXTERNAL_URL = None
-_EXTERNAL_LOCK = threading.RLock()
-_EXTERNAL_PORT = int(os.getenv('INFINITY_LLAMA_SERVER_PORT', '4452'))
 
-
-def _models_dir() -> Path:
-    return module_path(*REGISTRY["runtime"]["model_dir"].split("/"))
-
-
-def _available_models() -> list[Path]:
-    directory = _models_dir()
-    if not directory.is_dir():
-        return []
-    return sorted(p for p in directory.glob("*.gguf") if p.is_file() and p.stat().st_size > 1024 * 1024)
-
-
-def _select_model(requested: str | None = None) -> Path:
-    candidates = _available_models()
-    if not candidates:
-        raise HTTPException(status_code=503, detail=f"No hay modelos GGUF válidos en {_models_dir()}")
-    by_name = {item.name: item for item in candidates}
-    chat_candidates = [name for name in CHAT_PRIORITY if name in by_name]
-    if not chat_candidates:
-        raise HTTPException(status_code=503, detail="Hay GGUF instalados, pero ninguno está reconocido como modelo de conversación compatible.")
-    if requested and requested not in ("auto", "default"):
-        candidate = Path(requested)
-        name = candidate.name
-        if name not in CHAT_PRIORITY:
-            raise HTTPException(status_code=400, detail="Ese GGUF no está clasificado como modelo de chat; visión, embeddings y proyectores usan rutas especializadas.")
-        if name not in by_name:
-            raise HTTPException(status_code=404, detail="Modelo de chat no encontrado dentro del directorio permitido.")
-        return by_name[name]
-    preferred = os.getenv("INFINITY_MODEL")
-    if preferred:
-        preferred_name = Path(preferred).name
-        if preferred_name not in CHAT_PRIORITY:
-            raise HTTPException(status_code=400, detail="INFINITY_MODEL apunta a un modelo no clasificado para conversación.")
-        if preferred_name in by_name:
-            return by_name[preferred_name]
-    for name in CHAT_PRIORITY:
-        if name in by_name:
-            return by_name[name]
-    raise HTTPException(status_code=503, detail="No hay modelos GGUF de chat compatibles.")
-
-
-def _external_executable():
-    if not legacy_server_allowed():
-        return None
-    configured = os.getenv('INFINITY_LLAMA_SERVER')
-    if configured and Path(configured).is_file():
-        return configured
-    return shutil.which('llama-server')
-
-def _stop_external_backend():
-    global _EXTERNAL_PROCESS, _EXTERNAL_MODEL, _EXTERNAL_URL
-    process = _EXTERNAL_PROCESS
-    _EXTERNAL_PROCESS = None
-    _EXTERNAL_MODEL = None
-    _EXTERNAL_URL = None
-    if process is not None and process.poll() is None:
-        process.terminate()
-        try:
-            process.wait(timeout=8)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=3)
-
-def _start_external_backend(target: Path) -> str:
-    global _EXTERNAL_PROCESS, _EXTERNAL_MODEL, _EXTERNAL_URL
-    executable = _external_executable()
-    if not executable:
-        raise HTTPException(status_code=503, detail='No se encontró llama-cli ni llama-cpp-python; el backend llama-server heredado está desactivado por defecto.')
-    with _EXTERNAL_LOCK:
-        if (_EXTERNAL_PROCESS is not None and _EXTERNAL_PROCESS.poll() is None and _EXTERNAL_MODEL == target and _EXTERNAL_URL):
-            return _EXTERNAL_URL
-        _stop_external_backend()
-        host = REGISTRY['runtime'].get('host', '127.0.0.1')
-        context = str(int(os.getenv('INFINITY_N_CTX', REGISTRY['runtime'].get('default_context', 2048))))
-        threads = str(int(os.getenv('INFINITY_THREADS', REGISTRY['runtime'].get('default_threads', 4))))
-        command = [executable, '--model', str(target), '--host', host, '--port', str(_EXTERNAL_PORT), '--ctx-size', context, '--threads', threads]
-        state_root = Path(os.getenv('INFINITY_STATE_DIR', Path.home() / '.cache' / 'infinity'))
-        state_root.mkdir(parents=True, exist_ok=True)
-        log_path = state_root / 'llama-server.log'
-        log_handle = open(log_path, 'ab', buffering=0)
-        try:
-            process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log_handle, stderr=subprocess.STDOUT, close_fds=True, start_new_session=(os.name != 'nt'))
-        except OSError as exc:
-            log_handle.close()
-            raise HTTPException(status_code=503, detail=f'No se pudo iniciar llama-server: {exc}') from exc
-        log_handle.close()
-        _EXTERNAL_PROCESS, _EXTERNAL_MODEL = process, target
-        _EXTERNAL_URL = f'http://{host}:{_EXTERNAL_PORT}'
-        import urllib.request
-        deadline = time.monotonic() + float(os.getenv('INFINITY_BACKEND_START_TIMEOUT', '120'))
-        last_error = 'el motor está cargando el modelo'
-        while time.monotonic() < deadline:
-            if process.poll() is not None:
-                tail = log_path.read_text(encoding='utf-8', errors='replace')[-2500:] if log_path.exists() else ''
-                _stop_external_backend()
-                raise HTTPException(status_code=503, detail=f'llama-server terminó al cargar {target.name}: {tail}')
-            try:
-                with urllib.request.urlopen(_EXTERNAL_URL + '/health', timeout=2) as response:
-                    if response.status == 200:
-                        return _EXTERNAL_URL
-            except Exception as exc:
-                last_error = str(exc)
-            time.sleep(0.5)
-        _stop_external_backend()
-        raise HTTPException(status_code=503, detail=f'Tiempo agotado al iniciar llama-server: {last_error}. Revisa {log_path}')
 
 def load_model(requested: str | None = None) -> str:
-    global _MODEL, _MODEL_PATH, _CLI_MODEL
-    target = _select_model(requested)
-    if not has_python_binding():
-        executable = find_cli()
-        if executable:
-            _CLI_MODEL = target
-            _MODEL_PATH = target
-            return target.name
-    if not has_python_binding() and _external_executable():
-        _start_external_backend(target)
-        return target.name
-    with _MODEL_LOCK:
-        if _MODEL is not None and _MODEL_PATH == target:
-            return target.name
+    """Compatibilidad histórica: delega la gestión del motor al Infinity Engine."""
+    result = ENGINE.load_model(requested)
+    return result["model"]
+
+
+async def _proxy_json(service_id: str, path: str, payload: dict | None = None, *, timeout: float = 60.0):
+    """Puente de Infinity a servicios multimedia existentes, sin duplicar motores."""
+    method = "POST" if payload is not None else "GET"
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.request(method, service_url(service_id, path), json=payload)
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail=f"Servicio {service_id} no disponible: {exc}") from exc
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=f"Servicio {service_id} devolvió una respuesta inválida.") from exc
+    if response.status_code >= 400:
+        detail = result.get("detail", result) if isinstance(result, dict) else result
+        raise HTTPException(status_code=response.status_code, detail=detail)
+    return result
+
+
+@app.get("/v1/capabilities")
+async def capabilities():
+    """Inventario real y consultado de capacidades de voz, texto, visión e imagen."""
+    voice, media = await __import__("asyncio").gather(
+        _proxy_json("infinity", "/voice/capabilities", timeout=3),
+        _proxy_json("media", "/providers", timeout=3),
+        return_exceptions=True,
+    )
+    return {
+        "text": {"available": bool(ENGINE.backend_order()), "api": "/v1/chat/completions"},
+        "voice": {"available": not isinstance(voice, Exception), "capabilities": voice if not isinstance(voice, Exception) else {},
+                  "error": str(voice) if isinstance(voice, Exception) else None},
+        "media": {"available": not isinstance(media, Exception), "providers": media.get("providers", []) if isinstance(media, dict) else [],
+                  "error": str(media) if isinstance(media, Exception) else None},
+        "api": {"transcription": "/v1/audio/transcriptions", "speech": "/v1/audio/speech",
+                "image_generation": "/v1/images/generations", "image_edit": "/v1/images/edits",
+                "vision": "/v1/vision/analyze"},
+        "backends": ENGINE.backend_order(),
+    }
+
+
+@app.post("/v1/audio/transcriptions")
+async def audio_transcriptions(request: Request):
+    body = await request.json()
+    if not body.get("audio_base64"):
+        raise HTTPException(status_code=400, detail="Falta audio_base64")
+    return await _proxy_json("infinity", "/voice/transcribe", {
+        "audio_base64": body["audio_base64"], "extension": body.get("extension", "webm"),
+        "language": body.get("language", "es"),
+    }, timeout=180)
+
+
+@app.post("/v1/audio/speech")
+async def audio_speech(request: Request):
+    body = await request.json()
+    text = str(body.get("input") or body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Falta input")
+    try:
+        async with httpx.AsyncClient(timeout=180) as client:
+            response = await client.post(service_url("infinity", "/voice/speak"), json={"text": text})
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail=f"Servicio de voz no disponible: {exc}") from exc
+    if response.status_code >= 400:
         try:
-            from llama_cpp import Llama
-        except ImportError as exc:
-            raise HTTPException(
-                status_code=503,
-                detail="No se encontró un backend local compatible. Instala llama-cpp-python o llama-cli; llama-server solo se admite con INFINITY_ALLOW_LEGACY_LLAMA_SERVER=1.",
-            ) from exc
-        context = int(os.getenv("INFINITY_N_CTX", REGISTRY["runtime"].get("default_context", 2048)))
-        threads = int(os.getenv("INFINITY_THREADS", REGISTRY["runtime"].get("default_threads", 4)))
-        try:
-            _MODEL = None
-            _MODEL_PATH = None
-            gc.collect()
-            instance = Llama(model_path=str(target), n_ctx=context, n_threads=threads, verbose=False)
-        except Exception as exc:
-            raise HTTPException(status_code=503, detail=f"No se pudo cargar {target.name}: {exc}") from exc
-        _MODEL = instance
-        _MODEL_PATH = target
-    return target.name
+            detail = response.json().get("detail", "Error de síntesis")
+        except ValueError:
+            detail = "Error de síntesis"
+        raise HTTPException(status_code=response.status_code, detail=detail)
+    content_type = response.headers.get("content-type", "application/json")
+    if "audio/" in content_type:
+        return Response(response.content, media_type=content_type)
+    try:
+        return JSONResponse(response.json(), status_code=response.status_code)
+    except ValueError:
+        raise HTTPException(status_code=502, detail="El servicio de voz devolvió una respuesta inválida.")
+
+
+def _infinity_media_url(result: dict):
+    filename = result.get("filename")
+    if isinstance(filename, str) and filename and Path(filename).name == filename:
+        result["url"] = f"/v1/media/files/{quote(filename)}"
+    return result
+
+
+@app.post("/v1/images/generations")
+async def image_generations(request: Request):
+    body = await request.json()
+    if not str(body.get("prompt") or "").strip():
+        raise HTTPException(status_code=400, detail="Falta prompt")
+    result = await _proxy_json("media", "/generate-image", {key: body[key] for key in ("prompt", "width", "height", "model") if key in body}, timeout=600)
+    return _infinity_media_url(result) if isinstance(result, dict) else result
+
+
+@app.post("/v1/images/edits")
+async def image_edits(request: Request):
+    body = await request.json()
+    if not body.get("image_base64"):
+        raise HTTPException(status_code=400, detail="Falta image_base64")
+    result = await _proxy_json("media", "/edit-image", {key: body[key] for key in ("prompt", "image_base64", "width", "height", "model") if key in body}, timeout=600)
+    return _infinity_media_url(result) if isinstance(result, dict) else result
+
+
+@app.get("/v1/media/files/{filename}")
+async def media_file(filename: str):
+    if Path(filename).name != filename or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for ch in filename):
+        raise HTTPException(status_code=400, detail="Nombre de archivo inválido")
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.get(service_url("media", f"/media-files/{quote(filename)}"))
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail=f"Servicio Media no disponible: {exc}") from exc
+    if response.status_code >= 400:
+        raise HTTPException(status_code=response.status_code, detail="Archivo multimedia no encontrado")
+    return Response(response.content, media_type=response.headers.get("content-type", "application/octet-stream"))
+
+
+@app.post("/v1/vision/analyze")
+async def vision_analyze(request: Request):
+    body = await request.json()
+    if not body.get("image_base64"):
+        raise HTTPException(status_code=400, detail="Falta image_base64")
+    return await _proxy_json("media", "/analyze-image", {key: body[key] for key in ("prompt", "image_base64") if key in body}, timeout=120)
+
+
+@app.get("/offline-cache")
+def offline_library():
+    status = cache_status()
+    status["modules"] = [item for item in status["modules"] if item["module"] == "chat"]
+    status["folders"] = [item for item in status["folders"] if item["module"] == "chat"]
+    status["module_count"] = len(status["modules"])
+    status["folder_count"] = len(status["folders"])
+    status["used_bytes"] = sum(item["used_bytes"] for item in status["modules"])
+    return status
+
+
+@app.get("/offline-cache/search")
+def offline_library_search(q: str, limit: int = 40):
+    return search_cache("chat", q, limit=limit)
 
 
 @app.get("/health")
 def health():
-    external_running = _EXTERNAL_PROCESS is not None and _EXTERNAL_PROCESS.poll() is None
-    if external_running:
-        active_backend = "llama-server"
-    elif _MODEL is not None:
-        active_backend = "llama-cpp-python"
-    elif _CLI_MODEL is not None or find_cli():
-        active_backend = "llama-cli"
-    elif has_python_binding():
-        active_backend = "llama-cpp-python"
-    elif _external_executable():
-        active_backend = "llama-server"
-    else:
-        active_backend = None
-    return {
-        "status": "ok",
-        "service": "infinity_inference",
-        "backend": active_backend,
-        "backend_available": active_backend is not None,
-        "model_loaded": _MODEL is not None or external_running,
-        "model_selected": _MODEL_PATH.name if _MODEL_PATH else None,
-        "resident_in_process": _MODEL is not None,
-        "model": _MODEL_PATH.name if _MODEL_PATH else _EXTERNAL_MODEL.name if external_running and _EXTERNAL_MODEL else None,
-        "backend_port": _EXTERNAL_PORT if external_running else None,
-        "uptime_seconds": round(time.time() - _STARTED_AT, 1),
-        "process_running": external_running if active_backend == "llama-server" else _MODEL is not None,
-    }
+    return {"status": "ok", **ENGINE.status(), "uptime_seconds": round(time.time() - _STARTED_AT, 1)}
 
 
 @app.get("/v1/models")
 def models():
-    active = _MODEL_PATH.name if _MODEL_PATH else _EXTERNAL_MODEL.name if _EXTERNAL_MODEL else None
-    data = [{"id": p.name, "object": "model", "owned_by": "infinity"} for p in _available_models()]
-    return {"object": "list", "data": data, "active": active}
+    status = ENGINE.status()
+    return {"object": "list", "data": [
+        {"id": item["id"], "object": "model", "owned_by": "infinity", "format": item["format"],
+         "size_bytes": item["size_bytes"], "role": item["role"]}
+        for item in ENGINE.available_models()
+    ], "active": status.get("model_selected")}
+
+
+@app.get("/admin/models")
+def model_inventory():
+    return MODEL_MANAGER.list()
+
+
+@app.post("/admin/models/download")
+async def download_model(request: Request):
+    payload = await request.json()
+    try:
+        return await __import__("asyncio").to_thread(
+            MODEL_MANAGER.download, str(payload.get("name", "")), str(payload.get("url", "")),
+            confirm=payload.get("confirm") is True,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except (ValueError, FileExistsError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Falló la descarga: {exc}") from exc
 
 
 @app.post("/admin/load")
 async def admin_load(request: Request):
     body = await request.json()
-    name = body.get("model")
-    selected = await _load_async(name)
-    if _CLI_MODEL is not None:
-        return {"status": "selected", "backend": "llama-cli", "model": selected,
-                "detail": "Modelo seleccionado; llama-cli lo carga al iniciar cada inferencia."}
-    return {"status": "loaded", "backend": "llama-cpp-python", "model": selected}
+    try:
+        return await __import__("asyncio").to_thread(ENGINE.load_model, body.get("model"))
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
-async def _load_async(name: str | None) -> str:
-    import asyncio
-    return await asyncio.to_thread(load_model, name)
+@app.get("/admin/backends")
+def list_backends():
+    status = ENGINE.status()
+    return {"preferred": status["preferred_backend"], "active": status["backend"],
+            "order": ENGINE.backend_order(), "backends": status["backends"]}
 
 
-def _completion(messages: list[dict[str, Any]], body: dict[str, Any]):
-    requested = body.get("model")
-    if _MODEL is None or (requested not in (None, "", "auto", "default") and (_MODEL_PATH is None or Path(requested).name != _MODEL_PATH.name)):
-        load_model(requested)
-    with _MODEL_LOCK:
-        return _MODEL.create_chat_completion(
-            messages=messages,
-            temperature=float(body.get("temperature", 0.7)),
-            max_tokens=int(body.get("max_tokens", 512)),
-            top_p=float(body.get("top_p", 0.95)),
-            stream=bool(body.get("stream", False)),
-        )
+@app.post("/admin/backend")
+async def select_backend(request: Request):
+    body = await request.json()
+    try:
+        return ENGINE.set_backend(str(body.get("backend", "auto")))
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/admin/cache/clear")
+def clear_response_cache():
+    return {"cleared": ENGINE.cache.clear(), "cache": ENGINE.cache.status()}
+
+
+@app.post("/admin/unload")
+def unload_backend():
+    ENGINE.unload()
+    return {"status": "unloaded", "detail": "Se liberaron recursos propios; procesos externos no administrados por Infinity permanecen activos."}
+
+
+@app.post("/v1/sessions")
+async def create_session(request: Request):
+    body = await request.json()
+    return ENGINE.sessions.create(body.get("system"))
+
+
+@app.get("/v1/sessions")
+def list_sessions():
+    return {"data": ENGINE.sessions.list(), "volatile": True}
+
+
+@app.get("/v1/sessions/{session_id}")
+def get_session(session_id: str):
+    item = ENGINE.sessions.get(session_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Sesión no encontrada o expirada.")
+    return item
+
+
+@app.delete("/v1/sessions/{session_id}")
+def delete_session(session_id: str):
+    if not ENGINE.sessions.delete(session_id):
+        raise HTTPException(status_code=404, detail="Sesión no encontrada o expirada.")
+    return {"deleted": True, "id": session_id}
 
 
 @app.post("/v1/chat/completions")
 async def chat_completions(request: Request):
     body = await request.json()
-    messages = body.get("messages")
+    session_id = body.get("session_id")
+    persist_session = False
+    if session_id:
+        session = ENGINE.sessions.get(str(session_id))
+        if session is None:
+            raise HTTPException(status_code=404, detail="Sesión no encontrada o expirada.")
+        if isinstance(body.get("input"), str):
+            messages = list(session["messages"]) + [{"role": "user", "content": body["input"]}]
+            persist_session = True
+        elif isinstance(body.get("messages"), list) and body.get("use_session"):
+            messages = list(session["messages"]) + list(body["messages"])
+            persist_session = True
+        else:
+            messages = body.get("messages")
+            persist_session = isinstance(messages, list)
+    else:
+        messages = body.get("messages")
     if not isinstance(messages, list) or not messages:
-        raise HTTPException(status_code=400, detail="messages debe ser una lista no vacía")
+        raise HTTPException(status_code=400, detail="messages debe ser una lista no vacía (o input con session_id)")
+    if any(not isinstance(item, dict) or item.get("role") not in {"system", "user", "assistant", "tool"}
+           for item in messages):
+        raise HTTPException(status_code=400, detail="Cada mensaje debe tener un role compatible y content.")
     streaming = bool(body.get("stream", False))
+    options = {key: body[key] for key in ("temperature", "max_tokens", "top_p", "n_ctx", "threads", "timeout") if key in body}
+    requested_model = body.get("model")
     try:
-        if not has_python_binding() and find_cli():
-            target = _select_model(body.get("model"))
-            global _CLI_MODEL, _MODEL_PATH
-            _CLI_MODEL = target
-            _MODEL_PATH = target
-            options = {key: body[key] for key in ("temperature", "top_p", "max_tokens", "n_ctx", "threads", "timeout") if key in body}
-            response_id = "chatcmpl-" + uuid.uuid4().hex
-            if streaming:
-                def cli_events():
-                    try:
-                        for piece in stream_cli(find_cli(), target, messages, options):
-                            chunk = {"id": response_id, "object": "chat.completion.chunk", "model": target.name, "choices": [{"index": 0, "delta": {"content": piece}, "finish_reason": None}]}
-                            yield "data: " + json.dumps(chunk, ensure_ascii=False) + "\n\n"
-                        final_chunk = {"id": response_id, "object": "chat.completion.chunk", "model": target.name, "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
-                        yield "data: " + json.dumps(final_chunk) + "\n\n"
-                        yield "data: [DONE]\n\n"
-                    except Exception as exc:
-                        yield "data: " + json.dumps({"error": str(exc)}, ensure_ascii=False) + "\n\n"
-                return StreamingResponse(cli_events(), media_type="text/event-stream")
-            import asyncio
-            generated = await asyncio.to_thread(run_cli, find_cli(), target, messages, options)
-            return JSONResponse(openai_response(generated, target.name))
-        if not has_python_binding() and _external_executable():
-            target = _select_model(body.get('model'))
-            base_url = _start_external_backend(target)
-            import httpx
-            endpoint = base_url + '/v1/chat/completions'
-            if streaming:
-                async def external_events():
-                    async with httpx.AsyncClient(timeout=None) as client:
-                        async with client.stream('POST', endpoint, json=body) as response:
-                            if response.status_code >= 400:
-                                detail = (await response.aread()).decode('utf-8', 'replace')
-                                yield 'data: ' + json.dumps({'error': detail}, ensure_ascii=False) + '\n\n'
-                                return
-                            async for chunk in response.aiter_raw():
-                                if chunk:
-                                    yield chunk
-                return StreamingResponse(external_events(), media_type='text/event-stream')
-            async with httpx.AsyncClient(timeout=None) as client:
-                response = await client.post(endpoint, json=body)
-            if response.status_code >= 400:
-                raise HTTPException(status_code=response.status_code, detail=response.text)
-            return JSONResponse(response.json())
         if streaming:
-            requested = body.get('model')
-            if _MODEL is None or (requested not in (None, "", "auto", "default") and (_MODEL_PATH is None or Path(requested).name != _MODEL_PATH.name)):
-                await _load_async(requested)
-            with _MODEL_LOCK:
-                iterator = _MODEL.create_chat_completion(
-                    messages=messages,
-                    temperature=float(body.get("temperature", 0.7)),
-                    max_tokens=int(body.get("max_tokens", 512)),
-                    top_p=float(body.get("top_p", 0.95)),
-                    stream=True,
-                )
+            model_name, backend_name, pieces = ENGINE.stream(messages, options, requested_model)
             response_id = "chatcmpl-" + uuid.uuid4().hex
-            response_model = _MODEL_PATH.name if _MODEL_PATH else "default"
             def events() -> Iterator[str]:
+                collected = []
                 try:
-                    with _MODEL_LOCK:
-                        for item in iterator:
-                            item.setdefault("id", response_id)
-                            item.setdefault("object", "chat.completion.chunk")
-                            item.setdefault("model", response_model)
-                            yield "data: " + json.dumps(item, ensure_ascii=False) + "\n\n"
+                    for piece in pieces:
+                        collected.append(piece)
+                        chunk = {"id": response_id, "object": "chat.completion.chunk", "model": model_name,
+                                 "choices": [{"index": 0, "delta": {"content": piece}, "finish_reason": None}]}
+                        yield "data: " + json.dumps(chunk, ensure_ascii=False) + "\n\n"
+                    final_chunk = {"id": response_id, "object": "chat.completion.chunk", "model": model_name,
+                                   "infinity": {"backend": backend_name},
+                                   "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+                    yield "data: " + json.dumps(final_chunk, ensure_ascii=False) + "\n\n"
                     yield "data: [DONE]\n\n"
+                    if persist_session:
+                        ENGINE.sessions.replace_messages(str(session_id), messages + [{"role": "assistant", "content": "".join(collected)}])
                 except Exception as exc:
-                    yield "data: " + json.dumps({"error": str(exc)}, ensure_ascii=False) + "\n\n"
+                    yield "data: " + json.dumps({"error": {"message": str(exc), "type": "inference_error"}}, ensure_ascii=False) + "\n\n"
             return StreamingResponse(events(), media_type="text/event-stream")
         import asyncio
-        result = await asyncio.to_thread(_completion, messages, body)
+        result = await asyncio.to_thread(ENGINE.complete, messages, options, requested_model)
+        if persist_session:
+            ENGINE.sessions.replace_messages(str(session_id), messages + [result["choices"][0]["message"]])
         return JSONResponse(result)
     except HTTPException:
         raise
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Error de inferencia: {exc}") from exc
+        raise HTTPException(status_code=503, detail=f"Error de inferencia: {exc}") from exc
 
 
 @app.get("/api")
 def api_info():
-    return {"service": "Infinity Inference", "api": "/v1/chat/completions", "models": "/v1/models", "health": "/health"}
+    return {"service": "Infinity Inference", "api": "/v1/chat/completions", "models": "/v1/models",
+            "health": "/health", "backends": "/admin/backends", "sessions": "/v1/sessions"}
 
 
 INFERENCE_HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b12"><title>Infinity · Neural Engine</title>

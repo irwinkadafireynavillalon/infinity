@@ -13,7 +13,7 @@ Infinity is the orchestrator for the KDF AI suite. It bundles:
 ## Prerequisites
 - Android Termux environment (bash, python 3.12+)
 - `python -m pip install -r requirements.txt`
-- GGUF models placed under `models/Modelos_GGUF/` (e.g., `Llama-3.2-1B-Instruct-Q4_K_M.gguf`).
+- GGUF models placed under `models/Modelos_GGUF/` (for example, a Gemma or Qwen GGUF).
 
 ## Environment variables
 - `LLAMA_MODEL` – path to the GGUF model to load. If unset, the first model found in the GGUF folder is used.

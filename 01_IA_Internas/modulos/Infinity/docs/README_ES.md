@@ -17,7 +17,7 @@ Infinity es el orquestador para la suite KDF AI. Integra:
   ```bash
   pip install -r requirements.txt
   ```
-- Colocar los modelos GGUF en `models/Modelos_GGUF/` (ejemplo: `Llama-3.2-1B-Instruct-Q4_K_M.gguf`).
+- Colocar los modelos GGUF en `models/Modelos_GGUF/` (por ejemplo, un GGUF de Gemma o Qwen).
 
 ## Variables de entorno
 - `LLAMA_MODEL` – ruta al modelo GGUF que se cargará. Si no se define, se utiliza el primer modelo encontrado en la carpeta de modelos.

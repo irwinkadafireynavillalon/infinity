@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from .tools.inspeccionar_entorno import inspect_environment
+from modulos.Infinity.offline_cache import cache_status, search_cache
 
 app = FastAPI(title="Infinity Studio", version="2.0.0")
 WORKSPACE = Path(
@@ -56,6 +57,54 @@ def _validate_package(value: str) -> str:
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*){1,8}", package):
         raise HTTPException(status_code=422, detail="El identificador debe tener formato de paquete, por ejemplo com.infinity.miapp.")
     return package
+
+
+def _validate_source_structure(content: str) -> None:
+    """Detecta delimitadores desbalanceados sin afirmar que compila el lenguaje."""
+    stack: list[tuple[str, int]] = []
+    pairs = {")": "(", "]": "[", "}": "{"}
+    i = 0
+    state = "code"
+    block_depth = 0
+    while i < len(content):
+        char = content[i]
+        nxt = content[i + 1] if i + 1 < len(content) else ""
+        if state == "line_comment":
+            if char == "\n": state = "code"
+            i += 1; continue
+        if state == "block_comment":
+            if char == "/" and nxt == "*": block_depth += 1; i += 2; continue
+            if char == "*" and nxt == "/":
+                block_depth -= 1; i += 2
+                if block_depth == 0: state = "code"
+                continue
+            i += 1; continue
+        if state in {"string", "char"}:
+            if char == "\\": i += 2; continue
+            if (state == "string" and char == '"') or (state == "char" and char == "'"):
+                state = "code"
+            elif char == "\n" and state == "char":
+                raise ValueError("literal de carácter sin cerrar")
+            i += 1; continue
+        if state == "triple_string":
+            if content.startswith('"""', i): state = "code"; i += 3; continue
+            i += 1; continue
+        if char == "/" and nxt == "/": state = "line_comment"; i += 2; continue
+        if char == "/" and nxt == "*": state = "block_comment"; block_depth = 1; i += 2; continue
+        if content.startswith('"""', i): state = "triple_string"; i += 3; continue
+        if char == '"': state = "string"; i += 1; continue
+        if char == "'": state = "char"; i += 1; continue
+        if char in "([{": stack.append((char, i))
+        elif char in ")]}" :
+            if not stack or stack[-1][0] != pairs[char]:
+                raise ValueError(f"delimitador {char} sin pareja en posición {i}")
+            stack.pop()
+        i += 1
+    if state in {"string", "char", "triple_string", "block_comment"}:
+        raise ValueError("cadena o comentario sin cerrar")
+    if stack:
+        opener, position = stack[-1]
+        raise ValueError(f"delimitador {opener} sin cerrar en posición {position}")
 
 
 def _write_project(req: AndroidAppRequest) -> dict:
@@ -482,7 +531,7 @@ def run_studio_task(req: StudioTaskRequest):
             raise HTTPException(status_code=400, detail="Git no pudo consultar el estado del proyecto.")
         return {"task": req.task, "project": slug, "status": status.stdout.strip() or "working tree limpio"}
     if req.task == "validate_project":
-        valid_suffixes = {".json", ".yaml", ".yml", ".py", ".js", ".mjs", ".cjs", ".sh", ".bash"}
+        valid_suffixes = {".json", ".yaml", ".yml", ".py", ".js", ".mjs", ".cjs", ".sh", ".bash", ".xml", ".kt", ".kts", ".java", ".gradle"}
         results = []
         for base, dirs, names in os.walk(project_dir):
             dirs[:] = [d for d in dirs if d not in {".git", ".gradle", "build", ".idea", ".infinity-backups"}]
@@ -504,6 +553,11 @@ def run_studio_task(req: StudioTaskRequest):
                     elif suffix == ".py":
                         import ast
                         ast.parse(content, filename=relative)
+                    elif suffix == ".xml":
+                        import xml.etree.ElementTree as ET
+                        ET.fromstring(content)
+                    elif suffix in {".kt", ".kts", ".java", ".gradle"}:
+                        _validate_source_structure(content)
                     elif suffix in {".js", ".mjs", ".cjs"} and shutil.which("node"):
                         check = subprocess.run(["node", "--check", "-"], input=content, text=True, capture_output=True, timeout=10, check=False)
                         if check.returncode:
@@ -734,3 +788,19 @@ def health():
         "workspace": str(WORKSPACE),
         "mode": os.getenv("KDF_AI_MODE", "offline"),
     }
+
+
+@app.get("/offline-cache")
+def offline_cache():
+    status = cache_status()
+    status["modules"] = [item for item in status["modules"] if item["module"] == "studio"]
+    status["folders"] = [item for item in status["folders"] if item["module"] == "studio"]
+    status["module_count"] = len(status["modules"])
+    status["folder_count"] = len(status["folders"])
+    status["used_bytes"] = sum(item["used_bytes"] for item in status["modules"])
+    return status
+
+
+@app.get("/offline-cache/search")
+def offline_cache_search(q: str, limit: int = 40):
+    return search_cache("studio", q, limit=limit)

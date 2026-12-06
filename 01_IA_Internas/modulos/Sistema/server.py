@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -13,7 +12,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-from modulos.Sistema.automation.engine import list_tasks, run_task, task_plan
+from modulos.Sistema.automation.engine import list_tasks, run_task, task_plan_with_token
 from modulos.Sistema.apps_admin import router as apps_admin_router
 from modulos.Infinity.capability_inventory import module_tools
 from modulos.Infinity.offline_cache import cache_status
@@ -63,10 +62,9 @@ def tasks():
 
 @app.get("/tasks/{task_id}/plan")
 def task_preview(task_id: str):
-    plan = task_plan(task_id)
+    plan = task_plan_with_token(task_id)
     if plan.get("status") == "error":
         raise HTTPException(status_code=404, detail=plan.get("detail"))
-    plan["plan_token"] = hashlib.sha256(json.dumps(plan, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
     return plan
 
 

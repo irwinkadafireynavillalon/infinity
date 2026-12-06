@@ -7,10 +7,6 @@ from modulos.Infinity.registry import REGISTRY, module_path
 MODELS_DIR = module_path(*REGISTRY["runtime"]["model_dir"].split("/"))
 
 MODEL_PROFILES = {
-    "Llama-3.2-1B-Instruct-Q4_K_M.gguf": {
-        "role": "chat", "tasks": ["general", "fallback"], "status": "supported",
-        "description": "Chat general ligero y fallback local.",
-    },
     "qwen2.5-1.5b-instruct-q4_k_m.gguf": {
         "role": "chat", "tasks": ["taller", "tools", "automation", "device_reasoning"], "status": "supported",
         "description": "Razonamiento operativo, diagnóstico y planificación de herramientas.",
@@ -43,6 +39,10 @@ MODEL_PROFILES = {
         "role": "embedding", "tasks": ["semantic_search", "rag"], "status": "embedding_only",
         "description": "Embeddings multilingües alternativos.",
     },
+    "gemma-3-270m-it-Q4_K_M.gguf": {
+        "role": "chat", "tasks": ["fast_chat_candidate", "classification"], "status": "supported",
+        "description": "Gemma 3 270M IT Q4_K_M; GGUF compatible con llama.cpp, candidato auxiliar ligero.",
+    },
     "gemma-3-270m.Q8_0.gguf": {
         "role": "chat", "tasks": ["fast_chat_candidate"], "status": "quarantined",
         "description": "Aislado por error de lectura de pesos/file bounds observado; no seleccionarlo ni borrarlo.",
@@ -54,7 +54,7 @@ MODEL_PROFILES = {
 }
 
 CHAT_PRIORITY = (
-    "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+    "gemma-3-270m-it-Q4_K_M.gguf",
     "qwen2.5-1.5b-instruct-q4_k_m.gguf",
     "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
     "gemma-2-2b-it-Q4_K_M.gguf",

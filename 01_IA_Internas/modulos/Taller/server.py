@@ -3,15 +3,18 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import tempfile
+import hashlib
+import re
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from .tools.diagnostico_dispositivos import run_diagnostics
 from modulos.Infinity.capability_inventory import module_tools
-from modulos.Infinity.offline_cache import cache_status
+from modulos.Infinity.offline_cache import cache_status, search_cache
 
 app = FastAPI(title="Infinity Taller", version="2.0.0")
 TOOLS_DIR = Path(__file__).resolve().parent / "tools"
@@ -58,7 +61,9 @@ button{border:1px solid #e3bf56;background:linear-gradient(120deg,#ffdf73,#c6a44
 <div class="notice">Las acciones de recuperación oficiales pueden borrar datos. Infinity no ofrece elusión de FRP, iCloud ni bloqueos financieros.</div></section>
 <section class="card"><h2>Instalar herramientas en Termux</h2><p>Instala paquetes oficiales para ADB/Fastboot y diagnóstico de red.</p><button id="installAndroid" type="button">Instalar ADB y Fastboot</button> <button id="installNetwork" type="button">Instalar herramientas de red</button><div id="installResult" class="status" style="margin-top:10px">Los paquetes se instalan cuando presionas un botón.</div></section>
 <section class="card"><h2>Buscar y diagnosticar</h2><p>Detecta herramientas, USB, dispositivos autorizados y red disponible.</p><button id="scan" type="button">Diagnosticar ahora</button><div id="summary" class="status" style="margin-top:10px">Esperando consulta…</div></section>
+<section class="card wide"><h2>Optimizador seguro · vista previa</h2><p>Las APK mostraban métricas fijas y reportaban éxito aunque fallara el servidor. Aquí se miden datos reales de Termux y no se borran cachés, no se ejecuta TRIM ni se cierran procesos.</p><button type="button" onclick="previewMaintenance('clean')">Revisar cachés</button> <button type="button" onclick="previewMaintenance('trim')">Comprobar TRIM</button> <button type="button" onclick="previewMaintenance('boost')">Estado de RAM</button><pre id="maintenanceResult" class="status" style="margin-top:10px">Sin consulta todavía.</pre></section>
 <section class="card wide"><h2>Acciones ADB de lectura</h2><p>Conecta y autoriza el dispositivo con Depuración USB para consultar esta información.</p><button id="deviceInfoBtn" type="button">Ver modelo, Android, batería y almacenamiento</button> <button id="deviceAppsBtn" type="button">Ver aplicaciones del usuario</button><div id="deviceInfo" class="status" style="margin-top:10px">Sin consulta todavía.</div></section>
+<section class="card wide"><h2>Revisar una APK</h2><p>Elige un instalador para leer nombre, paquete, versión y permisos declarados. Infinity calcula su SHA-256; no instala ni ejecuta la APK.</p><input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive"><button id="inspectApk" type="button">Analizar APK</button><div id="apkResult" class="status" style="margin-top:10px">Selecciona una APK para revisar.</div></section>
 <section class="card"><h2>Recuperación oficial</h2><p>Instrucciones del fabricante para recuperar acceso a un dispositivo propio.</p><a class="action-link" href="https://support.google.com/android/answer/9459346?hl=es" target="_blank" rel="noopener">Abrir ayuda de recuperación Google</a><br><a class="action-link" href="https://en-us.support.motorola.com/app/answers/detail/a_id/167770/p/154" target="_blank" rel="noopener">Abrir recuperación Motorola</a></section>
 <section class="card"><h2>Estado de herramientas</h2><div id="tools" class="tools">Consultando…</div></section>
 <section class="card wide"><details><summary>Catálogo técnico de referencia</summary><p>Documentación heredada y referencias; no son botones de reparación ni indican que se haya ejecutado una operación.</p><div id="catalog" class="status">Pulsa para cargar el catálogo.</div><button id="refreshCatalog" type="button">Cargar catálogo técnico</button></details></section>
@@ -82,10 +87,17 @@ async function loadCatalog(){
  }
 }
 async function installTools(group,button){
+ const label=group==="android"?"ADB y Fastboot":"herramientas de red";
+ if(!confirm("Termux instalará o actualizará "+label+" con pkg. ¿Continuar?"))return;
  button.disabled=true;$("installResult").textContent="Instalando paquetes oficiales de Termux…";
  try{const r=await fetch("/tools/install",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({group})});const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));$("installResult").textContent=d.output||("Instalados: "+d.packages.join(", "));await scan();}
  catch(e){$("installResult").textContent="No se completó la instalación: "+e.message;}
  finally{button.disabled=false;}
+}
+async function previewMaintenance(action){
+ const box=$("maintenanceResult");box.textContent="Midiendo recursos locales…";
+ try{const r=await fetch("/maintenance/preview?action="+encodeURIComponent(action));const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));box.textContent=JSON.stringify(d,null,2)}
+ catch(e){box.textContent="No se pudo completar la medición: "+e.message}
 }
 async function scan(){
  $("scan").disabled=true;$("summary").textContent="Ejecutando comprobaciones de solo lectura…";
@@ -103,8 +115,17 @@ async function deviceQuery(endpoint){
  try{const r=await fetch(endpoint);const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));$("deviceInfo").textContent=JSON.stringify(d,null,2)}
  catch(e){$("deviceInfo").textContent="No se completó la consulta: "+e.message}
 }
+async function inspectApk(button){
+ const file=$("apkFile").files[0];if(!file){$("apkResult").textContent="Selecciona un archivo APK primero.";return;}
+ button.disabled=true;$("apkResult").textContent="Leyendo metadatos y permisos…";
+ try{const body=new FormData();body.append("apk",file);const r=await fetch("/apk/inspect",{method:"POST",body});const d=await r.json();if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
+  const permissions=d.permissions.map(p=>"• "+p).join("\n")||"Sin permisos declarados";
+  $("apkResult").textContent=["Aplicación: "+(d.label||"(sin nombre)"),"Paquete: "+d.package,"Versión: "+d.version,"Tamaño: "+d.size_human,"SHA-256: "+d.sha256,"\nPermisos declarados ("+d.permissions.length+"):",permissions,"\nLectura local · no instalada ni ejecutada"].join("\n");
+ }catch(e){$("apkResult").textContent="No se pudo analizar: "+e.message;}finally{button.disabled=false;}
+}
 $("deviceInfoBtn").onclick=()=>deviceQuery("/device-details");
 $("deviceAppsBtn").onclick=()=>deviceQuery("/device-apps");
+$("inspectApk").onclick=e=>inspectApk(e.currentTarget);
 $("installAndroid").onclick=e=>installTools("android",e.currentTarget);$("installNetwork").onclick=e=>installTools("network",e.currentTarget);
 $("scan").onclick=scan;$("refreshCatalog").onclick=()=>loadCatalog().catch(e=>$("catalog").textContent=e.message);scan();
 </script><script>(function(){var s=document.createElement("script");s.src=location.protocol+"//"+location.hostname+":4445/static/kdf-theme.js";document.body.appendChild(s)})();</script>
@@ -115,6 +136,112 @@ $("scan").onclick=scan;$("refreshCatalog").onclick=()=>loadCatalog().catch(e=>$(
 @app.get("/", response_class=HTMLResponse)
 def home():
     return HTML
+
+
+@app.post("/apk/inspect")
+async def inspect_apk(apk: UploadFile = File(...)):
+    """Inspecciona metadatos declarados de una APK sin instalarla ni ejecutarla."""
+    if Path(apk.filename or "").suffix.lower() != ".apk":
+        raise HTTPException(status_code=415, detail="Selecciona un archivo con extensión .apk.")
+    aapt = shutil.which("aapt")
+    if not aapt:
+        raise HTTPException(status_code=503, detail="Falta aapt. Instala Android Build Tools para habilitar este análisis.")
+    limit = 256 * 1024 * 1024
+    digest = hashlib.sha256()
+    size = 0
+    with tempfile.NamedTemporaryFile(prefix="infinity-apk-", suffix=".apk") as temp:
+        while chunk := await apk.read(1024 * 1024):
+            size += len(chunk)
+            if size > limit:
+                raise HTTPException(status_code=413, detail="La APK supera el límite de 256 MiB.")
+            digest.update(chunk)
+            temp.write(chunk)
+        temp.flush()
+        if size == 0:
+            raise HTTPException(status_code=400, detail="El archivo está vacío.")
+        env = os.environ.copy()
+        if env.get("PREFIX"):
+            prefix_lib = str(Path(env["PREFIX"]) / "lib")
+            env["LD_LIBRARY_PATH"] = prefix_lib + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+        try:
+            result = subprocess.run([aapt, "dump", "badging", temp.name], capture_output=True, text=True,
+                                    timeout=30, check=False, env=env)
+            permission_result = subprocess.run([aapt, "dump", "permissions", temp.name], capture_output=True,
+                                               text=True, timeout=30, check=False, env=env)
+        except subprocess.TimeoutExpired as exc:
+            raise HTTPException(status_code=504, detail="El análisis de la APK excedió 30 segundos.") from exc
+        if result.returncode:
+            raise HTTPException(status_code=422, detail="aapt no reconoce un APK válido.")
+        package = re.search(r"^package: name='([^']+)' versionCode='([^']*)' versionName='([^']*)'", result.stdout, re.M)
+        label = re.search(r"^application-label:'(.*)'$", result.stdout, re.M)
+        if not package:
+            raise HTTPException(status_code=422, detail="La APK no declara un paquete Android legible.")
+        permissions = sorted(set(re.findall(r"^uses-permission: name='([^']+)'", permission_result.stdout, re.M)))
+        return {"package": package.group(1), "version_code": package.group(2),
+                "version_name": package.group(3), "version": package.group(3) or package.group(2),
+                "label": label.group(1) if label else "", "permissions": permissions,
+                "size_bytes": size, "size_human": f"{size / (1024 * 1024):.2f} MiB",
+                "sha256": digest.hexdigest(), "mode": "metadata_only"}
+
+
+@app.get("/maintenance/preview")
+def maintenance_preview(action: str):
+    """Reemplazo de solo lectura para botones de limpieza, TRIM y aceleración de RAM."""
+    if action not in {"clean", "trim", "boost"}:
+        raise HTTPException(status_code=422, detail="Acción de vista previa desconocida.")
+    if action == "clean":
+        roots = [Path.home() / ".cache", Path.home() / ".gradle" / "caches",
+                 Path.home() / ".npm" / "_cacache"]
+        candidates = []
+        total = 0
+        scanned = 0
+        for root in roots:
+            if not root.is_dir() or root.is_symlink():
+                continue
+            size = 0
+            truncated = False
+            for base, dirs, files in os.walk(root, followlinks=False):
+                dirs[:] = [name for name in dirs if not (Path(base) / name).is_symlink()]
+                for name in files:
+                    file_path = Path(base) / name
+                    if file_path.is_symlink():
+                        continue
+                    try:
+                        size += file_path.stat().st_size
+                    except OSError:
+                        continue
+                    scanned += 1
+                    if scanned >= 20000:
+                        truncated = True
+                        break
+                if truncated:
+                    break
+            candidates.append({"path": str(root), "size_bytes": size, "scan_truncated": truncated})
+            total += size
+            if scanned >= 20000:
+                break
+        return {"status": "preview", "action": action, "candidate_cache_bytes": total,
+                "files_scanned": scanned, "candidates": candidates,
+                "executed": False, "mode": "read_only",
+                "detail": "Solo mide cachés conocidas de Termux; no borra archivos."}
+    if action == "trim":
+        tool = shutil.which("fstrim")
+        return {"status": "preview", "action": action, "tool_available": bool(tool),
+                "tool_path": tool, "executed": False, "mode": "read_only",
+                "detail": "No se ejecuta TRIM: requiere compatibilidad del sistema y permisos privilegiados que Termux normalmente no tiene."}
+    meminfo = {}
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+            key, _, rest = line.partition(":")
+            if key in {"MemTotal", "MemAvailable", "MemFree", "SwapTotal", "SwapFree"}:
+                parts = rest.strip().split()
+                if parts:
+                    meminfo[key] = int(parts[0]) * 1024
+    except (OSError, ValueError):
+        pass
+    return {"status": "preview", "action": action, "memory": meminfo,
+            "executed": False, "mode": "read_only",
+            "detail": "No se terminan procesos ni se modifica la memoria del sistema."}
 
 
 @app.get("/tools")
@@ -182,6 +309,8 @@ def tool_catalog():
     ]
     source_operations = [
         ("connectivity_diagnostics", "Diagnóstico ADB/OTG/Wi-Fi y conectividad", "available", "API de diagnóstico de solo lectura disponible"),
+        ("sha256_verification", "Verificación SHA-256 de archivos", "available", "Herramienta supervisada de Infinity Archivos; workspace/almacenamiento compartido, solo lectura y con evidencia"),
+        ("ota_header_inspection", "Inspección de encabezado OTA", "available", "Lee CrAU y tamaños de manifiesto/firma sin extraer ni escribir particiones"),
         ("low_level_tools", "Diagnóstico Fastboot/EDL/Test-Point", "restricted", "Solo lectura y revisión de compatibilidad"),
         ("partition_backup", "Respaldo de particiones críticas", "restricted", "Requiere permisos, espacio y destino confirmados"),
         ("mem_cleaner", "Limpieza de memoria y cachés", "restricted", "No ejecutar wipe ni borrar datos automáticamente"),
@@ -208,7 +337,8 @@ def tool_catalog():
     ]
     core_extra = [
         {"name": "Taxonomía universal de marcas, modelos y chipsets", "description": "Categorías de smartphones, tablets, PC, TV, wearables y automotriz.", "status": "available", "status_label": "Catálogo disponible"},
-        {"name": "Índice de firmware y verificación SHA-256", "description": "Esquema de metadatos; URLs de ejemplo no se tratan como firmware real.", "status": "reference_only", "status_label": "Fuentes y hashes por verificar"},
+        {"name": "Índice de firmware", "description": "Esquema de metadatos; URLs de ejemplo no se tratan como firmware real.", "status": "reference_only", "status_label": "Fuentes por verificar"},
+        {"name": "Verificación SHA-256", "description": "Calcula y compara hashes de archivos del workspace mediante Infinity Archivos; genera evidencia local.", "status": "available", "status_label": "Disponible · solo lectura"},
         {"name": "Bóveda KDF y gestión de cuentas", "description": "El motor heredado usa cifrado XOR y claves estáticas; no se reutiliza hasta sustituirlo por una bóveda criptográfica auditada.", "status": "blocked", "status_label": "Bloqueado · diseño criptográfico inseguro"},
         {"name": "URL Sanitizer y defensa contra phishing/tracking", "description": "Sanitización de URL; requiere portado y pruebas antes de activar.", "status": "reference_only", "status_label": "Código fuente de referencia"},
         {"name": "Optimizer · TRIM, caché y RAM", "description": "Operaciones con efectos sobre almacenamiento y procesos; requieren diagnóstico y confirmación.", "status": "restricted", "status_label": "Manual · no automático"},
@@ -241,11 +371,11 @@ def tool_catalog():
         ("mitool_service.sh", "MiTool Service", "restricted", "Solo diagnóstico de lectura; no bypass de cuenta ni flasheo."),
         ("nh_root_tool.sh", "Root/Magisk/KernelSU", "restricted", "Privilegios elevados y cambios de arranque; no automático."),
         ("payjoy_unlock.sh", "Bypass PayJoy", "blocked", "No se habilita elusión de bloqueos financieros."),
-        ("payload_extractor.py", "Extractor de payload.bin", "reference_only", "Puede adaptarse como parser de solo lectura con pruebas y límites."),
+        ("payload_extractor.py", "Inspección de encabezado OTA", "available", "Adaptado como taller.inspect_payload; valida CrAU, versión, manifiesto y firma en modo de solo lectura. No extrae particiones."),
         ("return_home.sh", "Reinicio del dispositivo", "restricted", "Reinicio requiere confirmación explícita."),
         ("unbrick_recovery.sh", "Recuperación de bootloop", "restricted", "Diagnóstico antes de cualquier escritura de firmware."),
         ("unlock_bootloader.sh", "Desbloqueo de bootloader", "blocked", "No se habilita bypass ni desbloqueo no autorizado."),
-        ("verify_hashes.sh", "Verificación de hashes", "reference_only", "Adaptar a SHA-256 con rutas seguras y evidencia."),
+        ("verify_hashes.sh", "Verificación de hashes", "available", "Adaptada como files.verify_sha256: ruta confinada, cálculo SHA-256, aprendizaje y evidencia."),
         ("gcloud_cost_optimizer.sh", "Optimización de costes cloud", "system_module", "Pertenece a Sistema/Finanzas, no al diagnóstico de hardware."),
     ]
     script_items = [
@@ -367,3 +497,8 @@ def capabilities():
 def offline_cache():
     """Uso de caché offline por carpeta, con cuota predeterminada de 200 MiB."""
     return cache_status()
+
+
+@app.get("/offline-cache/search")
+def offline_cache_search(q: str, limit: int = 40):
+    return search_cache("taller", q, limit=limit)

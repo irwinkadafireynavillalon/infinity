@@ -1,0 +1,541 @@
+{
+  "schema_version": 1,
+  "memory_id": "infinity_apk_module_reference",
+  "product": "Infinity",
+  "language": "es",
+  "updated": "2026-12-05",
+  "purpose": "Memoria consultable para revisar funciones e interfaces de APK fuente y adaptar capacidades útiles a módulos Infinity con nombres propios.",
+  "scope": {
+    "apk_available": [
+      {
+        "file": "APK Instalable_ OmniInventory.apk",
+        "path": "~/storage/shared/Download/APK Instalable_ OmniInventory.apk",
+        "size_bytes": 731,
+        "sha256": null,
+        "reviewed": "No es un APK utilizable en su estado actual: el ZIP contiene AndroidManifest.xml, resources.arsc, classes.dex y firma, pero JADX detecta que classes.dex está truncado/corrupto.",
+        "confidence": "alta para diagnóstico de integridad; interfaz y funciones no revisadas"
+      },
+      {
+        "file": "APK Oficial_ LUX Meta-DevOS.apk",
+        "path": "~/storage/shared/Download/APK Oficial_ LUX Meta-DevOS.apk",
+        "size_bytes": 26838610,
+        "sha256": null,
+        "reviewed": "Paquete Android multidex con componentes AndroidX/Compose y assets; falta mapear pantalla y funciones propias de la app.",
+        "confidence": "baja; inventario estructural parcial"
+      },
+      {
+        "file": "Hyper A&O - APK_ Hyper A&O",
+        "path": "~/storage/shared/Download/Hyper A&O - APK_ Hyper A&O",
+        "size_bytes": 32232379,
+        "sha256": "a638d5cdbbb957802e1719d1c3d64cd385ebbd3b8be8d015bf802145ee52db",
+        "reviewed": "Nombre sin extensión, pero contenido ZIP de APK con multidex, recursos Android y layout propio layout_floating_ai.xml. Interfaz y funciones propias aún no mapeadas.",
+        "confidence": "media para estructura Android; baja para capacidades"
+      },
+      {
+        "file": "Instalador APK_ Hyper-LuX A&O",
+        "path": "~/storage/shared/Download/Instalador APK_ Hyper-LuX A&O",
+        "size_bytes": 24881275,
+        "sha256": "9ed89e87955f161b33ce91de2b753758801df4f5931dd5d21dfc3b34703cff8d",
+        "reviewed": "Nombre sin extensión, pero contenido ZIP de APK Android multidex; interfaz y funciones propias aún no mapeadas.",
+        "confidence": "media para estructura Android; baja para capacidades"
+      },
+      {
+        "file": "KDF Studio Tools (Archivo APK)",
+        "path": "~/storage/shared/Download/KDF Studio Tools (Archivo APK)",
+        "size_bytes": 25756700,
+        "sha256": "5c5e7b8c428a46a74262a6871cc520b72ecf9237b357e0aecc2dad574fd68f6a",
+        "reviewed": "APK Android Compose multidex. Los layouts XML visibles son en su mayoría de librerías; la UI principal parece construida con Compose, por lo que no basta con inspeccionar XML. Tiene un duplicado exacto. Funciones/UI Compose pendiente de extraer.",
+        "confidence": "media para estructura; baja para UX/capacidades propias"
+      },
+      {
+        "file": "KDF Studio Tools (Archivo APK) (1)",
+        "path": "~/storage/shared/Download/KDF Studio Tools (Archivo APK) (1)",
+        "size_bytes": 25756700,
+        "sha256": "5c5e7b8c428a46a74262a6871cc520b72ecf9237b357e0aecc2dad574fd68f6a",
+        "reviewed": "Duplicado byte por byte de KDF Studio Tools (Archivo APK); no requiere una segunda revisión funcional.",
+        "confidence": "alta para duplicidad"
+      },
+      {
+        "file": "KDF-Tools-LuX.apk",
+        "path": "~/storage/shared/Download/KDF-Tools-LuX.apk",
+        "size_bytes": 21143253,
+        "sha256": null,
+        "reviewed": "Recursos de interfaz web y backend Flask extraídos en .cache/infinity-apk-review/kdf-tools-lux-assets; vistas y rutas principales inspeccionadas.",
+        "confidence": "alta para HTML/CSS/rutas inspeccionadas; funciones de hardware requieren validación independiente"
+      },
+      {
+        "file": "lux.apk",
+        "path": "~/storage/shared/Download/lux.apk",
+        "size_bytes": 26801750,
+        "sha256": null,
+        "reviewed": "Paquete Android multidex con recursos AndroidX/Compose; falta mapear interfaz y funciones propias.",
+        "confidence": "baja; inventario estructural parcial"
+      }
+    ],
+    "reference_inventory": "Infinity/docs/INVENTARIO_KDF_TOOLS_FUNCIONES.md",
+    "dont_assume": [
+      "Una pantalla o botón no prueba que la función opere correctamente.",
+      "No portar nombres, marca ni puertos del APK como identidad de Infinity.",
+      "No copiar código que tenga secretos, ejecución arbitraria, bypass, alteración de identidad o acciones destructivas."
+    ],
+    "download_directory": "~/storage/shared/Download (/data/data/com.termux/files/home/storage/shared/Download)",
+    "non_apk_files": [
+      {
+        "file": "Constancia de Semanas Cotizadas del Asegurado.pdf",
+        "action": "Excluir de revisión de apps; documento personal no pertinente."
+      },
+      {
+        "file": "motor_infinity.py",
+        "action": "Archivo Python auxiliar; no es APK. Revisar solo si se solicita integración con el motor."
+      }
+    ],
+    "inspection_note": "La carpeta indicada contiene APK con y sin sufijo .apk. Para Android Compose, la ausencia de layouts propios no implica ausencia de interfaz; se debe inspeccionar código Compose/decompilado. La primera extracción JADX de KDF Studio quedó demasiado costosa y se interrumpió; no se considera una revisión completa.",
+    "unpacked_directory": "~/storage/shared/Download/Download",
+    "unpacked_review": {
+      "finding": "La carpeta es una extracción fusionada: contiene AndroidManifest.xml numerados, clases DEX colisionadas y un único árbol assets con app.py/templates/scripts/lux_bridge.sh. No atribuir clases o recursos a una APK específica sin reconstruir cada paquete.",
+      "assets_reviewed": [
+        "assets/app.py",
+        "assets/templates/*.html",
+        "assets/scripts/*.sh",
+        "assets/scripts/payload_extractor.py",
+        "assets/lux_bridge.sh"
+      ],
+      "functional_adaptations": [
+        "assets/scripts/diagnose_connectivity.sh: ya cubierto por Taller /diagnostics, solo lectura.",
+        "assets/scripts/verify_hashes.sh: adaptado como herramienta supervisada files.verify_sha256 de Infinity.",
+        "assets/scripts/payload_extractor.py: adaptado como taller.inspect_payload, inspección CrAU de solo lectura con límites; confirma versión, tamaño de manifiesto/firma y offset. No extrae particiones.",
+        "assets/lux_bridge.sh: no inicia un servidor; solo imprime estado ficticio para localhost:4250. Infinity conserva 4444/4445 del registro."
+      ],
+      "restricted_sources": [
+        "bootloader unlock, FRP/iCloud/PayJoy bypass, IMEI, EDL/firmware flash, desinstalación/ocultación de MDM o apps financieras, borrado recursivo y fastboot -w"
+      ]
+    }
+  },
+  "interface_reference": {
+    "shared_style": {
+      "palette": {
+        "background": "#050608",
+        "card": "rgba(14,16,26,0.92)",
+        "gold": "#d4af37",
+        "gold_light": "#ffd700",
+        "silver": "#e0e2ec",
+        "purple": "#9b4dff",
+        "text_muted": "#8b949e"
+      },
+      "patterns": [
+        "cabecera persistente con marca/estado",
+        "paneles oscuros con bordes morados",
+        "acciones principales doradas",
+        "salida de operación tipo consola",
+        "tarjetas adaptables a móvil",
+        "navegación por módulos"
+      ]
+    },
+    "screens": [
+      {
+        "source": "templates/index.html",
+        "pattern": "Inicio con chat asesor, accesos rápidos, mantenimiento, operaciones y consola de logs.",
+        "use_in_infinity": "Home/chat unificado y accesos a Taller, Seguridad, Sistema y Terminal.",
+        "caution": "La interfaz ofrece operaciones delicadas como botones directos; Infinity debe presentar diagnóstico, alcance y consentimiento antes de acciones con efectos."
+      },
+      {
+        "source": "templates/studio.html",
+        "pattern": "Cuadrícula de herramientas, panel de telemetría, chat lateral y terminal de resultados.",
+        "use_in_infinity": "Studio como catálogo de herramientas verificadas, estado del servicio y consola de resultados.",
+        "caution": "Los botones llaman /api/execute; Infinity debe resolver herramientas allowlisted vía Infinity/agent_runtime.py."
+      },
+      {
+        "source": "templates/optimizer.html",
+        "pattern": "Indicadores de estado, acciones clean/trim/boost y registro de operación.",
+        "use_in_infinity": "Sistema con métricas reales y acciones de mantenimiento separadas por permisos.",
+        "caution": "Los valores del HTML son estáticos y el catch informa éxito ante fallo de red; no reutilizar esa falsa señal de éxito."
+      },
+      {
+        "source": "templates/security.html",
+        "pattern": "Radar, pruebas defensivas y formulario de bóveda por NIP.",
+        "use_in_infinity": "Seguridad: estado comprobable, análisis defensivo y gestión segura de credenciales.",
+        "caution": "La bóveda heredada usa diseño inseguro según el inventario; no migrar su almacenamiento ni secreto."
+      },
+      {
+        "source": "templates/browser.html",
+        "pattern": "Campo de navegación, acción de saneamiento de URL y aviso de riesgo.",
+        "use_in_infinity": "Web/Seguridad: analizar URL antes de abrirla y explicar señales encontradas.",
+        "caution": "Mantener salida explicable y no afirmar bloqueo de tracking sin evidencia."
+      },
+      {
+        "source": "templates/maps.html",
+        "pattern": "Mapa, alternancia satélite/oscuro y vínculo con orquestador.",
+        "use_in_infinity": "Sistema/Mapa como extensión opcional con proveedor y permisos de ubicación explícitos.",
+        "caution": "Dependencia externa Leaflet y proveedor de mapas; verificar conectividad y privacidad."
+      },
+      {
+        "source": "templates/assistant.html",
+        "pattern": "Planes predefinidos por pasos y chat orquestador.",
+        "use_in_infinity": "Taller como planes guiados con preflight, ejecución paso a paso y evidencias.",
+        "caution": "No hacer ejecutables los planes de bypass, desbloqueo o flasheo sin autorización/propiedad y controles apropiados."
+      },
+      {
+        "source": "templates/launcher.html",
+        "pattern": "Lanzador en tarjetas que agrupa aplicaciones y módulos.",
+        "use_in_infinity": "Navegación de Infinity por servicios del registro y su estado real.",
+        "caution": "Algunas tarjetas solo muestran alertas simuladas; comprobar que cada destino exista."
+      },
+      {
+        "source": "templates/call.html",
+        "pattern": "Consola de voz con estado visual, iniciar/detener y copiar historial.",
+        "use_in_infinity": "Infinity/audio_voz con estado de permisos, transcripción y síntesis.",
+        "caution": "Llamadas telefónicas requieren permisos Android y acción explícita del usuario."
+      }
+    ]
+  },
+  "function_mapping": [
+    {
+      "source_function": "Estado del dispositivo y conectividad ADB",
+      "infinity_module": "Taller",
+      "service_id": "taller",
+      "port": 4442,
+      "reuse": "diagnóstico de solo lectura y reporte de evidencias",
+      "existing_paths": [
+        "Taller/server.py",
+        "Taller/herramientas",
+        "Infinity/evidence_store.py"
+      ],
+      "status": "parcial; confirmar endpoint y compatibilidad por dispositivo"
+    },
+    {
+      "source_function": "Catálogo/herramientas y compilación",
+      "infinity_module": "Studio",
+      "service_id": "studio",
+      "port": 4443,
+      "reuse": "catálogo de capacidades, proyectos y resultados de compilación",
+      "existing_paths": [
+        "Studio/server.py",
+        "Studio/tools",
+        "Infinity/capability_inventory.py"
+      ],
+      "status": "parcial; revisar cada herramienta antes de declararla funcional"
+    },
+    {
+      "source_function": "Chat y selección de motor IA",
+      "infinity_module": "Infinity",
+      "service_id": "infinity",
+      "port": 4445,
+      "reuse": "orquestador, agentes, modelos locales y conectores",
+      "existing_paths": [
+        "Infinity/orchestrator.py",
+        "Infinity/chatbot/agents",
+        "Infinity/inference/server.py"
+      ],
+      "status": "reemplazar por núcleo unificado; no duplicar el chat KDF"
+    },
+    {
+      "source_function": "Sanitización de URL",
+      "infinity_module": "Seguridad / Web",
+      "service_id": "security",
+      "port": 4448,
+      "reuse": "auditoría defensiva de URL con explicación y evidencia",
+      "existing_paths": [
+        "Seguridad/server.py",
+        "Servidor/ui/app.py"
+      ],
+      "status": "requiere portar/adaptar; no se considera integrada solo por existir el HTML"
+    },
+    {
+      "source_function": "Optimización clean/trim/boost",
+      "infinity_module": "Sistema",
+      "service_id": "system",
+      "port": 4449,
+      "reuse": "diagnóstico primero; limpieza limitada con consentimiento",
+      "existing_paths": [
+        "Sistema/server.py",
+        "Infinity/agent_runtime.py",
+        "Infinity/task_supervisor.py"
+      ],
+      "status": "catálogo heredado; comprobar permisos y efecto real antes de activar"
+    },
+    {
+      "source_function": "Mapas y ubicación",
+      "infinity_module": "Sistema / extensión de mapas",
+      "service_id": "system",
+      "port": 4449,
+      "reuse": "integración opt-in con proveedor configurable",
+      "existing_paths": [
+        "Infinity/extensions/catalog.json",
+        "Infinity/extension_manager.py"
+      ],
+      "status": "pendiente; requiere proveedor, permisos y política de ubicación"
+    },
+    {
+      "source_function": "Voz y chat hablado",
+      "infinity_module": "Infinity / Audio",
+      "service_id": "infinity",
+      "port": 4445,
+      "reuse": "transcripción y síntesis del módulo audio_voz",
+      "existing_paths": [
+        "Infinity/audio_voz",
+        "Infinity/orchestrator.py"
+      ],
+      "status": "reutilizar funciones existentes; llamadas externas quedan bajo acción explícita"
+    },
+    {
+      "source_function": "Registro de tareas y aprendizaje por resultados",
+      "infinity_module": "Infinity / aprendizaje",
+      "service_id": "infinity",
+      "port": 4445,
+      "reuse": "métricas locales por herramienta, evidencias verificables y cola supervisada",
+      "existing_paths": [
+        "Infinity/learning_store.py",
+        "Infinity/evidence_store.py",
+        "Infinity/task_queue.py",
+        "Infinity/task_supervisor.py"
+      ],
+      "status": "infraestructura presente; conectar adaptadores revisados y registrar éxito/fallo real"
+    },
+    {
+      "source_function": "Verificación de SHA-256 de archivos (verify_hashes.sh)",
+      "infinity_module": "Archivos / runtime de herramientas Infinity",
+      "service_id": "infinity",
+      "port": 4445,
+      "reuse": "files.verify_sha256; rutas relativas en workspace o almacenamiento compartido Android autorizado, hash por streaming, resultado coincide/no coincide, evidencia local y LearningStore",
+      "existing_paths": [
+        "Infinity/agent_runtime.py",
+        "Infinity/evidence_store.py",
+        "Infinity/learning_store.py"
+      ],
+      "status": "integrada y comprobada sobre assets/scripts/verify_hashes.sh en Download/Download: coincidencia SHA-256, evidencia íntegra y métrica de aprendizaje"
+    },
+    {
+      "source_function": "Inspección de encabezado OTA (payload_extractor.py)",
+      "infinity_module": "Taller",
+      "service_id": "taller",
+      "port": 4442,
+      "reuse": "taller.inspect_payload; inspecciona payload.bin directo o dentro de ZIP, limita tamaños, valida CrAU/version/manifest/signature y registra evidencia sin extraer particiones",
+      "existing_paths": [
+        "Taller/tools/ota_payload.py",
+        "Infinity/agent_runtime.py",
+        "Infinity/evidence_store.py",
+        "Infinity/learning_store.py"
+      ],
+      "status": "integrada como inspector (no extractor) y comprobada con ZIP OTA sintético: versión 2, manifest/signature offsets, evidencia íntegra y aprendizaje local"
+    }
+  ],
+  "port_rules": {
+    "service_ports_are_authoritative": "Usar registry.json para servicios centrales: Taller 4442, Studio 4443, Inferencia 4444, Infinity 4445, Estudios 4446, Media 4447, Seguridad 4448, Sistema 4449, Archivos 4450, MCP 4451, Memoria 4453.",
+    "legacy_ports": "No conservar puertos del APK. Adaptar como función interna o endpoint del módulo dueño; las extensiones usan el pool 4460-4499 si el registro lo permite.",
+    "bind": "Los servicios locales siguen el host 127.0.0.1 del registro salvo decisión documentada de arquitectura."
+  },
+  "chat_memory_usage": {
+    "when_starting_module_work": [
+      "Leer esta memoria y INVENTARIO_KDF_TOOLS_FUNCIONES.md.",
+      "Consultar registry.json y mapa.json para dueño, puerto y capacidad actuales.",
+      "Consultar capability_inventory.module_inventory() para descubrir herramientas existentes sin ejecutarlas.",
+      "Inspeccionar interfaz y backend de origen; distinguir prototipo, implementación y evidencia de funcionamiento.",
+      "Reutilizar adaptadores Infinity y registrar límites, permisos, estado y evidencia; no duplicar funciones existentes."
+    ],
+    "learning_hooks": {
+      "metrics": "Infinity/learning_store.py: LearningStore.record(tool, status, duration_ms, error_class) y stats(). No almacena prompts.",
+      "evidence": "Infinity/evidence_store.py: EvidenceStore.append/record_file/verify para registrar resultado verificable sin secretos.",
+      "supervision": "Infinity/task_supervisor.py y task_queue.py para tareas revisables y trabajos largos.",
+      "success_definition": "Marcar completed solo con resultado comprobable del adaptador; timeout, excepción, simulación o respuesta HTTP fallida no cuentan como éxito.",
+      "sha256_verification": "files.verify_sha256 permite elegir root=workspace o shared y ruta relativa; calcula por streaming, nunca lee el archivo completo en memoria y no guarda el contenido."
+    },
+    "memory_policy": "Este JSON guarda contexto técnico de módulos, no conversaciones privadas ni prompts. Mantener secretos fuera de memoria y guardar solo métricas operativas necesarias."
+  },
+  "review_findings": [
+    "Las vistas KDF comparten estética oscura con acentos dorado/plata/morado, tarjetas, botones grandes y paneles de consola; sirve como referencia de interacción, no obliga a copiar marca ni paleta literalmente.",
+    "El endpoint /api/optimizer/run delega clean/trim/boost, pero la vista muestra métricas fijas y reporta éxito en catch: esas señales requieren corrección al adaptar.",
+    "El endpoint /api/execute acepta operaciones de hardware; Infinity ya define runtime allowlisted y requiere conservarlo como frontera de ejecución.",
+    "El inventario existente marca bypass de FRP/iCloud, reparación de IMEI, PayJoy y desbloqueo como no habilitables; conservar sus referencias solo para clasificación y exclusión del runtime.",
+    "El árbol del repositorio tiene cambios locales previos en submódulos y Taller; no sobrescribirlos durante futuras adaptaciones.",
+    "La plantilla browser.html usaba /api/browser/sanitize y dependía del import roto kdf_url_sanitizer.py; la función reconstruida en Seguridad se integra en Infinity con su propio endpoint, no abre destinos y evita registrar URLs."
+  ],
+  "next_review": [
+    "Separar los APK originales antes de atribuir archivos DEX/manifest fusionados; continuar inventario de pantallas Compose por paquete.",
+    "Portar como herramientas supervisadas los siguientes scripts seguros que aporten capacidad no duplicada; mantener escritura/flasheo bajo permiso y revisión humana."
+  ],
+  "integraciones": [
+    {
+      "source_function": "Auditoría y normalización local de URL (referencia kdf_url_sanitizer.py rota)",
+      "infinity_module": "Seguridad",
+      "service_id": "security",
+      "port": 4448,
+      "reuse": "security.audit_url; analiza esquema/host/puerto, marca HTTP, IP no pública, IDN y puerto atípico, elimina parámetros de seguimiento conocidos; no resuelve ni abre el destino; evidencia guarda solo señales y LearningStore solo métricas",
+      "existing_paths": [
+        "Seguridad/url_audit.py",
+        "Seguridad/server.py",
+        "Infinity/agent_runtime.py",
+        "Infinity/evidence_store.py",
+        "Infinity/learning_store.py"
+      ],
+      "status": "reconstruida como implementación local; endpoint/UI y runtime verificados con URL válida e inválida; no se persiste URL original ni valores de parámetros"
+    },
+    {
+      "source_function": "Herramientas de desarrollo, diagnóstico de reparación y consola modular",
+      "infinity_module": "Studio, Taller, Terminal, Infinity CLI e Infinity Chatbot",
+      "service_ids": [
+        "studio",
+        "taller",
+        "terminal",
+        "infinity"
+      ],
+      "port_policy": "registry.json mantiene Terminal 4454; el choque Alpha/Terminal se corrigió asignando Alpha 4455. Studio 4443, Taller 4442, Infinity Chatbot 4445; no conserva puertos heredados 4250/8080.",
+      "adaptations": [
+        "Studio/tasks/run valida XML Android y estructura léxica de Kotlin, Java y Gradle Kotlin DSL además de JSON/YAML/Python/JS/shell.",
+        "Infinity Chatbot ofrece studio.validate_project y studio.git_status en runtime allowlisted; solo lectura con evidencia y aprendizaje comunes.",
+        "Infinity CLI agrega /studio, /taller, /terminal y /chatbot para consultar catálogos/entorno y herramientas disponibles sin comandos remotos.",
+        "Taller ofrece diagnóstico, inspección APK de metadatos, catálogo, instalación Termux predefinida con confirmación, y revisión OTA/hash ya integradas.",
+        "Los botones heredados clean/TRIM/boost se portaron como vistas previas reales en Taller: mide cachés Termux, detecta disponibilidad de fstrim sin ejecutarlo y lee MemAvailable/swap; no simula éxito ni borra/termina procesos."
+      ],
+      "status": "integración conectada a endpoints locales existentes; comprobaciones específicas en manifests/XML, DSL Kotlin, enrutamiento runtime y lectura de metadatos APK KDF-Tools-LuX; compilación Android real depende de que SDK/Gradle esté instalado; los tres botones de optimización ahora consultan datos Termux reales y están verificados en modo lectura; servicios Studio, Taller, Terminal, Infinity Chatbot y Alpha levantaron simultáneamente en Termux y sus endpoints respondieron"
+    },
+    {
+      "source_function": "Inspección de APK desde el chatbot",
+      "infinity_module": "Taller + Infinity Chatbot",
+      "tool": "taller.inspect_apk",
+      "reuse": "Lee una APK local permitida y usa aapt real para paquete, versión, permisos y SHA-256; no instala ni ejecuta.",
+      "scope": "Solo workspace o ~/storage/shared/Download; máximo 256 MiB.",
+      "verification": "Ejecución supervisada real sobre KDF-Tools-LuX.apk: paquete com.aistudio.kdftools.luxkdf, versión 2.5.0-LuX, SHA-256 y lista de permisos; estado completed, sin hallazgos.",
+      "status": "operativa y conectada al runtime allowlisted, con evidencia y métricas de aprendizaje"
+    }
+  ],
+  "capability_gaps": [
+    {
+      "apk_feature": "Detección de audio deepfake",
+      "infinity_status": "ausente; sin modelo clasificador disponible",
+      "finding": "No se encontró un modelo detector deepfake entre las APK descomprimidas ni entre los modelos GGUF instalados. La plantilla fuente reporta valores fijos y no analiza audio. Infinity puede transcribir, pero no clasifica autenticidad; la función queda ausente hasta integrar un clasificador real y validarlo."
+    },
+    {
+      "apk_feature": "Bloqueo de toque sintético y detección de overlays",
+      "infinity_status": "no disponible como protección del sistema",
+      "finding": "Los botones ejecutan mensajes de simulación; una página web no puede bloquear eventos del sistema Android."
+    },
+    {
+      "apk_feature": "Protección NFC, ocultamiento IP/MAC y rotación de red",
+      "infinity_status": "no disponible como módulo operativo",
+      "finding": "La plantilla muestra estados estáticos y no presenta integración con APIs/permisos Android o VPN."
+    },
+    {
+      "apk_feature": "Mapas y seguimiento GPS",
+      "infinity_status": "módulo separado no disponible",
+      "finding": "Infinity no registra un servicio de mapas; requiere permisos de ubicación, proveedor de mapas y política de privacidad."
+    },
+    {
+      "apk_feature": "Navegador que abre páginas y consulta reputación",
+      "infinity_status": "parcial",
+      "finding": "Seguridad audita y normaliza URL localmente; no abre destinos ni consulta reputación. El auditor no certifica que un sitio sea seguro."
+    },
+    {
+      "apk_feature": "Temperatura, voltaje, GPU/NPU y TRIM real",
+      "infinity_status": "parcial/no disponible en Termux sin API del fabricante o privilegios",
+      "finding": "Las cifras de la plantilla son fijas. Taller muestra RAM/caché reales y disponibilidad de fstrim, pero no ejecuta borrado, TRIM ni cierre de procesos."
+    },
+    {
+      "apk_feature": "Llamadas remotas / comunicación de soporte",
+      "infinity_status": "no disponible como servicio de llamada conectado",
+      "finding": "Las pantallas de referencia no bastan para tener señalización, backend, consentimiento y permisos de micrófono; Infinity mantiene voz/transcripción local según capacidades instaladas."
+    },
+    {
+      "apk_feature": "Bóveda maestra con NIP heredada",
+      "infinity_status": "bloqueada",
+      "finding": "La implementación KDF asociada usa cifrado XOR/clave estática; no se migró. Se requiere diseñar bóveda criptográfica segura antes de activarla."
+    },
+    {
+      "apk_feature": "Bypass FRP/iCloud/PayJoy, reparación de IMEI, desbloqueo de bootloader y flasheo EDL",
+      "infinity_status": "bloqueado/restringido",
+      "finding": "No se conectan como botones operativos automáticos."
+    }
+  ],
+  "local_automation": [
+    {
+      "tool": "Infinity/tools/cache_inventory.py + system.cache_inventory",
+      "purpose": "Resumir por lotes las cachés Chat/Studio/Taller y ahorrar contexto/token.",
+      "limits": "Lee únicamente nombres, extensiones y tamaños; usa la raíz offline registrada; máximo 20000 archivos por consulta; sin extracción ni contenido.",
+      "status": "integrado en runtime y catálogo; listo para analizar la caché cuando se agregue"
+    }
+  ],
+  "operational_control": {
+    "managed_by": "Infinity service_manager; assistant-issued service_manager actions during APK integration work",
+    "observed_at_utc": "2026-12-05T22:10:40+00:00",
+    "services": [
+      {
+        "id": "infinity",
+        "label": "Infinity",
+        "port": 4445,
+        "pid": 17595,
+        "listening": true,
+        "managed_by_infinity": true,
+        "status": "available"
+      },
+      {
+        "id": "studio",
+        "label": "Studio",
+        "port": 4443,
+        "pid": 17611,
+        "listening": true,
+        "managed_by_infinity": true,
+        "status": "available"
+      },
+      {
+        "id": "taller",
+        "label": "Taller",
+        "port": 4442,
+        "pid": 17613,
+        "listening": true,
+        "managed_by_infinity": true,
+        "status": "available"
+      },
+      {
+        "id": "terminal",
+        "label": "Terminal local compartida",
+        "port": 4454,
+        "pid": 17618,
+        "listening": true,
+        "managed_by_infinity": true,
+        "status": "available"
+      }
+    ],
+    "policy": "Consultar status antes de actuar; iniciar/detener únicamente servicios de Infinity necesarios para la tarea; no ejecutar comandos shell arbitrarios desde chatbot.",
+    "persistence_note": "Los procesos están en segundo plano bajo supervisor, pero Android puede finalizarlos por batería/memoria. Verificar estado antes de reutilizarlos; no asumir PID persistente tras reinicio."
+  },
+  "dependency_snapshot": {
+    "observed_at_utc": "2026-12-05T22:11:57+00:00",
+    "new_dependencies_installed_by_apk_integration": false,
+    "offline_cache_root": "~/.cache/infinity/offline",
+    "offline_cache_used_bytes": 0,
+    "available_commands": [
+      "python3",
+      "java",
+      "aapt",
+      "adb",
+      "fastboot",
+      "ffmpeg",
+      "ffprobe",
+      "llama-cli"
+    ],
+    "python_libraries_available": [
+      "fastapi",
+      "uvicorn",
+      "httpx",
+      "numpy",
+      "Pillow"
+    ],
+    "python_libraries_missing_for_optional_ml": [
+      "llama_cpp",
+      "torch",
+      "onnxruntime",
+      "tensorflow",
+      "transformers",
+      "librosa"
+    ],
+    "models_available": [
+      "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+      "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+      "SmolVLM-256M-Instruct-Q8_0.gguf",
+      "mmproj-SmolVLM-256M-Instruct-Q8_0.gguf",
+      "paraphrase-multilingual-MiniLM-L12-118M-v2-Q8_0.gguf"
+    ],
+    "deepfake_classifier": "not found; no real detection enabled",
+    "studio_android_build": "not ready: Gradle and Android SDK are absent; JDK, aapt and adb are present"
+  }
+}
